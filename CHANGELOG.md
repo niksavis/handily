@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.40.1 - 2026-11-28
+
+The due note names the command that keeps a task for you open.
+
+### Changed
+
+- **The due note names `/board keep` as the way to keep a task for you open.** In auto mode the
+  classifier can block `task_keep_open`, so the note now tells Claude to ask you in one line to
+  run `/board keep` with the task id when a task must stay open. The tool is unchanged.
+  (handily-1dw2mb)
+
 ## handily-board 0.40.0 - 2026-11-28
 
 Tasks for you stay due until Claude closes them or keeps them open with a reason.
