@@ -3,8 +3,8 @@
 `board` shows your work in one pane at a time. The `this session` pane shows the task list
 that Claude and you share. The `this machine` pane reads a session store folder and shows the open owner
 asks and a card for each session in it. Claude keeps
-its plan in the list through four model tools. You see the list and change it with `/board`, or
-on the board. A fifth tool, `finding_add`, lists what Claude found outside the task, and you
+its plan in the list through seven model tools. You see the list and change it with `/board`, or
+on the board. An eighth tool, `finding_add`, lists what Claude found outside the task, and you
 file, fix or dismiss each finding.
 
 A default Claude Code session has no task tool of its own, so the mod owns the list. It does not
