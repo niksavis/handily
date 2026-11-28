@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.41.0 - 2026-11-28
+
+For you counts your prompts since a task was asked and closes a task with your last prompt.
+
+### Added
+
+- **For you counts your prompts since a task was asked and closes a task with your last prompt.**
+  Each open do or answer task shows `N prompts since asked · last HH:MM`. A press opens your last
+  prompt, at most 12 rows, with credentials masked. `[ close with this prompt ]` and
+  `/board said N` close an answer task with that prompt as the answer, and a do task as done
+  with it as said, with `[ undo ]` until Claude sees it. The hint line names `/board said N`
+  first. (handily-82y5u0)
+
 ## handily-board 0.40.1 - 2026-11-28
 
 The due note names the command that keeps a task for you open.
