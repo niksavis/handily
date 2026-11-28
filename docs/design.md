@@ -2329,6 +2329,21 @@ hook, so it goes first.
     is open for a later cut.
 - C2b holds `N prompts since asked`, the expander of the last prompt, `[ close with this prompt ]`,
   `/board said` and `[ undo ]`.
+- C2b as built (handily-82y5u0) differs from the decisions and the mocks in these points:
+  - `/board said N` stands first in the hint line only after the first prompt since the ask,
+    as in the mock "A prose answer": `/board said N · /board done N` for `do` and
+    `/board said N · /board reject N` for `answer`. Before that prompt the hint line of C2a
+    stays. The mock of the failed probe shows the hint of C2a under a count; the build does not.
+  - The closed row keeps the words of C2a: `you answered · to send` with the answer in bold,
+    not `you: answered` and `your answer:`. A `do` task closed with a prompt adds
+    `you said: "…"`.
+  - The close masks credentials and joins the lines of the prompt into one line. It refuses by
+    name a prompt of more than 1000 characters or with a control character, and names
+    `/board answer N your words` or `/board done N`.
+  - The count is in memory, per task, from the first prompt of the person while the task is open.
+    It has no limit of 20. The board file of C1 writes it later.
+  - The press closes with the last prompt that the pane drew.
+  - The due note still names the ids and the two ways out, with no prompt count.
 - C2c holds the kept commands, `ran`, `person_rejected`, `ran in chat?`, `/board reject` and
   handily-txillv.
 - C1 also holds the folder rule, the size cap, the masking, the heartbeat, the trailing write,

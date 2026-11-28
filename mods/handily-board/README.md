@@ -39,6 +39,7 @@ and `/agent-board` commands are gone. Use `/board` and `/board list`.
 | `/board undo <n>`          | Opens task `n` for you again, before Claude sees your answer            |
 | `/board reopen <n>`        | Opens task `n` for you again after Claude closed it, and tells Claude   |
 | `/board keep <n>`          | Keeps task `n` for you open until your next prompt, so it is not due    |
+| `/board said <n>`          | Closes task `n` for you with your last prompt as the answer or as said  |
 | `/board clear`             | Removes every done task                                                 |
 | `/board list`              | Prints the list as text. With no tasks, it lists the open tracker items |
 | `/board stats`             | Prints the session figures and the agents as text                       |
@@ -64,7 +65,7 @@ Replies, from the tests:
 /board mv 3 before 1     Task 3 is already before task 1. Nothing changed.
 /board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude sees it when you send your next message.
 /board edit 3            Not changed: the new title is empty. /board edit needs a task number and a title, for example /board edit 2 Write the tests.
-/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.
+/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.
 /board plan              Added tasks 3-7 from the approved plan. Claude sees it when you send your next message.
 /board keep 7            Task 7 stays open. It is due again after your next prompt.
 /board plan              The approved plan is already tasks 3-7. Nothing changed.
@@ -469,6 +470,8 @@ For you  ◆ 3 open
   - `do`: `/board done N · /board reject N`;
   - `answer`: `/board answer N your words` and `/board reject N`;
   - `decide`: `/board pick N K · /board reject N`, where `K` is the recommended option, else 1.
+  - After your first prompt since the ask, `/board said N` comes first:
+    `/board said N · /board done N` for `do`, and `/board said N · /board reject N` for `answer`.
 - The hint names the real task number. From body 41 both commands stand on one line when they fit,
   else each on its own line. Below body 41 only the first command stays.
 
@@ -499,7 +502,8 @@ For you  ◆ 3 open
   and the row says why with `■ not sent:` and shows `in your prompt box:`. Enter sends it, and
   Claude gets the answer once. When the prompt box does not take it either, the answer waits for
   the next note.
-- `[ done ]`, a rejection, and the commands `/board answer` and `/board pick` show
+- `[ done ]`, a rejection, `[ close with this prompt ]`, and the commands `/board answer`,
+  `/board pick` and `/board said` show
   `you: done · to send` with `[ undo ]` until Claude sees them. One note for Claude carries
   every such result, after your list changes: with the next tool result while a turn of Claude
   runs, else with your next prompt. The line under them says
@@ -553,11 +557,45 @@ For you  ◆ 3 open
       kept open by Claude at 12:15:
       "the script failed with token=*** and
       I asked again"
+      ▸ 1 prompt since asked · last 12:15
+      [ close with this prompt ]
       [ done ] [ reject ]
-      /board done 1 · /board reject 1
+      /board said 1 · /board done 1
   ```
 
   After `/board keep 1` the row says `kept open by you at 12:15`.
+
+- Each open `do` or `answer` task counts your prompts since Claude asked it, from the first
+  prompt on: `▸ 2 prompts since asked · last 12:20`, dim. The same prompts count as for the due
+  state, and the count has no limit of 20. A `decide` task gets no count; it keeps the
+  `answered in chat?` ask. Below body 41 the words `since asked` drop:
+  `▸ 2 prompts · last 12:20`.
+- A press on the count opens your last prompt below it, `▾`, with credentials masked as in the
+  log. It shows at most 12 rows, and a longer prompt ends with `…`. The prompt text stays in
+  memory only, until a close puts it, masked, into the result of the task. Docked at 41 columns:
+
+  ```text
+  ◆ 3 do      Rotate the staging token
+      ▾ 1 prompt since asked · last 12:20
+        "done, I rotated it in the vault
+        and pasted the new id with
+        token=***"
+      [ close with this prompt ]
+      [ done ] [ reject ]
+      /board said 3 · /board done 3
+  ```
+
+- `[ close with this prompt ]` and `/board said <n>` close the task as you, with your last
+  prompt: an `answer` task with the prompt as the answer, and a `do` task as done with the
+  prompt as `said`. The board masks credentials and joins the lines of the prompt into one.
+  It sends no prompt. The row shows `you answered · to send` or `you: done · to send`, and
+  `you said: "…"` under a `do` task, with `[ undo ]` until Claude sees it. The reply says
+  when Claude sees it, as for `[ done ]`, and the note for Claude quotes the prompt, such as
+  `task 3 (do) done, saying "done, I rotated it …"`.
+- `/board said` refuses by name, and changes nothing, for a task that is not for you, a
+  `decide` task, a task with no prompt since the ask, and a last prompt of more than 1000
+  characters or with a control character. The reply names `/board answer`, `/board done` or
+  `/board pick` instead.
 
 - A `task_keep_open` call draws one transcript row, with the reason below it:
   `Task 1 ◆ kept open by Claude  Run the cleanup script`.

@@ -60,6 +60,8 @@ import {
   sendAnswer,
 } from './for-you'
 import { drawForYou } from './for-you-view'
+import type { ChatView } from './chat'
+import { closeWithPrompt } from './said'
 import {
   type FindingsHost,
   dismissFinding,
@@ -974,7 +976,7 @@ async function drawPlan(
   })
 }
 
-function forYouPress(host: TaskHost, ui: PaneUi, act: Act, now: number) {
+function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: number) {
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
@@ -1016,6 +1018,9 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, now: number) {
     },
     unneeded: (id: number) => {
       settle(id, () => personUnneeded(host, id, now))
+    },
+    said: (id: number) => {
+      settle(id, () => closeWithPrompt(host, id, chat, now))
     },
     copy: async (text: string, surface: RenderSurface) => {
       try {
@@ -1066,16 +1071,17 @@ export async function drawPane(
   const plan = await drawPlan(elements, host, plans, all, act)
   const hasList = list.tasks.length > 0
   const layout = rowLayout(host, await host.expanded(), act, (key) => ui.focus(key))
+  const chat = ui.chat()
   const forYou = drawForYou(elements, {
     list: all,
     now: work.now,
     notes: ui.notes(),
-    chat: ui.chat(),
+    chat,
     isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
       ? await host.isTurnRunning()
       : false,
     layout,
-    press: forYouPress(host, ui, act, work.now),
+    press: forYouPress(host, ui, act, chat, work.now),
   })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements

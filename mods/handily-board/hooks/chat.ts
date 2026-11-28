@@ -26,19 +26,36 @@ export type TaskHold = { at: number; by: TaskHoldBy; reason: string | undefined;
 export type PersonWords = {
   kept: KeptPrompt[]
   seq: number
+  prompts: number
+  asks: Map<number, number>
   marks: Map<number, ChatMark>
   keptOpen: Map<number, number>
   holds: Map<number, TaskHold>
 }
 
-export type ChatView = {
+export type PromptsView = {
   kept: readonly KeptPrompt[]
+  prompts: number
+  asks: ReadonlyMap<number, number>
+}
+
+export type ChatView = PromptsView & {
   marks: ReadonlyMap<number, ChatMark>
   holds: ReadonlyMap<number, TaskHold>
 }
 
+export type PromptsSince = { count: number; last: KeptPrompt }
+
 export function newPersonWords(): PersonWords {
-  return { kept: [], seq: 0, marks: new Map(), keptOpen: new Map(), holds: new Map() }
+  return {
+    kept: [],
+    seq: 0,
+    prompts: 0,
+    asks: new Map(),
+    marks: new Map(),
+    keptOpen: new Map(),
+    holds: new Map(),
+  }
 }
 
 type Span = { start: number; end: number }
@@ -79,6 +96,26 @@ function openAsked(list: BoardList): BoardTask[] {
 
 function isSince(prompt: KeptPrompt, task: BoardTask): boolean {
   return prompt.after >= task.id
+}
+
+export function countPrompt(words: PersonWords, list: BoardList): void {
+  const asked = askedTasks(list)
+  const known = new Set(asked.map((task) => task.id))
+  for (const id of words.asks.keys()) {
+    if (!known.has(id)) words.asks.delete(id)
+  }
+  for (const task of openAsked(list)) {
+    if (!words.asks.has(task.id)) words.asks.set(task.id, words.prompts)
+  }
+  words.prompts += 1
+}
+
+export function promptsSince(view: PromptsView, task: BoardTask): PromptsSince | undefined {
+  if (task.kind === 'decide') return undefined
+  const asked = view.asks.get(task.id)
+  const last = view.kept.findLast((one) => isSince(one, task))
+  if (asked === undefined || last === undefined || view.prompts <= asked) return undefined
+  return { count: view.prompts - asked, last }
 }
 
 function saidLine(text: string, option: string): string {
@@ -131,6 +168,8 @@ export function keepChatOpen(words: PersonWords, id: number): void {
 
 export function forgetPersonWords(words: PersonWords): void {
   words.kept = []
+  words.prompts = 0
+  words.asks.clear()
   words.marks.clear()
   words.keptOpen.clear()
   words.holds.clear()

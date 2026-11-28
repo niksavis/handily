@@ -469,7 +469,9 @@ function answerPart(task: BoardTask): string {
   if (!result) return `${head} open.`
   switch (result.verb) {
     case 'done':
-      return `${head} done.`
+      return result.said === undefined || result.by === 'claude'
+        ? `${head} done.`
+        : `${head} done, saying ${quoted(result.said)}.`
     case 'answered':
       return `${head} answered ${quoted(result.text ?? '')}.`
     case 'chose':
@@ -509,10 +511,15 @@ export function answersText(tasks: readonly BoardTask[]): string {
 
 export type ForYouReply = PersonReply & { rowNote?: string; settled?: BoardTask }
 
-type Settle = { verb: BoardResultVerb; text: string | null }
+export type Settle = { verb: BoardResultVerb; text: string | null; said?: string }
+
+export type SettleRefusal = { why: string; hint: string }
+
+export type SettleOf = Settle | ((task: BoardTask) => Settle | SettleRefusal)
 
 type SettleOutcome =
   | { kind: 'missing' }
+  | { kind: 'refused'; refusal: SettleRefusal }
   | {
       kind: 'notForYou' | 'withdrawn' | 'claudeClosed' | 'already' | 'sent' | 'set'
       task: BoardTask
@@ -521,7 +528,7 @@ type SettleOutcome =
 function settled(
   list: BoardList,
   id: number,
-  settle: Settle,
+  settleOf: SettleOf,
   now: number,
 ): { list: BoardList; value: SettleOutcome } {
   const task = findTask(list, id)
@@ -530,12 +537,15 @@ function settled(
   if (task.isWithdrawn === true) return { list, value: { kind: 'withdrawn', task } }
   if (isClosedByClaude(task)) return { list, value: { kind: 'claudeClosed', task } }
   if (task.result) return { list, value: { kind: task.result.isSent ? 'sent' : 'already', task } }
+  const settle = typeof settleOf === 'function' ? settleOf(task) : settleOf
+  if ('why' in settle) return { list, value: { kind: 'refused', refusal: settle } }
   const result: BoardResult = {
     verb: settle.verb,
     text: settle.text,
     at: now,
     isSent: false,
     by: 'person',
+    ...(settle.said === undefined ? {} : { said: settle.said }),
   }
   const next = { ...task, result }
   return {
@@ -566,7 +576,9 @@ function setReply(task: BoardTask, seen: string): string {
       return `Closed task ${number} as not needed: ${quoted(task.title)}. ${seen}`
     case 'done':
     case undefined:
-      return `Task ${number} is now done: ${quoted(task.title)}. ${seen}`
+      return result?.said === undefined
+        ? `Task ${number} is now done: ${quoted(task.title)}. ${seen}`
+        : `Task ${number} is now done: ${quoted(task.title)}, with your last prompt as said. ${seen}`
   }
 }
 
@@ -577,10 +589,12 @@ function plain(text: string, toastParts: ToastParts | undefined): ForYouReply {
 function outcomeReply(
   outcome: SettleOutcome,
   typed: string,
-  settle: Settle,
+  settleOf: SettleOf,
   seen: string,
 ): ForYouReply {
   switch (outcome.kind) {
+    case 'refused':
+      return rowRefusal(outcome.refusal.why, outcome.refusal.hint)
     case 'missing':
       return plain(
         `No task ${typed}. /board list prints the tasks for you.`,
@@ -592,7 +606,8 @@ function outcomeReply(
         refusedParts(NOT_SENT, `task ${typed} is not for you`),
       )
     case 'withdrawn': {
-      const yours = settle.text === null ? [] : [`your answer: ${quoted(settle.text)}`]
+      const text = typeof settleOf === 'function' ? null : settleOf.text
+      const yours = text === null ? [] : [`your answer: ${quoted(text)}`]
       return plain(`${NOT_SENT}: Claude withdrew task ${typed}. Nothing changed.`, [
         marked('toDo', NOT_SENT),
         `Claude withdrew task ${typed}`,
@@ -626,11 +641,11 @@ function outcomeReply(
 export async function settleTask(
   host: TaskHost,
   id: number,
-  settle: Settle,
+  settleOf: SettleOf,
   now: number,
 ): Promise<ForYouReply> {
-  const outcome = await host.edit((list) => settled(list, id, settle, now))
-  return outcomeReply(outcome, String(id), settle, seenText(await host.isTurnRunning()))
+  const outcome = await host.edit((list) => settled(list, id, settleOf, now))
+  return outcomeReply(outcome, String(id), settleOf, seenText(await host.isTurnRunning()))
 }
 
 function kindRefusal(task: BoardTask, wanted: BoardTaskKind): string | undefined {

@@ -220,11 +220,13 @@ import {
 } from './for-you'
 import {
   type PersonWords,
+  countPrompt,
   forgetPersonWords,
   keepChatOpen,
   newPersonWords,
   noteChatMarks,
 } from './chat'
+import { personSaid } from './said'
 import { CHANGE_FAILED, refusedParts } from './replies'
 import {
   DUE_NOTE_CALLS,
@@ -1774,7 +1776,13 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       else notes.set(id, note)
       $.ui.invalidate('ui.render')
     },
-    chat: () => ({ kept: words.kept, marks: words.marks, holds: currentHolds(words) }),
+    chat: () => ({
+      kept: words.kept,
+      prompts: words.prompts,
+      asks: words.asks,
+      marks: words.marks,
+      holds: currentHolds(words),
+    }),
     keepChatOpen: async (id, now) => {
       keepChatOpen(words, id)
       holdByPerson(words, await readList(hostOf($)), id, now)
@@ -2213,7 +2221,9 @@ async function keepPersonWords($: EngineInterface, words: PersonWords, text: str
   try {
     words.seq += 1
     const said = { text, at: await $.clock.now(), seq: words.seq }
-    words.kept = keptPrompts(words.kept, said, await readList(hostOf($)))
+    const list = await readList(hostOf($))
+    countPrompt(words, list)
+    words.kept = keptPrompts(words.kept, said, list)
   } catch (error) {
     $.ui.log(`handily-board: the prompt was not kept for task_close: ${String(error)}`, {
       to: 'debug',
@@ -2547,16 +2557,20 @@ export const register: Register = (on, options) => {
     const taken = await takeChanges($)
     const answered = await takeAnswered($, isPersonOrigin)
     const enter = async (sent: PromptSubmitInput) => {
-      const kept = words.kept
+      const { kept, prompts } = words
+      const putBack = () => {
+        words.kept = kept
+        words.prompts = prompts
+      }
       if (isPersonPrompt(e)) await keepPersonWords($, words, e.text)
       let entered: PromptSubmitResult
       try {
         entered = await next(sent)
       } catch (error) {
-        words.kept = kept
+        putBack()
         throw error
       }
-      if (entered.drop !== undefined) words.kept = kept
+      if (entered.drop !== undefined) putBack()
       if (entered.drop === undefined) await notePrompt($, log, e)
       if (entered.drop === undefined && isPersonPrompt(e)) await clearBandEnds($, 'isAnswerSeen')
       if (entered.drop === undefined) {
@@ -2864,6 +2878,8 @@ export const register: Register = (on, options) => {
         $.ui.invalidate('ui.render')
         return { text }
       }
+      case 'said':
+        return { text: await personSaid(host, words, command.text, await $.clock.now()) }
       case 'unknown':
         return { text: unknownReply(command.word) }
     }

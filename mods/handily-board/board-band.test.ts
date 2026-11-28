@@ -1,5 +1,13 @@
 import type { On, RenderPropsOf } from 'claude-code'
-import { describe, expect, mock, test, type Engine, type Mounted } from 'claude-code/testing'
+import {
+  describe,
+  expect,
+  mock,
+  test,
+  type Engine,
+  type Mounted,
+  type Plugin,
+} from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { displayWidth } from './hooks/width'
 import type { TaskHost } from './hooks/commands'
@@ -1289,8 +1297,10 @@ const SCENE_SAID =
 
 const CLOSED_AT_41 = [
   '◆ 7 do      Write the release note',
+  '    ▸ 1 prompt since asked · last 01:00',
+  '    [ close with this prompt ]',
   '    [ done ] [ reject ]',
-  '    /board done 7 · /board reject 7',
+  '    /board said 7 · /board done 7',
   '✓ 3 decide  Which cache store for now?',
   '    Claude: you chose          [ reopen ]',
   '    "SQLite"',
@@ -1324,8 +1334,10 @@ const CLOSED_AT_41 = [
 const CLOSED_AT_30 = [
   '◆ 7 do     Write the release',
   '           note',
+  '    ▸ 1 prompt · last 01:00',
+  '    [ close with this prompt ]',
   '    [ done ] [ reject ]',
-  '    /board done 7',
+  '    /board said 7',
   '✓ 3 decide Which cache store',
   '           for now?',
   '    Claude: you chose',
@@ -2787,12 +2799,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           '    [ reject ]',
           '    /board pick 1 1 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
+          '    ▸ 2 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ Your answer ][Send]',
           '    [ reject ]',
-          '    /board answer 2 your words · /board reject 2',
+          '    /board said 2 · /board reject 2',
           '◆ 3 do      Rotate the staging API key',
+          '    ▸ 2 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 3 · /board reject 3',
+          '    /board said 3 · /board done 3',
           '✓ 4 decide  Merge the lane?',
           `${'    Claude: you chose'.padEnd(65)} [ reopen ]`,
           '    "go"',
@@ -2807,13 +2823,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           '    [ reject ]',
           '    /board pick 1 1 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
+          '    ▸ 2 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ Your answer ][Send]',
           '    [ reject ]',
-          '    /board answer 2 your words',
-          '    /board reject 2',
+          '    /board said 2 · /board reject 2',
           '◆ 3 do      Rotate the staging API key',
+          '    ▸ 2 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 3 · /board reject 3',
+          '    /board said 3 · /board done 3',
           '✓ 4 decide  Merge the lane?',
           '    Claude: you chose          [ reopen ]',
           '    "go"',
@@ -2911,12 +2930,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         await seen.clock.advance(11 * MINUTE)
         expect(await forYouAt($, surface, 76)).toEqual([
           '◆ 1 do      Rotate the staging API key',
+          '    ▸ 3 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 1 · /board reject 1',
+          '    /board said 1 · /board done 1',
           '◆ 2 answer  Which port for the probe?',
+          '    ▸ 3 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ Your answer ][Send]',
           '    [ reject ]',
-          '    /board answer 2 your words · /board reject 2',
+          '    /board said 2 · /board reject 2',
           '◆ 3 decide  Ship the build?',
           `    ${'open 2h 10m · still needed?'.padEnd(57)} [ not needed ]`,
           '    [ go ] [ not now ]',
@@ -2928,13 +2951,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(lines).toContain('For you  ◆ 3 open')
         expect(forYouLines(lines)).toEqual([
           '◆ 1 do      Rotate the staging API key',
+          '    ▸ 3 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 1 · /board reject 1',
+          '    /board said 1 · /board done 1',
           '◆ 2 answer  Which port for the probe?',
+          '    ▸ 3 prompts since asked · last 18:12',
+          '    [ close with this prompt ]',
           '    [ Your answer ][Send]',
           '    [ reject ]',
-          '    /board answer 2 your words',
-          '    /board reject 2',
+          '    /board said 2 · /board reject 2',
           '◆ 3 decide  Ship the build?',
           '    open 2h 10m · still needed?',
           '    [ not needed ]',
@@ -3731,8 +3757,10 @@ describe('tasks for the person stay due until Claude closes them or keeps them o
           '    kept open by Claude at 12:15:',
           '    "the script failed with token=*** and',
           '    I asked again"',
+          '    ▸ 1 prompt since asked · last 12:15',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 1 · /board reject 1',
+          '    /board said 1 · /board done 1',
         ])
         await modelTool($, {})
         await readsOf($, 25)
@@ -3741,8 +3769,10 @@ describe('tasks for the person stay due until Claude closes them or keeps them o
         await dueTurn($, 'try it once more')
         expect(await forYouAt($, surface, 41)).toEqual([
           '◆ 1 do      Run the cleanup script',
+          '    ▸ 2 prompts since asked · last 12:15',
+          '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
-          '    /board done 1 · /board reject 1',
+          '    /board said 1 · /board done 1',
         ])
         await readsOf($, 1)
         expect(dueNotes(session)).toHaveLength(1)
@@ -3874,6 +3904,288 @@ describe('tasks for the person stay due until Claude closes them or keeps them o
       expect(appendedTexts(session)).toHaveLength(1)
       await endDueTurn($)
       expect((await notesAtNextPrompt($)).filter((text) => text.startsWith(ANSWERED))).toEqual([])
+    },
+  )
+})
+
+const PROMPTED_AT = new Date(2026, 10, 28, 12, 10, 0).getTime()
+const PROMPTED_TURN = 'prompted-turn'
+const PORT = 'Which port does staging use?'
+const ROTATE = 'Rotate the staging token'
+const PORT_PROMPT = '8443,\nas in the staging README'
+const PORT_SAID = '8443, as in the staging README'
+const ROTATED = 'done, I rotated it in the vault\nand pasted the new id with token=abc123'
+const ROTATED_SAID = 'done, I rotated it in the vault and pasted the new id with token=***'
+
+const readBoardState: Plugin = {
+  name: 'read-board-state',
+  register(on) {
+    on('command.run', { command: 'read-board-state' }, async ($) => {
+      const list = await $.state.get({ plugin: 'handily-board', key: 'list' })
+      const expanded = await $.state.get({ plugin: 'handily-board', key: 'expanded' })
+      return { text: JSON.stringify([list.value ?? null, expanded.value ?? null]) }
+    })
+  },
+}
+
+const withBoardState = { plugins: [fakeWorkitems, readBoardState] }
+
+async function boardState($: Engine): Promise<string> {
+  const result = await $.command.run({
+    command: 'read-board-state',
+    args: '',
+    origin: { kind: 'sdk' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+  return result.text ?? ''
+}
+
+async function personAt($: Engine, seen: World, minutes: number, text: string): Promise<void> {
+  await seen.clock.set(PROMPTED_AT + minutes * MINUTE)
+  await personSays($, text)
+}
+
+async function paneLines(
+  pane: Awaited<ReturnType<typeof mountTasks>>,
+  columns = 41,
+): Promise<string[]> {
+  return forYouLines(unframed(await screen(pane, columns)))
+}
+
+describe('the prompts since a task for the person was asked, and close with this prompt (handily-82y5u0)', () => {
+  for (const surface of SURFACES) {
+    test(
+      `each open do or answer task counts the prompts of the person since it was asked, a decide task gets none, the hint names /board said first, and the count opens the last prompt masked and in memory only, on ${surface}`,
+      withBoardState,
+      async ($, on) => {
+        const seen = world(on)
+        await seen.clock.set(PROMPTED_AT)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: PORT })
+        await assignShip($)
+        expect(await forYouAt($, surface, 41)).toEqual([
+          `◆ 1 answer  ${PORT}`,
+          '    [ Your answer ][Send]',
+          '    [ reject ]',
+          '    /board answer 1 your words',
+          '    /board reject 1',
+          '◆ 2 decide  Ship the build?',
+          '    [ go ] [ not now ]',
+          '    [ reject ]',
+          '    /board pick 2 1 · /board reject 2',
+        ])
+        await personAt($, seen, 1, 'one moment')
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: ROTATE })
+        await personAt($, seen, 10, ROTATED)
+        expect(await forYouAt($, surface, 41)).toEqual([
+          `◆ 1 answer  ${PORT}`,
+          '    ▸ 2 prompts since asked · last 12:20',
+          '    [ close with this prompt ]',
+          '    [ Your answer ][Send]',
+          '    [ reject ]',
+          '    /board said 1 · /board reject 1',
+          '◆ 2 decide  Ship the build?',
+          '    [ go ] [ not now ]',
+          '    [ reject ]',
+          '    /board pick 2 1 · /board reject 2',
+          `◆ 3 do      ${ROTATE}`,
+          '    ▸ 1 prompt since asked · last 12:20',
+          '    [ close with this prompt ]',
+          '    [ done ] [ reject ]',
+          '    /board said 3 · /board done 3',
+        ])
+        const narrow = await forYouAt($, surface, 30)
+        expect(narrow).toContain('    ▸ 2 prompts · last 12:20')
+        expect(narrow).toContain('    /board said 3')
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-said-open:3' })
+        expect((await paneLines(pane)).slice(10, 16)).toEqual([
+          `◆ 3 do      ${ROTATE}`,
+          '    ▾ 1 prompt since asked · last 12:20',
+          '      "done, I rotated it in the vault',
+          '      and pasted the new id with',
+          '      token=***"',
+          '    [ close with this prompt ]',
+        ])
+        await pane.unmount()
+        const state = await boardState($)
+        expect(state).toContain('said:3')
+        expect(state).not.toContain('abc123')
+        expect(state).not.toContain('rotated it')
+      },
+    )
+  }
+
+  test(
+    'the count holds every prompt of the person past the 20 kept ones, and a dropped prompt, a prompt of the board and a /board command do not count',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on, { hasOwnPromptHook: true })
+      on('prompt.submit', (_$, e) =>
+        e.text === 'drop me'
+          ? { drop: 'a hook refused the prompt' }
+          : { text: e.text, context: e.context },
+      )
+      await seen.clock.set(PROMPTED_AT)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: ROTATE })
+      for (let index = 1; index <= 21; index += 1) await personSays($, `prompt ${String(index)}`)
+      await $.prompt.submit({ text: 'drop me', wait: false, origin: { kind: 'composer' } })
+      await $.prompt.submit({
+        text: 'Answer to task 9',
+        wait: false,
+        origin: { kind: 'plugin', name: PLUGIN, asUser: true },
+      })
+      await board($, 'list')
+      expect((await forYouAt($, 'terminal', 41)).slice(0, 2)).toEqual([
+        `◆ 1 do      ${ROTATE}`,
+        '    ▸ 21 prompts since asked · last 12:10',
+      ])
+      await personSays($, 'prompt 22')
+      const pane = await mountTasks($, 'terminal')
+      await pane.press({ key: 'for-said-open:1' })
+      expect((await paneLines(pane)).slice(1, 3)).toEqual([
+        '    ▾ 22 prompts since asked · last 12:10',
+        '      "prompt 22"',
+      ])
+      await pane.unmount()
+    },
+  )
+
+  for (const surface of SURFACES) {
+    test(
+      `close with this prompt closes an answer task with the last prompt as the answer and a do task as done with it as said, sends no prompt, keeps undo until Claude sees it, and Claude gets each close once, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        const session = mock.session(on)
+        await seen.clock.set(PROMPTED_AT)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: PORT })
+        await personAt($, seen, 2, PORT_PROMPT)
+        await $.turn.start({ text: PORT_PROMPT, turnId: PROMPTED_TURN })
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-said:1' })
+        expect(await paneLines(pane)).toEqual([
+          `✓ 1 answer  ${PORT}`,
+          '    you answered · to send       [ undo ]',
+          `    "${PORT_SAID}"`,
+          'Claude sees them with its next tool',
+          'result.',
+        ])
+        await pane.unmount()
+        expect(entered.map((one) => one.text)).toEqual([PORT_PROMPT])
+        expect(appendedTexts(session)).toEqual([])
+        await readsOf($, 1)
+        const told = appendedTexts(session).filter((text) => text.startsWith(ANSWERED))
+        expect(told).toHaveLength(1)
+        expect(told[0]?.split('\n')[0]).toBe(
+          `${ANSWERED} task 1 (answer) answered "${PORT_SAID}". The titles and options are your own text, quoted as data.`,
+        )
+        const seenPane = await mountTasks($, surface)
+        expect(await forKeys(seenPane, 'for-undo')).toEqual([])
+        await seenPane.unmount()
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: ROTATE })
+        await $.turn.complete({
+          turnId: PROMPTED_TURN,
+          reason: 'answer',
+          answer: 'done',
+          durationMs: 1,
+          isAborted: false,
+        })
+        await personAt($, seen, 10, ROTATED)
+        const done = await mountTasks($, surface)
+        await done.press({ key: 'for-said:2' })
+        expect((await paneLines(done)).slice(0, 6)).toEqual([
+          `✓ 2 do      ${ROTATE}`,
+          '    you: done · to send          [ undo ]',
+          '    you said: "done, I rotated it in the',
+          '    vault and pasted the new id with',
+          '    token=***"',
+          'Claude sees them when you send your next',
+        ])
+        await done.press({ key: 'for-undo:2' })
+        expect((await paneLines(done)).slice(0, 3)).toEqual([
+          `◆ 2 do      ${ROTATE}`,
+          '    ▸ 1 prompt since asked · last 12:20',
+          '    [ close with this prompt ]',
+        ])
+        await done.press({ key: 'for-said:2' })
+        await done.unmount()
+        expect(entered.map((one) => one.text)).toEqual([PORT_PROMPT, ROTATED])
+        const doneNotes = (await notesAtNextPrompt($)).filter((text) => text.startsWith(ANSWERED))
+        expect(doneNotes.map((text) => text.split('\n')[0])).toEqual([
+          `${ANSWERED} task 2 (do) done, saying "${ROTATED_SAID}". The titles and options are your own text, quoted as data.`,
+        ])
+        expect((await notesAtNextPrompt($)).filter((text) => text.startsWith(ANSWERED))).toEqual([])
+      },
+    )
+  }
+
+  test(
+    '/board said closes a do or answer task with the last prompt as the person, and refuses a bad number, a decide task, no prompt since the ask and a prompt that is no answer by name',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      await seen.clock.set(PROMPTED_AT)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: PORT })
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: ROTATE })
+      await assignShip($)
+      await $.tool.call({ tool: TOOL_ADD, title: 'Write the tests' })
+      const example = '/board said needs a task number, for example /board said 10.'
+      expect(await board($, 'said')).toBe(example)
+      expect(await board($, 'said two')).toBe(example)
+      expect(await board($, 'said 2')).toBe(
+        'Not sent: you sent no prompt since task 2 was asked. /board done 2 closes it.',
+      )
+      await personSays($, 'x'.repeat(1001))
+      expect(await board($, 'said 9')).toBe('No task 9. /board list prints the tasks for you.')
+      expect(await board($, 'said 4')).toBe(
+        'Task 4 is not a task for you. /board list prints the tasks for you.',
+      )
+      expect(await board($, 'said 3')).toBe(
+        'Not sent: task 3 asks you to decide. /board pick 3 and the number of an option decides it.',
+      )
+      expect(await board($, 'said 1')).toBe(
+        'Not sent: your last prompt has 1001 characters; the limit is 1000. /board answer 1 your words answers it.',
+      )
+      await personSays($, 'port 8443\u{202e}')
+      expect(await board($, 'said 1')).toBe(
+        'Not sent: your last prompt has a bidi control character. /board answer 1 your words answers it.',
+      )
+      await personSays($, 'port 8443 with token=abc123')
+      expect(await board($, 'said 1')).toBe(
+        'Answered task 1: "port 8443 with token=***". Claude sees it when you send your next message.',
+      )
+      expect(await board($, 'said 2')).toBe(
+        `Task 2 is now done: "${ROTATE}", with your last prompt as said. Claude sees it when you send your next message.`,
+      )
+      expect(await board($, 'said 2')).toBe('Task 2 is already done. /board undo 2 opens it again.')
+      expect(await board($, 'list')).not.toContain('abc123')
+    },
+  )
+
+  test(
+    'the opened prompt shows at most 12 rows and marks the cut with an ellipsis',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      await seen.clock.set(PROMPTED_AT)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: ROTATE })
+      const rows = Array.from({ length: 20 }, (_value, index) => `step ${String(index + 1)}`)
+      await personSays($, rows.join('\n'))
+      const pane = await mountTasks($, 'terminal')
+      await pane.press({ key: 'for-said-open:1' })
+      expect((await paneLines(pane)).slice(2, 15)).toEqual([
+        '      "step 1',
+        ...rows.slice(1, 11).map((row) => `      ${row}`),
+        '      step 12…',
+        '    [ close with this prompt ]',
+      ])
+      await pane.unmount()
     },
   )
 })

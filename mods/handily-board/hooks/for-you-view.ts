@@ -1,7 +1,8 @@
 import type { RenderElement, RenderSurface, TextProps, ThemeKey } from 'claude-code'
 import type { BoardList, BoardResult, BoardResultVerb, BoardTask } from '../types'
 import { elapsedText } from './activity'
-import { type ChatMark, type ChatView, openText, staleFor } from './chat'
+import { type ChatMark, type ChatView, openText, promptsSince, staleFor } from './chat'
+import { maskedCredentials } from './credentials'
 import { isClosedByClaude } from './for-you'
 import { seenManyText } from './replies'
 import { wrappedText } from './frame'
@@ -31,6 +32,12 @@ const RECOMMENDED_COLOR: ThemeKey = 'suggestion'
 const ACCEPT_LABEL = 'accept'
 const RECOMMENDED_HOTKEYS = ['6', '7', '8', '9'] as const
 const COPY_LABEL = 'copy'
+const PROMPT_ROWS_AT_MOST = 12
+const PROMPT_INDENT = 2
+const SINCE_FROM = 41
+const CLOSED_MARK = '▸'
+const OPENED_MARK = '▾'
+const CLOSE_WITH_PROMPT = 'close with this prompt'
 
 export type ForYouPress = {
   done: (id: number) => void
@@ -41,6 +48,7 @@ export type ForYouPress = {
   reopen: (id: number) => void
   keepOpen: (id: number) => void
   unneeded: (id: number) => void
+  said: (id: number) => void
   copy: (text: string, surface: RenderSurface) => Promise<void>
   clear: () => void
 }
@@ -59,6 +67,10 @@ type TextStyle = Omit<TextProps, 'children'>
 
 function rejectKey(id: number): string {
   return `reject:${String(id)}`
+}
+
+function saidKey(id: number): string {
+  return `said:${String(id)}`
 }
 
 function openKey(id: number): string {
@@ -530,7 +542,9 @@ function valueText(result: BoardResult): string | undefined {
 }
 
 function remarkText(result: BoardResult): string | undefined {
-  if (result.by !== 'claude') return undefined
+  if (result.by !== 'claude') {
+    return result.said === undefined ? undefined : `you said: "${escaped(result.said)}"`
+  }
   if (result.how === 'person_did') {
     return result.said === undefined ? undefined : `you said: "${escaped(result.said)}"`
   }
@@ -805,22 +819,71 @@ function staleLines(elements: PaneElements, task: BoardTask, view: ForYouView): 
   return besideButtons(elements, `stale:${id}`, text, [{ button, label }])
 }
 
-function hintCommands(task: BoardTask): readonly [string, string] {
+function hintCommands(task: BoardTask, hasPrompt: boolean): readonly [string, string] {
   const id = String(task.id)
   const reject = `/board reject ${id}`
+  const said = `/board said ${id}`
   switch (task.kind) {
     case 'answer':
-      return [`/board answer ${id} your words`, reject]
+      return hasPrompt ? [said, reject] : [`/board answer ${id} your words`, reject]
     case 'decide':
       return [`/board pick ${id} ${String(recommendedOption(task) ?? 1)}`, reject]
     case 'do':
     case undefined:
-      return [`/board done ${id}`, reject]
+      return hasPrompt ? [said, `/board done ${id}`] : [`/board done ${id}`, reject]
   }
 }
 
-function hintLines(elements: PaneElements, task: BoardTask): RenderElement[] {
-  const [first, second] = hintCommands(task)
+function promptRows(elements: PaneElements, text: string): RenderElement[] {
+  const room = Math.max(elements.bodyColumns - UNDER_INDENT - PROMPT_INDENT, 1)
+  const lines = maskedCredentials(text)
+    .split('\n')
+    .map((line) => escaped(line))
+  const rows = `"${lines.join('\n')}"`.split('\n').flatMap((line) => wrappedText(line, room))
+  const shown = rows.slice(0, PROMPT_ROWS_AT_MOST)
+  const isCut = rows.length > PROMPT_ROWS_AT_MOST
+  const lastShown = shown.length - 1
+  const cutRow = (row: string, index: number) =>
+    isCut && index === lastShown ? fitted(`${row}…`, room) : row
+  return shown.map((row, index) =>
+    elements.Text({ children: `${' '.repeat(PROMPT_INDENT)}${cutRow(row, index)}` }),
+  )
+}
+
+function promptLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const since = promptsSince(view.chat, task)
+  if (since === undefined) return []
+  const { Button, Text } = elements
+  const id = String(task.id)
+  const isOpened = view.layout.expanded.has(saidKey(task.id))
+  const noun = since.count === 1 ? 'prompt' : 'prompts'
+  const asked = elements.bodyColumns >= SINCE_FROM ? ' since asked' : ''
+  const mark = isOpened ? OPENED_MARK : CLOSED_MARK
+  const text = `${mark} ${String(since.count)} ${noun}${asked} · last ${logTime(since.last.at, false)}`
+  const count = Button({
+    key: `for-said-open:${id}`,
+    plain: true,
+    onPress: () => {
+      view.layout.toggle(saidKey(task.id))
+    },
+    children: [Text({ dimColor: true, children: text })],
+  })
+  const close = Button({
+    key: `for-said:${id}`,
+    label: CLOSE_WITH_PROMPT,
+    onPress: () => {
+      view.press.said(task.id)
+    },
+  })
+  return [
+    buttonRow(elements, `said-count:${id}`, [count]),
+    ...(isOpened ? promptRows(elements, since.last.text) : []),
+    buttonRow(elements, `said-close:${id}`, [close]),
+  ]
+}
+
+function hintLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const [first, second] = hintCommands(task, promptsSince(view.chat, task) !== undefined)
   const room = elements.bodyColumns - UNDER_INDENT
   const style: TextStyle = { dimColor: true }
   if (elements.bodyColumns < HINT_BOTH_FROM) return wrappedLines(elements, first, room, style)
@@ -867,10 +930,11 @@ function drawTask(
         ? settledLines(elements, task, view)
         : [
             ...holdLines(elements, task, view),
+            ...promptLines(elements, task, view),
             ...chatLines(elements, task, view),
             ...staleLines(elements, task, view),
             ...openActions(elements, task, view, hotkey),
-            ...hintLines(elements, task),
+            ...hintLines(elements, task, view),
           ]
   return Box({
     key: `task:for:${String(task.id)}`,

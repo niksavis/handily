@@ -63,7 +63,7 @@ export type BoardCommand =
   | { kind: 'edit'; text: string }
   | { kind: 'log'; text: string }
   | { kind: 'status'; word: StatusWord; text: string }
-  | { kind: 'answer' | 'pick' | 'reject' | 'undo' | 'reopen' | 'keep'; text: string }
+  | { kind: 'answer' | 'pick' | 'reject' | 'undo' | 'reopen' | 'keep' | 'said'; text: string }
   | { kind: 'unknown'; word: string }
 
 export type MoveDirection = 'up' | 'down'
@@ -139,7 +139,8 @@ export function parseBoardCommand(args: string): BoardCommand {
     word === 'reject' ||
     word === 'undo' ||
     word === 'reopen' ||
-    word === 'keep'
+    word === 'keep' ||
+    word === 'said'
   ) {
     return { kind: word, text }
   }
@@ -159,7 +160,7 @@ export function parseBoardCommand(args: string): BoardCommand {
 }
 
 export function unknownReply(word: string): string {
-  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`
+  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`
 }
 
 export async function trackerView(host: TaskHost): Promise<TrackerView> {
