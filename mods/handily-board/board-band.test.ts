@@ -1295,9 +1295,11 @@ describe('review repairs of the tasks for you (handily-9uj3n.8)', () => {
 const SCENE_SAID =
   'Use the eastern region for the probe, because it costs half and it is close enough to the people who run the nightly load test'
 
+const CLOSED_AT = new Date(2026, 10, 28, 9, 30, 0).getTime()
+
 const CLOSED_AT_41 = [
   '◆ 7 do      Write the release note',
-  '    ▸ 1 prompt since asked · last 01:00',
+  '    ▸ 1 prompt since asked · last 09:30',
   '    [ close with this prompt ]',
   '    [ done ] [ reject ]',
   '    /board said 7 · /board done 7',
@@ -1334,7 +1336,7 @@ const CLOSED_AT_41 = [
 const CLOSED_AT_30 = [
   '◆ 7 do     Write the release',
   '           note',
-  '    ▸ 1 prompt · last 01:00',
+  '    ▸ 1 prompt · last 09:30',
   '    [ close with this prompt ]',
   '    [ done ] [ reject ]',
   '    /board said 7',
@@ -1859,7 +1861,8 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         `the closed rows say who closed each task and wrap their whole text, ${size.placement} at ${String(size.columns)} columns on ${surface}`,
         withWorkitems,
         async ($, on) => {
-          world(on)
+          const seen = world(on)
+          await seen.clock.set(CLOSED_AT)
           await start($)
           await closedScene($)
           const pane = await mountTasks($, surface, size.placement, size.columns)
