@@ -6,6 +6,27 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.40.0 - 2026-11-28
+
+Tasks for you stay due until Claude closes them or keeps them open with a reason.
+
+### Added
+
+- **A task for you is due after your next prompt, until Claude closes it or keeps it open.**
+  Only `task_close`, or the new tool `task_keep_open` with a reason, clears a due task;
+  `task_list` clears nothing. While a task is due, the next tool result carries a note to
+  Claude, at most once in 20 tool calls. `/board keep N` keeps a task open until your next
+  prompt, and the row shows who kept it open and when. (handily-c10mck)
+- **Each open task for you shows a hint line with its typed commands,** such as
+  `/board done 7 · /board reject 7`, so the command path always works. (handily-c10mck)
+
+### Changed
+
+- **A confirmation says when Claude sees the change.** In place of "Claude is told at your next
+  prompt", a reply says `Claude sees it with its next tool result.` while Claude works, and
+  `Claude sees it when you send your next message.` while Claude is idle. While a turn runs,
+  the note now goes with the next tool result. (handily-c10mck)
+
 ## handily-workitems 0.9.3 - 2026-11-28
 
 A session with no reader runs no tracker poll.
