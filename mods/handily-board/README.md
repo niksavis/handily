@@ -533,7 +533,7 @@ For you  ◆ 3 open
   `Do not reply about this note.`:
 
   ```text
-  [handily-board] Task 1 (do) "Reload the board plugin" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.
+  [handily-board] Task 1 (do) "Reload the board plugin" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep 1. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.
   ```
 
 - Two calls of Claude clear a due task: `task_close`, or `task_keep_open` with a reason.
@@ -541,7 +541,10 @@ For you  ◆ 3 open
   one line of at most 200 characters, with credentials masked. It refuses a subagent, an unknown
   id, a task of the own list of Claude, a closed task and a bad reason by name.
 - You clear a due task with `/board keep <n>`, or with `[ still open ]` on the
-  `answered in chat?` ask. Your next prompt makes a kept task due again.
+  `answered in chat?` ask. Your next prompt makes a kept task due again. When a task must stay
+  open and Claude cannot keep it open itself, Claude asks you in one line to run `/board keep <n>`.
+  In auto mode the classifier can block `task_keep_open` (measured on Claude Code 2.1.332), so
+  `/board keep` is the path that always works.
 - A kept task shows who kept it, dim. The reason of Claude is quoted as data. Docked at 41
   columns:
 

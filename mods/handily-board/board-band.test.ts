@@ -3626,7 +3626,7 @@ describe(KEYED_CRITERION, () => {
 const DUE_AT = new Date(2026, 10, 28, 12, 15, 0).getTime()
 const DUE_TURN = 'due-turn'
 const RELOAD = 'Reload the board plugin'
-const DUE_RELOAD = `[handily-board] Task 1 (do) "${RELOAD}" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`
+const DUE_RELOAD = `[handily-board] Task 1 (do) "${RELOAD}" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep 1. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`
 
 type Appended = ReturnType<typeof mock.session>
 
@@ -3689,7 +3689,7 @@ describe('tasks for the person stay due until Claude closes them or keeps them o
       await dueTurn($, 'and now?')
       await readsOf($, 20)
       expect(dueNotes(session).at(-1)).toBe(
-        `[handily-board] Tasks 1 (do) "${RELOAD}"; 2 (answer) "Which port does staging use?" are due: the person sent a prompt after you asked. Close each of tasks 1 and 2 with task_close: how person_did and said when the person did, answered or decided it, or a note when it is done by other means or no longer needed. Keep a task that stays open with task_keep_open and a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`,
+        `[handily-board] Tasks 1 (do) "${RELOAD}"; 2 (answer) "Which port does staging use?" are due: the person sent a prompt after you asked. Close each of tasks 1 and 2 with task_close: how person_did and said when the person did, answered or decided it, or a note when it is done by other means or no longer needed. Keep a task that stays open with task_keep_open and a reason, or ask the person in one line to run /board keep and its id. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`,
       )
       await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'The plugin reloaded' })
       await $.tool.call({ tool: TOOL_CLOSE, id: 2, how: 'not_needed', note: 'It is 8443' })
