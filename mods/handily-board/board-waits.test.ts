@@ -1,5 +1,13 @@
 import type { On, TelemetryRecordEntry, UiNotifyResult } from 'claude-code'
-import { describe, expect, test, type Engine, type Mounted, type Plugin } from 'claude-code/testing'
+import {
+  describe,
+  expect,
+  mock,
+  test,
+  type Engine,
+  type Mounted,
+  type Plugin,
+} from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { statusLineSetting } from './hooks/attention'
 import type { TaskHost } from './hooks/commands'
@@ -2229,7 +2237,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         })
         expect(assigned.result).toBe(
           [
-            'Assigned task 2 to the person (do). The result comes with a later prompt; do not wait for it in this turn.',
+            'Assigned task 2 to the person (do). The result comes later, with a tool result or a prompt; do not wait for it in this turn.',
             '',
             'For you (0 of 1 closed)',
             '  2  open      do      "Rotate the staging API key"',
@@ -2952,11 +2960,12 @@ describe(SEND_CRITERION, () => {
     )
 
     test(
-      `a submit that a hook holds back fills the prompt box, says so on the row, and the answer reaches Claude once, on ${surface}`,
+      `a submit that a hook holds back fills the prompt box, says so on the row, and the answer reaches Claude once, also when a tool result comes first, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         world(on, { hasOwnPromptHook: true })
         const entered = enteredPrompts(on, 'the session is paused.')
+        const session = mock.session(on)
         const fills: string[] = []
         on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
         on('prompt.fill', (_$, e) => {
@@ -2965,10 +2974,13 @@ describe(SEND_CRITERION, () => {
         })
         await start($)
         await assignFour($)
+        await $.turn.start({ text: 'go on', turnId: 'held-turn' })
         const pane = await mountTasks($, surface)
         await pane.press({ key: 'for-pick:3:2' })
         expect(entered).toEqual([])
         expect(fills).toEqual([SENT_CHOICE])
+        await $.tool.call({ tool: 'Read', file_path: '/work/app/a.ts' })
+        expect(session.appended()).toEqual([])
         const lines = await screen(pane, 41)
         expect(joinedWords(forYouLines(lines))).toContain(
           '■ not sent: the prompt was held back: the session is paused; it waits in your prompt box',

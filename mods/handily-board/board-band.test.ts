@@ -1655,7 +1655,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         'Task 2 is now done: "Delete the old bucket". Claude sees it when you send your next message.',
       )
       expect(await board($, 'reopen 2')).toBe(
-        'You closed task 2. /board undo 2 takes it back before your next prompt.',
+        'You closed task 2. /board undo 2 takes it back before Claude sees it.',
       )
       expect(await board($, 'undo 1')).toBe('Claude closed task 1. /board reopen 1 opens it again.')
       expect(await board($, 'done 1')).toBe(

@@ -59,7 +59,7 @@ Replies, from the tests:
 /board start 9           No task 9. This session has tasks 1-2; /board list prints them.
 /board clear             Cleared 1 done task: 2. Claude sees it when you send your next message.
 /board clear             No done task to clear. Nothing changed.
-/board add Ship it       Added task 3: Ship it. Claude sees it with its next tool result.
+/board add Ship it       Added task 3: Ship it. Claude sees it when you send your next message.
 /board mv 3 top          Moved task 3 to the top. Claude sees it when you send your next message.
 /board mv 3 before 1     Task 3 is already before task 1. Nothing changed.
 /board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude sees it when you send your next message.
@@ -134,8 +134,9 @@ Replies, from the tests:
 
 - The reply to a change names the change and says when Claude sees it. The board sends no
   prompt for you:
-  - While a turn of Claude runs, the reply says `Claude sees it with its next tool result.` The
-    next tool result of the main loop carries one note for Claude, through `$.session.append`.
+  - While a turn of Claude runs, the reply says `Claude sees it with its next tool result.`, such
+    as `Added task 1: Write the summary. Claude sees it with its next tool result.` The next tool
+    result of the main loop carries one note for Claude, through `$.session.append`.
   - While Claude is idle, the reply says `Claude sees it when you send your next message.` Your
     next prompt carries the note, beside the prompt.
 - The note starts with `[handily-board]`. It names each change since the last note, in order,

@@ -207,6 +207,7 @@ import {
   forYouStatus,
   hasNewsForClaude,
   isNothingTaken,
+  isPromptFilled,
   keptPrompts,
   openTasksLine,
   type PersonTaskChange,
@@ -475,7 +476,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     description: [
       'Assign one task to the person: something to do (kind do), a question to answer (kind answer) or a choice between 2 to 4 options (kind decide). The task shows under For you on the board.',
       'When a release, a merge, a cleanup or a delete waits for the person, assign a decide task with the options go and not now, and act only after the answer go, while a permission prompt stays as it is.',
-      'The call does not block. The result of the person comes with a later prompt: an answer or a choice that the person presses on the board comes as their own prompt, which names the task, and any other result in a message that starts with [handily-board]; do not wait for it in this turn. Returns the whole list.',
+      'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes as their own prompt, which names the task, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the whole list.',
       'Close a task for the person with task_close when you did it, when the person says in the chat that they did it, or when it is no longer needed. Only the main loop can assign a task.',
       'For the kind do, put each exact shell command that the person runs in commands, one line each, without a leading !; the board shows each line with a copy button.',
     ].join(' '),
@@ -2098,7 +2099,7 @@ async function modelAssign(
     return { answer: { deny: `task_assign refused: ${outcome.refusal}` }, task: undefined }
   }
   const { task } = outcome
-  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}). The result comes with a later prompt; do not wait for it in this turn.`
+  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}). The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
   return { answer: { result: await listResult(host, lead), row: assignedRow(task) }, task }
 }
 
@@ -2149,8 +2150,10 @@ async function tellWithResult($: EngineInterface): Promise<void> {
   if (!(await hostOf($).isTurnRunning()) || !(await hasNewsWaiting($))) return
   const taken = await takeChanges($)
   const answered = await takeAnswered($, false)
+  const filled = answered.answered.filter(isPromptFilled)
+  await putBackAnswered($, { answered: filled, folded: [], reopened: [] })
+  const told = answered.answered.filter((task) => !isPromptFilled(task))
   try {
-    const told = answersToTell(answered.answered, '')
     const answers = told.length === 0 ? undefined : answersText(told)
     const isChanged = taken.length > 0 || answers !== undefined
     const list = await readList(hostOf($))
@@ -2173,7 +2176,7 @@ async function tellWithResult($: EngineInterface): Promise<void> {
     })
   }
   await putBackChanges($, taken)
-  await putBackAnswered($, answered)
+  await putBackAnswered($, { ...answered, answered: told })
 }
 
 async function noteDueTasks($: EngineInterface, cue: PersonCue, words: PersonWords) {
@@ -2199,8 +2202,11 @@ async function noteAfterMainCall($: EngineInterface, cue: PersonCue, words: Pers
 }
 
 async function noteTurnRunning($: EngineInterface, isRunning: boolean): Promise<void> {
-  await $.state.set(TURN_RUNNING, isRunning)
-  $.ui.invalidate('ui.render')
+  try {
+    await $.state.set(TURN_RUNNING, isRunning)
+  } catch (error) {
+    $.ui.log(`handily-board: the turn state was not kept: ${String(error)}`, { to: 'debug' })
+  }
 }
 
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {

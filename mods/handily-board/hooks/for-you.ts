@@ -332,13 +332,18 @@ export function takeAnswers(
   }
 }
 
+export function isPromptFilled(task: BoardTask): boolean {
+  return task.result?.isSent === false && task.result.prompt !== undefined
+}
+
 export function hasNewsForClaude(list: BoardList): boolean {
   return list.tasks.some(
     (task) =>
       (isForPerson(task) &&
         task.result !== undefined &&
         !task.result.isSent &&
-        !isClosedByClaude(task)) ||
+        !isClosedByClaude(task) &&
+        !isPromptFilled(task)) ||
       (task.reopened !== undefined && task.result === undefined && task.isWithdrawn !== true),
   )
 }
@@ -770,7 +775,7 @@ export async function personUndo(host: TaskHost, id: number): Promise<ForYouRepl
       )
     case 'notForYou':
       return plain(
-        `Task ${number} is not a task for you. /board undo takes back an answer before your next prompt.`,
+        `Task ${number} is not a task for you. /board undo takes back an answer before Claude sees it.`,
         refusedParts('Not undone', `task ${number} is not for you`),
       )
     case 'open':
@@ -935,7 +940,7 @@ export async function personReopen(host: TaskHost, id: number): Promise<ForYouRe
       )
     case 'person':
       return plain(
-        `You closed task ${number}. /board undo ${number} takes it back before your next prompt.`,
+        `You closed task ${number}. /board undo ${number} takes it back before Claude sees it.`,
         unchangedParts(`you closed task ${number}`),
       )
     case 'reopened':

@@ -1071,7 +1071,9 @@ export async function drawPane(
     now: work.now,
     notes: ui.notes(),
     chat: ui.chat(),
-    isTurnRunning: await host.isTurnRunning(),
+    isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
+      ? await host.isTurnRunning()
+      : false,
     layout,
     press: forYouPress(host, ui, act, work.now),
   })
