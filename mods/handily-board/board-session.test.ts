@@ -109,15 +109,15 @@ describe(STATUS_COMMAND_CRITERION, () => {
       await mockWork($, seen)
       const rowOf3 = async () => (String(await modelTool($, {})).split('\n')[3] ?? '').trim()
       expect(await board($, 'done 3')).toBe(
-        'Task 3 is now done: "Review the mocks with Codex". Claude is told at your next prompt.',
+        'Task 3 is now done: "Review the mocks with Codex". Claude sees it when you send your next message.',
       )
       expect(await rowOf3()).toBe('3  done         claude   "Review the mocks with Codex"')
       expect(await board($, 'start 3')).toBe(
-        'Task 3 is now in progress: "Review the mocks with Codex". Claude is told at your next prompt.',
+        'Task 3 is now in progress: "Review the mocks with Codex". Claude sees it when you send your next message.',
       )
       expect(await rowOf3()).toBe('3  in progress  claude   "Review the mocks with Codex"')
       expect(await board($, 'open 3')).toBe(
-        'Task 3 is now pending: "Review the mocks with Codex". Claude is told at your next prompt.',
+        'Task 3 is now pending: "Review the mocks with Codex". Claude sees it when you send your next message.',
       )
       expect(await rowOf3()).toBe('3  pending      claude   "Review the mocks with Codex"')
       expect(await board($, 'open 3')).toBe('Task 3 is already pending. Nothing changed.')
@@ -133,7 +133,7 @@ describe(STATUS_COMMAND_CRITERION, () => {
       await publish($, okSnapshot(OPEN_ITEMS))
       await board($, 'add app-cd34')
       expect(await board($, 'start 1')).toBe(
-        `Task 1 is now in progress: "app-cd34": "Write the beads reader". Claude is told at your next prompt.\n\n${TRACKER_TEXT_IS_DATA}`,
+        `Task 1 is now in progress: "app-cd34": "Write the beads reader". Claude sees it when you send your next message.\n\n${TRACKER_TEXT_IS_DATA}`,
       )
     },
   )
@@ -314,7 +314,7 @@ describe(CLEAR_CRITERION, () => {
     await doneWork($, seen)
     await board($, 'done 3')
     expect(await board($, 'clear')).toBe(
-      'Cleared 3 done tasks: 1, 3, 5. Claude is told at your next prompt.',
+      'Cleared 3 done tasks: 1, 3, 5. Claude sees it when you send your next message.',
     )
     expect(await modelTool($, {})).toBe(
       [
@@ -325,7 +325,7 @@ describe(CLEAR_CRITERION, () => {
     )
     await board($, 'done 4')
     expect(await board($, 'clear')).toBe(
-      'Cleared 1 done task: 4. Claude is told at your next prompt.',
+      'Cleared 1 done task: 4. Claude sees it when you send your next message.',
     )
   })
 })
@@ -355,10 +355,10 @@ describe(FULL_LIST_CRITERION, () => {
       expect(await modelTool($, {})).toBe(before)
       expect(before.split('\n')).toHaveLength(101)
       expect(await board($, 'clear')).toBe(
-        'Cleared 2 done tasks: 7, 9. Claude is told at your next prompt.',
+        'Cleared 2 done tasks: 7, 9. Claude sees it when you send your next message.',
       )
       expect(await board($, 'add One more')).toBe(
-        'Added task 101: One more. Claude is told at your next prompt.',
+        'Added task 101: One more. Claude sees it when you send your next message.',
       )
     },
   )
@@ -579,15 +579,15 @@ describe(MV_CRITERION, () => {
       await start($)
       await fiveTasks($)
       expect(await board($, 'mv 5 before 2')).toBe(
-        'Moved task 5 before task 2. Claude is told at your next prompt.',
+        'Moved task 5 before task 2. Claude sees it when you send your next message.',
       )
       expect(await order($)).toBe('1 5 2 3 4')
       expect(await board($, 'mv 5 bottom')).toBe(
-        'Moved task 5 to the bottom. Claude is told at your next prompt.',
+        'Moved task 5 to the bottom. Claude sees it when you send your next message.',
       )
       expect(await order($)).toBe('1 2 3 4 5')
       expect(await board($, 'mv 5 top')).toBe(
-        'Moved task 5 to the top. Claude is told at your next prompt.',
+        'Moved task 5 to the top. Claude sees it when you send your next message.',
       )
       expect(await order($)).toBe('5 1 2 3 4')
       expect(await toldAtNextPrompt($)).toEqual([

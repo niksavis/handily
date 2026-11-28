@@ -1,5 +1,5 @@
 import type { On, RenderPropsOf } from 'claude-code'
-import { describe, expect, test, type Engine, type Mounted } from 'claude-code/testing'
+import { describe, expect, mock, test, type Engine, type Mounted } from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { displayWidth } from './hooks/width'
 import type { TaskHost } from './hooks/commands'
@@ -80,6 +80,7 @@ import {
   planLine,
   TOOL_ASSIGN,
   TOOL_CLOSE,
+  TOOL_KEEP,
   ANSWERED,
   OPEN_LINE,
   openTasksNote,
@@ -1289,6 +1290,7 @@ const SCENE_SAID =
 const CLOSED_AT_41 = [
   '◆ 7 do      Write the release note',
   '    [ done ] [ reject ]',
+  '    /board done 7 · /board reject 7',
   '✓ 3 decide  Which cache store for now?',
   '    Claude: you chose          [ reopen ]',
   '    "SQLite"',
@@ -1315,13 +1317,15 @@ const CLOSED_AT_41 = [
   '■ 8 do      Delete the old logs',
   '    you rejected · to send       [ undo ]',
   '    "not my call"',
-  'Claude gets them with your next prompt.',
+  'Claude sees them when you send your next',
+  'message.',
 ]
 
 const CLOSED_AT_30 = [
   '◆ 7 do     Write the release',
   '           note',
   '    [ done ] [ reject ]',
+  '    /board done 7',
   '✓ 3 decide Which cache store',
   '           for now?',
   '    Claude: you chose',
@@ -1364,8 +1368,8 @@ const CLOSED_AT_30 = [
   '    you rejected · to send',
   '    [ undo ]',
   '    "not my call"',
-  'Claude gets them with your',
-  'next prompt.',
+  'Claude sees them when you send',
+  'your next message.',
 ]
 
 async function personSays($: Engine, text: string): Promise<readonly string[]> {
@@ -1648,7 +1652,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         '/board reopen needs a task number, for example /board reopen 8.',
       )
       expect(await board($, 'done 2')).toBe(
-        'Task 2 is now done: "Delete the old bucket". Claude is told at your next prompt.',
+        'Task 2 is now done: "Delete the old bucket". Claude sees it when you send your next message.',
       )
       expect(await board($, 'reopen 2')).toBe(
         'You closed task 2. /board undo 2 takes it back before your next prompt.',
@@ -1658,7 +1662,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         'Claude closed task 1 (claude_did). Nothing changed. /board reopen 1 opens it again.',
       )
       expect(await board($, 'reopen 1')).toBe(
-        'Task 1 is open again. Claude is told at your next prompt.',
+        'Task 1 is open again. Claude sees it when you send your next message.',
       )
       expect(await board($, 'reopen 1')).toBe('Task 1 is open. Nothing changed.')
       const open = openTasksNote('1 (do) "Rotate the staging API key"')
@@ -1866,7 +1870,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
             '"8443"',
             'you rejected · to send',
             '"not my call"',
-            'Claude gets them with your next prompt.',
+            'Claude sees them when you send your next message.',
           ]) {
             expect(text).toContain(shown)
           }
@@ -1959,7 +1963,7 @@ describe('review repairs of the plan offer and the band (handily-9uj3n.7 and .9)
         )
         await pane.unmount()
         expect(await board($, 'plan')).toBe(
-          'Added tasks 1-2 from the approved plan. Claude is told at your next prompt.',
+          'Added tasks 1-2 from the approved plan. Claude sees it when you send your next message.',
         )
       },
     )
@@ -2085,6 +2089,7 @@ describe('review repairs of the plan offer and the band (handily-9uj3n.7 and .9)
       tell: () => Promise.resolve(undefined),
       expanded: refuse,
       editExpanded: refuse,
+      isTurnRunning: () => Promise.resolve(false),
     }
     plan = newPlan('plan-1', '1. Read the design\n2. Test it\n', 1)
     const failed = await addPlanAsTasks(plans, host, 'plan-1').then(
@@ -2099,7 +2104,7 @@ describe('review repairs of the plan offer and the band (handily-9uj3n.7 and .9)
     )
     now += 10_000
     expect((await addPlanAsTasks(plans, host, 'plan-1')).text).toBe(
-      'Added tasks 1-2 from the approved plan. Claude is told at your next prompt.',
+      'Added tasks 1-2 from the approved plan. Claude sees it when you send your next message.',
     )
   })
 })
@@ -2780,11 +2785,14 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           `    ${'answered in chat? you said "go" · 18:12'.padEnd(41)} [ close as go ] [ still open ]`,
           '    [ go ] [ not now ]',
           '    [ reject ]',
+          '    /board pick 1 1 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words · /board reject 2',
           '◆ 3 do      Rotate the staging API key',
           '    [ done ] [ reject ]',
+          '    /board done 3 · /board reject 3',
           '✓ 4 decide  Merge the lane?',
           `${'    Claude: you chose'.padEnd(65)} [ reopen ]`,
           '    "go"',
@@ -2797,11 +2805,15 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           '    [ close as go ] [ still open ]',
           '    [ go ] [ not now ]',
           '    [ reject ]',
+          '    /board pick 1 1 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words',
+          '    /board reject 2',
           '◆ 3 do      Rotate the staging API key',
           '    [ done ] [ reject ]',
+          '    /board done 3 · /board reject 3',
           '✓ 4 decide  Merge the lane?',
           '    Claude: you chose          [ reopen ]',
           '    "go"',
@@ -2825,7 +2837,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
     )
 
     test(
-      `still open clears the chat mark until a new prompt holds an option label again, and a prompt with two labels of one task shows no mark, on ${surface}`,
+      `still open clears the chat mark until a new prompt holds an option label again and keeps the task open by the person until that prompt, and a prompt with two labels of one task shows no mark, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const seen = world(on)
@@ -2843,10 +2855,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(await forKeys(pane, 'for-chat')).toEqual(['for-chat-close:1', 'for-chat-open:1'])
         await pane.press({ key: 'for-chat-open:1' })
         expect(await forKeys(pane, 'for-chat')).toEqual([])
+        expect(joinedWords(forYouLines(unframed(await screen(pane, 41))))).toContain(
+          '◆ 1 decide Ship the build? kept open by you at 18:12',
+        )
         await pane.unmount()
         await personTurn($, 'the staging box first')
         const kept = await mountTasks($, surface)
         expect(await forKeys(kept, 'for-chat')).toEqual([])
+        expect(joinedWords(forYouLines(unframed(await screen(kept, 41))))).not.toContain(
+          'kept open',
+        )
         await kept.unmount()
         await seen.clock.advance(MINUTE)
         await personTurn($, 'go or not now?')
@@ -2894,13 +2912,16 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(await forYouAt($, surface, 76)).toEqual([
           '◆ 1 do      Rotate the staging API key',
           '    [ done ] [ reject ]',
+          '    /board done 1 · /board reject 1',
           '◆ 2 answer  Which port for the probe?',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words · /board reject 2',
           '◆ 3 decide  Ship the build?',
           `    ${'open 2h 10m · still needed?'.padEnd(57)} [ not needed ]`,
           '    [ go ] [ not now ]',
           '    [ reject ]',
+          '    /board pick 3 1 · /board reject 3',
         ])
         const pane = await mountTasks($, surface)
         const lines = unframed(await screen(pane, 41))
@@ -2908,14 +2929,18 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(forYouLines(lines)).toEqual([
           '◆ 1 do      Rotate the staging API key',
           '    [ done ] [ reject ]',
+          '    /board done 1 · /board reject 1',
           '◆ 2 answer  Which port for the probe?',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words',
+          '    /board reject 2',
           '◆ 3 decide  Ship the build?',
           '    open 2h 10m · still needed?',
           '    [ not needed ]',
           '    [ go ] [ not now ]',
           '    [ reject ]',
+          '    /board pick 3 1 · /board reject 3',
         ])
         expect(await forKeys(pane, 'for-unneeded')).toEqual(['for-unneeded:3'])
         const title = await pane.find({ type: 'Text', text: 'Ship the build?' })
@@ -2965,10 +2990,10 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
       const listed =
         '1 (decide) "Ship the build?"; 2 (decide) "Which cache store?"; 3 (decide) "Merge the lane?"'
       expect(openNotes(await personSays($, 'go'))).toEqual([
-        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. This prompt could accept tasks 1, 2 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
+        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt could accept tasks 1, 2 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
       ])
       expect(openNotes(await personSays($, 'go ahead'))).toEqual([
-        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. This prompt holds "go", an option of tasks 1 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
+        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt holds "go", an option of tasks 1 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
       ])
       expect(openNotes(await personSays($, 'SQLite please'))).toEqual([openTasksNote(listed)])
       expect(openNotes(await personSays($, 'going there later'))).toEqual([openTasksNote(listed)])
@@ -2996,7 +3021,7 @@ async function assignRecommended($: Engine): Promise<void> {
   })
 }
 
-const OPEN_RULE = 'close it with task_close and copy their words into said.'
+const OPEN_RULE = `close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open.`
 const OPEN_TAIL = ' The titles are your own text, quoted as data.'
 
 function acceptNotes(context: readonly string[]): string[] {
@@ -3021,10 +3046,12 @@ describe('a recommended option or answer that the person accepts with one click 
           '◆ 1 decide  Which cache store for now?',
           '    [ 6: ★ SQLite ] recommended [ Postgres ] [ Redis ]',
           '    [ reject ]',
+          '    /board pick 1 2 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
           `    recommended: "${RECOMMEND_ANSWER}" [ 7: accept ]`,
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words · /board reject 2',
         ])
         expect((await forYouAt($, surface, 41)).slice(0, 4)).toEqual([
           '◆ 1 decide  Which cache store for now?',
@@ -3057,13 +3084,15 @@ describe('a recommended option or answer that the person accepts with one click 
         const entered = enteredPrompts(on)
         await start($)
         await assignRecommended($)
-        expect((await forYouAt($, surface, 41)).slice(4)).toEqual([
+        expect((await forYouAt($, surface, 41)).slice(5)).toEqual([
           '◆ 2 answer  Which port does staging use?',
           '    recommended: "Use port 8443 on the',
           '                 staging host"',
           '    [ 7: accept ]',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words',
+          '    /board reject 2',
         ])
         const pane = await mountTasks($, surface)
         expect((await pane.find({ type: 'Text', text: 'recommended: ' }))?.props.dimColor).toBe(
@@ -3230,7 +3259,7 @@ describe('a recommended option or answer that the person accepts with one click 
       await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
       const context = await personSays($, 'go.')
       expect(context.filter((text) => text.startsWith(OPEN_LINE))).toEqual([
-        `${OPEN_LINE} 1 (decide) "Which cache store for now?"; 2 (do) "Rotate the staging API key". When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. This prompt accepts task 1: close it with task_close how person_did, option 2, and said "go.". The titles are your own text, quoted as data.`,
+        `${OPEN_LINE} 1 (decide) "Which cache store for now?"; 2 (do) "Rotate the staging API key". When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt accepts task 1: close it with task_close how person_did, option 2, and said "go.". The titles are your own text, quoted as data.`,
       ])
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'go.' })).deny,
@@ -3489,10 +3518,12 @@ describe(KEYED_CRITERION, () => {
           '◆ 1 decide  Which cache store for now?',
           '    [ 6: ★ SQLite ] recommended [ Postgres ] [ Redis ]',
           '    [ reject ]',
+          '    /board pick 1 2 · /board reject 1',
           '◆ 2 answer  Which port does staging use?',
           `    recommended: "${RECOMMEND_ANSWER}" [ 7: accept ]`,
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 2 your words · /board reject 2',
         ])
         const narrow = await forYouAt($, surface, 40)
         expect(narrow.filter((line) => line.includes(': ★') || line.includes('accept'))).toEqual([
@@ -3590,4 +3621,259 @@ describe(KEYED_CRITERION, () => {
       },
     )
   }
+})
+
+const DUE_AT = new Date(2026, 10, 28, 12, 15, 0).getTime()
+const DUE_TURN = 'due-turn'
+const RELOAD = 'Reload the board plugin'
+const DUE_RELOAD = `[handily-board] Task 1 (do) "${RELOAD}" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`
+
+type Appended = ReturnType<typeof mock.session>
+
+function appendedTexts(session: Appended): string[] {
+  return session
+    .appended()
+    .map((row) =>
+      row.message.content
+        .map((block) => (typeof block.text === 'string' ? block.text : ''))
+        .join('\n'),
+    )
+}
+
+function dueNotes(session: Appended): string[] {
+  return appendedTexts(session).filter((text) => / (is|are) due: /u.test(text))
+}
+
+async function dueTurn($: Engine, text: string): Promise<void> {
+  await personSays($, text)
+  await $.turn.start({ text, turnId: DUE_TURN })
+}
+
+async function endDueTurn($: Engine): Promise<void> {
+  await $.turn.complete({
+    turnId: DUE_TURN,
+    reason: 'answer',
+    answer: 'done',
+    durationMs: 1,
+    isAborted: false,
+  })
+}
+
+describe('tasks for the person stay due until Claude closes them or keeps them open (handily-c10mck)', () => {
+  test(
+    'a task asked before the last prompt of the person is due, the next tool result carries the due note at most once in 20 tool calls, and task_list clears nothing',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      const session = mock.session(on)
+      await seen.clock.set(DUE_AT)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: RELOAD })
+      await readsOf($, 1)
+      expect(dueNotes(session)).toEqual([])
+      await dueTurn($, 'what is next?')
+      await readsOf($, 1)
+      expect(dueNotes(session)).toEqual([DUE_RELOAD])
+      expect(session.appended().map((row) => row.door)).toEqual(['note'])
+      await modelTool($, {})
+      await readsOf($, 18)
+      expect(dueNotes(session)).toEqual([DUE_RELOAD])
+      await readsOf($, 1)
+      expect(dueNotes(session)).toEqual([DUE_RELOAD, DUE_RELOAD])
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'answer',
+        title: 'Which port does staging use?',
+      })
+      await endDueTurn($)
+      await dueTurn($, 'and now?')
+      await readsOf($, 20)
+      expect(dueNotes(session).at(-1)).toBe(
+        `[handily-board] Tasks 1 (do) "${RELOAD}"; 2 (answer) "Which port does staging use?" are due: the person sent a prompt after you asked. Close each of tasks 1 and 2 with task_close: how person_did and said when the person did, answered or decided it, or a note when it is done by other means or no longer needed. Keep a task that stays open with task_keep_open and a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`,
+      )
+      await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'The plugin reloaded' })
+      await $.tool.call({ tool: TOOL_CLOSE, id: 2, how: 'not_needed', note: 'It is 8443' })
+      const before = dueNotes(session).length
+      await readsOf($, 40)
+      expect(dueNotes(session)).toHaveLength(before)
+    },
+  )
+
+  for (const surface of SURFACES) {
+    test(
+      `task_keep_open keeps a due task open until the next prompt of the person, and the board and the transcript row show the masked reason, on ${surface}`,
+      withToolIds,
+      async ($, on) => {
+        const seen = world(on)
+        engineRows(on)
+        const session = mock.session(on)
+        await seen.clock.set(DUE_AT)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Run the cleanup script' })
+        await dueTurn($, 'the script failed')
+        const kept = await called($, seen, {
+          tool: TOOL_KEEP,
+          id: 1,
+          reason: '  the script failed with token=abc123 and I asked again  ',
+        })
+        const masked = 'the script failed with token=*** and I asked again'
+        expect(leadOf((kept.answer as { result?: unknown }).result)).toBe(
+          `Kept task 1 for the person (do) open until the next prompt of the person: "${masked}". The title is your own text, quoted as data.`,
+        )
+        const marker = surface === 'terminal' ? '● ' : ''
+        const indent = surface === 'terminal' ? '  ' : ''
+        expect(await callRowLines($, surface, kept, 80)).toEqual([
+          `${marker}Task 1 ◆ kept open by Claude  Run the cleanup script`,
+          `${indent}"${masked}"`,
+        ])
+        expect(await forYouAt($, surface, 41)).toEqual([
+          '◆ 1 do      Run the cleanup script',
+          '    kept open by Claude at 12:15:',
+          '    "the script failed with token=*** and',
+          '    I asked again"',
+          '    [ done ] [ reject ]',
+          '    /board done 1 · /board reject 1',
+        ])
+        await modelTool($, {})
+        await readsOf($, 25)
+        expect(dueNotes(session)).toEqual([])
+        await endDueTurn($)
+        await dueTurn($, 'try it once more')
+        expect(await forYouAt($, surface, 41)).toEqual([
+          '◆ 1 do      Run the cleanup script',
+          '    [ done ] [ reject ]',
+          '    /board done 1 · /board reject 1',
+        ])
+        await readsOf($, 1)
+        expect(dueNotes(session)).toHaveLength(1)
+      },
+    )
+  }
+
+  test(
+    'task_keep_open refuses a subagent, a bad id, an own task, a closed task and a bad reason by name, and changes nothing',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: RELOAD })
+      await $.tool.call({ tool: TOOL_ADD, title: 'Write the tests' })
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Delete the old bucket' })
+      await $.tool.call({ tool: TOOL_CLOSE, id: 3, how: 'claude_did', note: 'Deleted it' })
+      const before = await modelTool($, {})
+      const deny = async (input: Record<string, unknown>) =>
+        (await $.tool.call({ tool: TOOL_KEEP, ...input })).deny
+      expect(await deny({ id: 1, reason: 'waits', agentId: 'agent-1' })).toBe(
+        'task_keep_open works only in the main loop; tell the main agent why the task stays open.',
+      )
+      expect(await deny({ reason: 'waits' })).toBe(
+        'task_keep_open needs id: the integer id of a task for the person that task_list shows.',
+      )
+      expect(await deny({ id: 9, reason: 'waits' })).toBe(
+        'No task 9 for the person. The tasks for the person are 1, 3. Call task_list to see them.',
+      )
+      expect(await deny({ id: 2, reason: 'waits' })).toBe(
+        'Task 2 is your own task. Set its status with task_update.',
+      )
+      expect(await deny({ id: 3, reason: 'waits' })).toBe(
+        'task_keep_open refused: task 3 is already closed. You closed it (claude_did). Nothing changed.',
+      )
+      const reasonNeeded =
+        'task_keep_open needs reason: why the task stays open, as one line of at most 200 characters, for example {"id": 7, "reason": "the script failed; I asked again"}.'
+      expect(await deny({ id: 1 })).toBe(reasonNeeded)
+      expect(await deny({ id: 1, reason: '   ' })).toBe(reasonNeeded)
+      expect(await deny({ id: 1, reason: 'x'.repeat(201) })).toBe(
+        'task_keep_open refused: reason has 201 characters. The limit is 200.',
+      )
+      expect(await deny({ id: 1, reason: 'one\ntwo' })).toBe(
+        'task_keep_open refused: reason has a line break or a control character. Write it on one line.',
+      )
+      expect(await modelTool($, {})).toBe(before)
+    },
+  )
+
+  for (const surface of SURFACES) {
+    test(
+      `/board keep keeps a task open until the next prompt, the row says kept open by you, and a dropped prompt or a prompt of the board does not make it due again, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on, { hasOwnPromptHook: true })
+        on('prompt.submit', (_$, e) =>
+          e.text === 'drop me'
+            ? { drop: 'a hook refused the prompt' }
+            : { text: e.text, context: e.context },
+        )
+        const session = mock.session(on)
+        await seen.clock.set(DUE_AT)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: RELOAD })
+        await $.tool.call({ tool: TOOL_ADD, title: 'Write the tests' })
+        await dueTurn($, 'wait for me')
+        expect(await board($, 'keep 1')).toBe(
+          'Task 1 stays open. It is due again after your next prompt.',
+        )
+        expect((await forYouAt($, surface, 41)).slice(0, 2)).toEqual([
+          '◆ 1 do      Reload the board plugin',
+          '    kept open by you at 12:15',
+        ])
+        await readsOf($, 25)
+        expect(dueNotes(session)).toEqual([])
+        expect(
+          (await $.prompt.submit({ text: 'drop me', wait: false, origin: { kind: 'composer' } }))
+            .drop,
+        ).toBe('a hook refused the prompt')
+        await $.prompt.submit({
+          text: 'Answer to task 9',
+          wait: false,
+          origin: { kind: 'plugin', name: PLUGIN, asUser: true },
+        })
+        await readsOf($, 25)
+        expect(dueNotes(session)).toEqual([])
+        await personSays($, 'ok, go on')
+        await readsOf($, 1)
+        expect(dueNotes(session)).toEqual([DUE_RELOAD])
+        expect(await board($, 'keep')).toBe(
+          '/board keep needs a task number, for example /board keep 7.',
+        )
+        expect(await board($, 'keep one')).toBe(
+          '/board keep needs a task number, for example /board keep 7.',
+        )
+        expect(await board($, 'keep 9')).toBe('No task 9. /board list prints the tasks for you.')
+        expect(await board($, 'keep 2')).toBe(
+          'Task 2 is not a task for you. /board list prints the tasks for you.',
+        )
+        await board($, 'done 1')
+        expect(await board($, 'keep 1')).toBe(
+          'Task 1 is already closed. /board undo 1 opens it again.',
+        )
+      },
+    )
+  }
+
+  test(
+    '/board done while a turn runs says Claude sees it with its next tool result, the pane says so, and the next tool result carries the result once',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      const session = mock.session(on)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
+      await $.turn.start({ text: 'go on', turnId: DUE_TURN })
+      expect(await board($, 'done 1')).toBe(
+        'Task 1 is now done: "Rotate the staging API key". Claude sees it with its next tool result.',
+      )
+      expect(joinedWords(await forYouAt($, 'terminal', 41))).toContain(
+        'Claude sees them with its next tool result.',
+      )
+      expect(appendedTexts(session)).toEqual([])
+      await readsOf($, 1)
+      const told = appendedTexts(session)
+      expect(told).toHaveLength(1)
+      expect(told[0]?.startsWith(`${ANSWERED} task 1 (do) done.`)).toBe(true)
+      await readsOf($, 1)
+      expect(appendedTexts(session)).toHaveLength(1)
+      await endDueTurn($)
+      expect((await notesAtNextPrompt($)).filter((text) => text.startsWith(ANSWERED))).toEqual([])
+    },
+  )
 })

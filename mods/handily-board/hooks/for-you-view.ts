@@ -3,6 +3,7 @@ import type { BoardList, BoardResult, BoardResultVerb, BoardTask } from '../type
 import { elapsedText } from './activity'
 import { type ChatMark, type ChatView, openText, staleFor } from './chat'
 import { isClosedByClaude } from './for-you'
+import { seenManyText } from './replies'
 import { wrappedText } from './frame'
 import { logTime } from './log'
 import type { PaneElements, RowLayout } from './pane'
@@ -16,6 +17,8 @@ const OPEN_SHOWN = 3
 const UNDER_INDENT = 4
 const KIND_WIDTH = 6
 const WIDE_FROM = 36
+const HINT_BOTH_FROM = 41
+const HINT_JOIN = ' · '
 const BUTTON_CHROME = 4
 const BUTTON_GAP = 1
 const PLACEHOLDER_WIDE = 'Your answer'
@@ -47,6 +50,7 @@ export type ForYouView = {
   now: number
   notes: ReadonlyMap<number, string>
   chat: ChatView
+  isTurnRunning: boolean
   layout: RowLayout
   press: ForYouPress
 }
@@ -801,6 +805,48 @@ function staleLines(elements: PaneElements, task: BoardTask, view: ForYouView): 
   return besideButtons(elements, `stale:${id}`, text, [{ button, label }])
 }
 
+function hintCommands(task: BoardTask): readonly [string, string] {
+  const id = String(task.id)
+  const reject = `/board reject ${id}`
+  switch (task.kind) {
+    case 'answer':
+      return [`/board answer ${id} your words`, reject]
+    case 'decide':
+      return [`/board pick ${id} ${String(recommendedOption(task) ?? 1)}`, reject]
+    case 'do':
+    case undefined:
+      return [`/board done ${id}`, reject]
+  }
+}
+
+function hintLines(elements: PaneElements, task: BoardTask): RenderElement[] {
+  const [first, second] = hintCommands(task)
+  const room = elements.bodyColumns - UNDER_INDENT
+  const style: TextStyle = { dimColor: true }
+  if (elements.bodyColumns < HINT_BOTH_FROM) return wrappedLines(elements, first, room, style)
+  const joined = `${first}${HINT_JOIN}${second}`
+  if (displayWidth(joined) <= room) return wrappedLines(elements, joined, room, style)
+  return [
+    ...wrappedLines(elements, first, room, style),
+    ...wrappedLines(elements, second, room, style),
+  ]
+}
+
+function holdLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const hold = view.chat.holds.get(task.id)
+  if (hold === undefined) return []
+  const room = elements.bodyColumns - UNDER_INDENT
+  const style: TextStyle = { dimColor: true }
+  const time = logTime(hold.at, false)
+  if (hold.by === 'person') {
+    return wrappedLines(elements, `kept open by you at ${time}`, room, style)
+  }
+  return [
+    ...wrappedLines(elements, `kept open by Claude at ${time}:`, room, style),
+    ...wrappedLines(elements, `"${escaped(hold.reason ?? '')}"`, room, style),
+  ]
+}
+
 function withdrawnText(task: BoardTask): string {
   return task.result ? 'withdrawn by Claude · answer sent' : 'withdrawn by Claude'
 }
@@ -820,9 +866,11 @@ function drawTask(
       : task.result
         ? settledLines(elements, task, view)
         : [
+            ...holdLines(elements, task, view),
             ...chatLines(elements, task, view),
             ...staleLines(elements, task, view),
             ...openActions(elements, task, view, hotkey),
+            ...hintLines(elements, task),
           ]
   return Box({
     key: `task:for:${String(task.id)}`,
@@ -875,7 +923,7 @@ export function drawForYou(elements: PaneElements, view: ForYouView): RenderElem
     ...toSend.map(draw),
     ...withdrawn.map(draw),
     ...(toSend.length > 0
-      ? wrappedLines(elements, 'Claude gets them with your next prompt.', elements.bodyColumns, {
+      ? wrappedLines(elements, seenManyText(view.isTurnRunning), elements.bodyColumns, {
           dimColor: true,
         })
       : []),

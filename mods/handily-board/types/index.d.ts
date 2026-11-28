@@ -179,6 +179,7 @@ export type BoardCallRow =
   | { kind: 'list'; done: number; total: number }
   | { kind: 'assigned'; id: number; taskKind: BoardTaskKind; title: string }
   | { kind: 'closed'; id: number; title: string; detail: string }
+  | { kind: 'keptOpen'; id: number; title: string; detail: string }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -197,6 +198,7 @@ declare module 'claude-code' {
       planId: string | null
       paneChanges: number
       trend: BoardTrend
+      isTurnRunning: boolean
       ready: { root: string }
       glyphs: BoardGlyphs
       palette: BoardPalette

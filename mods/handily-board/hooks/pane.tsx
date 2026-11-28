@@ -1009,7 +1009,10 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, now: number) {
       settle(id, () => personReopen(host, id))
     },
     keepOpen: (id: number) => {
-      ui.keepChatOpen(id)
+      act(async () => {
+        await ui.keepChatOpen(id, now)
+        return undefined
+      })
     },
     unneeded: (id: number) => {
       settle(id, () => personUnneeded(host, id, now))
@@ -1068,6 +1071,7 @@ export async function drawPane(
     now: work.now,
     notes: ui.notes(),
     chat: ui.chat(),
+    isTurnRunning: await host.isTurnRunning(),
     layout,
     press: forYouPress(host, ui, act, work.now),
   })

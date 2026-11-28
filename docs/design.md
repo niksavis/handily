@@ -2313,6 +2313,20 @@ hook, so it goes first.
 - C2a holds the due state in memory, `task_keep_open`, `/board keep`, `task_list` that clears
   nothing, the due note with a tool result at most once in 20 calls, the hint line under each
   open task, and decision 16.
+- C2a as built (handily-c10mck) differs from the decisions above in these points:
+  - The hint lines name only commands that exist in C2a: `/board done N · /board reject N`,
+    `/board answer N your words` and `/board reject N`, and `/board pick N K · /board reject N`,
+    as mock 25.5 "The hint line of each kind" shows. `/board said` comes with C2b.
+  - The due note names the ids and the two ways out. The prompt count comes with C2b.
+  - A prompt of the person counts with origin `composer` or `bridge`, the person origins of
+    the board. Remote Control sends origin `bridge`.
+  - `[ still open ]` on the `answered in chat?` ask keeps the task open by the person. The
+    `[ keep open ]` button of the `ran in chat?` ask comes with C2c.
+  - The note of a press goes with the next tool result only while a turn of Claude runs. When
+    the turn ends with no tool result after the press, the note waits for the next prompt.
+  - A press on an option or on `[Send]` still submits the answer as a prompt of the person
+    (`sendAnswer`). Decision 16 says that the board sends no prompt for the person, so that path
+    is open for a later cut.
 - C2b holds `N prompts since asked`, the expander of the last prompt, `[ close with this prompt ]`,
   `/board said` and `[ undo ]`.
 - C2c holds the kept commands, `ran`, `person_rejected`, `ran in chat?`, `/board reject` and

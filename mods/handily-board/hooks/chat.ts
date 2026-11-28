@@ -19,20 +19,26 @@ export type KeptPrompt = { text: string; after: number; at: number; seq: number 
 
 export type ChatMark = { said: string; option: number; at: number; seq: number }
 
+export type TaskHoldBy = 'person' | 'claude'
+
+export type TaskHold = { at: number; by: TaskHoldBy; reason: string | undefined; seq: number }
+
 export type PersonWords = {
   kept: KeptPrompt[]
   seq: number
   marks: Map<number, ChatMark>
   keptOpen: Map<number, number>
+  holds: Map<number, TaskHold>
 }
 
 export type ChatView = {
   kept: readonly KeptPrompt[]
   marks: ReadonlyMap<number, ChatMark>
+  holds: ReadonlyMap<number, TaskHold>
 }
 
 export function newPersonWords(): PersonWords {
-  return { kept: [], seq: 0, marks: new Map(), keptOpen: new Map() }
+  return { kept: [], seq: 0, marks: new Map(), keptOpen: new Map(), holds: new Map() }
 }
 
 type Span = { start: number; end: number }
@@ -127,6 +133,7 @@ export function forgetPersonWords(words: PersonWords): void {
   words.kept = []
   words.marks.clear()
   words.keptOpen.clear()
+  words.holds.clear()
 }
 
 function titleWords(title: string): string[] {

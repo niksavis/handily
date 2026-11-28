@@ -13,7 +13,7 @@ type Part = { text: string; color?: ThemeKey }
 
 type AddedManyRow = Extract<BoardCallRow, { kind: 'addedMany' }>
 
-type PersonRow = Extract<BoardCallRow, { kind: 'assigned' | 'closed' }>
+type PersonRow = Extract<BoardCallRow, { kind: 'assigned' | 'closed' | 'keptOpen' }>
 
 const MARKER = '●'
 const MARKER_WIDTH = displayWidth(`${MARKER} `)
@@ -76,6 +76,19 @@ export function closedRow(task: BoardTask): BoardCallRow | undefined {
   const { result } = task
   if (!result) return undefined
   return { kind: 'closed', id: task.id, title: paneTaskText(task), detail: closedDetail(result) }
+}
+
+export function keptOpenRow(task: BoardTask, reason: string): BoardCallRow {
+  return {
+    kind: 'keptOpen',
+    id: task.id,
+    title: paneTaskText(task),
+    detail: `"${escaped(reason)}"`,
+  }
+}
+
+function isPersonRow(row: BoardCallRow): row is PersonRow {
+  return row.kind === 'assigned' || row.kind === 'closed' || row.kind === 'keptOpen'
 }
 
 export function listRow(list: BoardList): BoardCallRow {
@@ -179,6 +192,14 @@ function headOf(row: BoardCallRow, signals: SignalLooks, room: number | undefine
         { text: ' closed by Claude' },
       ]
     }
+    case 'keptOpen': {
+      const { mark, color } = signals.waitsForYou
+      return [
+        { text: `${taskName(row.id)} ` },
+        { text: mark, color },
+        { text: ' kept open by Claude' },
+      ]
+    }
   }
 }
 
@@ -240,7 +261,7 @@ function drawPersonRow(look: CallRowLook, row: PersonRow, columns: number | unde
   const under = isOwnLine ? titles : titles.slice(1)
   const underIndent = isOwnLine ? indent : indent + headWidth + TITLE_GAP
   const details =
-    row.kind === 'closed'
+    row.kind === 'closed' || row.kind === 'keptOpen'
       ? rowWidth === undefined
         ? [row.detail]
         : wrappedText(row.detail, Math.max(rowWidth, 1))
@@ -271,7 +292,7 @@ function drawPersonRow(look: CallRowLook, row: PersonRow, columns: number | unde
 }
 
 export function drawCallRow(look: CallRowLook, row: BoardCallRow, columns?: number): RenderElement {
-  if (row.kind === 'assigned' || row.kind === 'closed') return drawPersonRow(look, row, columns)
+  if (isPersonRow(row)) return drawPersonRow(look, row, columns)
   const { Box, Text } = look.elements
   const rowWidth = rowWidthOf(look, columns)
   const head = headOf(row, look.signals, rowWidth)

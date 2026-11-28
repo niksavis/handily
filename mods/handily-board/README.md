@@ -36,8 +36,9 @@ and `/agent-board` commands are gone. Use `/board` and `/board list`.
 | `/board answer <n> <text>` | Answers task `n` for you, a question                                    |
 | `/board pick <n> <option>` | Picks option number `option` of task `n` for you, a decision            |
 | `/board reject <n> [why]`  | Rejects task `n` for you, with an optional reason                       |
-| `/board undo <n>`          | Opens task `n` for you again, before your next prompt                   |
+| `/board undo <n>`          | Opens task `n` for you again, before Claude sees your answer            |
 | `/board reopen <n>`        | Opens task `n` for you again after Claude closed it, and tells Claude   |
+| `/board keep <n>`          | Keeps task `n` for you open until your next prompt, so it is not due    |
 | `/board clear`             | Removes every done task                                                 |
 | `/board list`              | Prints the list as text. With no tasks, it lists the open tracker items |
 | `/board stats`             | Prints the session figures and the agents as text                       |
@@ -50,21 +51,22 @@ Replies, from the tests:
 /board                   Board opened: this session.
 /board machine           Board opened: this machine.
 /board close             Board closed.
-/board add Write it      Added task 1: Write it. Claude is told at your next prompt.
-/board add -- app-x1     Added task 2: app-x1. Claude is told at your next prompt.
+/board add Write it      Added task 1: Write it. Claude sees it when you send your next message.
+/board add -- app-x1     Added task 2: app-x1. Claude sees it when you send your next message.
 /board rm 9              No task 9. This session has tasks 1-2; /board list prints them.
-/board done 2            Task 2 is now done: app-x1. Claude is told at your next prompt.
+/board done 2            Task 2 is now done: app-x1. Claude sees it when you send your next message.
 /board done 2            Task 2 is already done. Nothing changed.
 /board start 9           No task 9. This session has tasks 1-2; /board list prints them.
-/board clear             Cleared 1 done task: 2. Claude is told at your next prompt.
+/board clear             Cleared 1 done task: 2. Claude sees it when you send your next message.
 /board clear             No done task to clear. Nothing changed.
-/board add Ship it       Added task 3: Ship it. Claude is told at your next prompt.
-/board mv 3 top          Moved task 3 to the top. Claude is told at your next prompt.
+/board add Ship it       Added task 3: Ship it. Claude sees it with its next tool result.
+/board mv 3 top          Moved task 3 to the top. Claude sees it when you send your next message.
 /board mv 3 before 1     Task 3 is already before task 1. Nothing changed.
-/board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude is told at your next prompt.
+/board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude sees it when you send your next message.
 /board edit 3            Not changed: the new title is empty. /board edit needs a task number and a title, for example /board edit 2 Write the tests.
-/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board plan, /board clear, /board list, /board stats or /board close.
-/board plan              Added tasks 3-7 from the approved plan. Claude is told at your next prompt.
+/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.
+/board plan              Added tasks 3-7 from the approved plan. Claude sees it when you send your next message.
+/board keep 7            Task 7 stays open. It is due again after your next prompt.
 /board plan              The approved plan is already tasks 3-7. Nothing changed.
 /board plan              No approved plan with numbered steps in this session. Nothing changed.
 ```
@@ -130,15 +132,21 @@ Replies, from the tests:
   No agents yet.
   ```
 
-- A change that you make, by a command or a button, waits for your next prompt. That prompt
-  carries one note for Claude, beside the prompt, that starts with `[handily-board]`. The note
-  names each change since the last prompt, in order, and then shows the list as it is now. So
-  three changes in one turn reach Claude as one note. A prompt that another hook drops keeps
-  the note for the prompt after it. Any prompt that enters carries the note, also a prompt that
-  Claude Code typed for a background task.
-- Claude does not see a change during the turn in which you make it, unless it reads the list
-  with a task tool. When the board cannot keep the note, the change stays, and the reply says
-  that Claude was not told. The transcript log says why.
+- The reply to a change names the change and says when Claude sees it. The board sends no
+  prompt for you:
+  - While a turn of Claude runs, the reply says `Claude sees it with its next tool result.` The
+    next tool result of the main loop carries one note for Claude, through `$.session.append`.
+  - While Claude is idle, the reply says `Claude sees it when you send your next message.` Your
+    next prompt carries the note, beside the prompt.
+- The note starts with `[handily-board]`. It names each change since the last note, in order,
+  and then shows the list as it is now. So three changes before the next tool result or prompt
+  reach Claude as one note. When the session refuses the note with the tool result, the changes
+  wait for the next prompt. A prompt that another hook drops keeps the note for the prompt after
+  it. Any prompt that enters carries the note, also a prompt that Claude Code typed for a
+  background task.
+- When a turn ends with no tool result after your change, the note waits for your next prompt.
+  When the board cannot keep the note, the change stays, and the reply says that Claude was not
+  told. The transcript log says why.
 - `/board done`, `/board start` and `/board open` set the same statuses as `task_update`:
   `completed`, `in_progress` and `pending`. A task that already has the status does not change.
 - `/board mv` changes the order of the list, as `task_move` does. `top` and `bottom` are the
@@ -226,15 +234,16 @@ fix this. The cause is in Claude Code, not in the board or in herdr.
 
 ## What Claude gets
 
-| Tool          | Input                                                                                    | Effect                                                  |
-| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `task_add`    | `title`, or `titles` for several, and an optional `before` task id                       | Adds pending tasks                                      |
-| `task_update` | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
-| `task_move`   | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
-| `task_assign` | `kind`: `do`, `answer` or `decide`, `title`, and `options` and `why`                     | Assigns a task to you                                   |
-| `task_close`  | `id`, `how`, and `note`, `said`, `answer` or `option`                                    | Closes a task for you, and names who did it             |
-| `task_list`   | none                                                                                     | Returns the list                                        |
-| `finding_add` | `text`: one line                                                                         | Lists a finding for you                                 |
+| Tool             | Input                                                                                    | Effect                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `task_add`       | `title`, or `titles` for several, and an optional `before` task id                       | Adds pending tasks                                      |
+| `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
+| `task_move`      | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
+| `task_assign`    | `kind`: `do`, `answer` or `decide`, `title`, and `options` and `why`                     | Assigns a task to you                                   |
+| `task_close`     | `id`, `how`, and `note`, `said`, `answer` or `option`                                    | Closes a task for you, and names who did it             |
+| `task_keep_open` | `id` and `reason`: one line                                                              | Keeps a task for you open until your next prompt        |
+| `task_list`      | none                                                                                     | Returns the list                                        |
+| `finding_add`    | `text`: one line                                                                         | Lists a finding for you                                 |
 
 - The mod registers the tools at `session.start`. The model calls them as
   `mcp__handily-board__<name>`. Each answer is the whole list, in the order of the work.
@@ -258,9 +267,10 @@ fix this. The cause is in Claude Code, not in the board or in herdr.
 - Each task tool description ends with one sentence that names the fields of its input schema,
   in order, with `(required)` after each required field, such as
   `It takes: id (required), status, title.` One function builds the sentence from the schema, so
-  the two cannot differ. The six sentences add 288 characters to the descriptions, and the new
-  `task_update` text adds 99. That is about 97 tokens for each request, assumed at 4 characters
-  for each token.
+  the two cannot differ. The seven sentences add 332 characters to the descriptions, and the new
+  `task_update` text adds 99. That is about 108 tokens for each request, assumed at 4 characters
+  for each token. The `task_keep_open` description holds 623 more characters before its
+  sentence, about 156 tokens, by the same assumption. Both counts are of the source text.
 - A system prompt section (`handily-board:tasks`, scope `session`) tells the model to keep its
   plan in the list. The section is added only when the request offers `task_list`. The
   `task_add` description carries the same instruction, for an organization whose plugin
@@ -416,8 +426,8 @@ Plan  approved · 3 numbered steps
   above `Tasks`, and `/board plan`. The transcript button takes a click only, because Claude
   Code gives the keyboard only to a pane and to the band above the prompt. Use the Plan block
   or `/board plan` from the keyboard.
-- A press adds every step as a pending task of `claude`, in order, at the end of the list. Your
-  next prompt tells Claude: `it added tasks 3, 4, 5 from the approved plan.` A successful add
+- A press adds every step as a pending task of `claude`, in order, at the end of the list. The
+  next note tells Claude: `it added tasks 3, 4, 5 from the approved plan.` A successful add
   shows no toast, because the board shows the new tasks.
 - A rejected plan, a plan of a subagent, a plan that waits for a team leader and a plan with no
   numbered list of 2 items get no offer.
@@ -440,14 +450,26 @@ Claude assigns a task to you with `task_assign`: something to do (`do`), a quest
 For you  ◆ 3 open
 ◆ 2 do      Rotate the staging API key
     [ done ] [ reject ]
+    /board done 2 · /board reject 2
 ◆ 3 answer  Which port does staging use?
     [ Your answer ][Send]
     [ reject ]
+    /board answer 3 your words
+    /board reject 3
 ◆ 4 decide  Which cache store for now?
     [ Postgres ] [ SQLite ] [ Redis ]
     [ reject ]
+    /board pick 4 1 · /board reject 4
 ─────────────────────────────────────────
 ```
+
+- A dim hint line under each open task names the typed twins of its buttons, so you can copy a
+  command that always works:
+  - `do`: `/board done N · /board reject N`;
+  - `answer`: `/board answer N your words` and `/board reject N`;
+  - `decide`: `/board pick N K · /board reject N`, where `K` is the recommended option, else 1.
+- The hint names the real task number. From body 41 both commands stand on one line when they fit,
+  else each on its own line. Below body 41 only the first command stays.
 
 - The `task_assign` description holds this sentence: "When a release, a merge, a cleanup or a
   delete waits for the person, assign a decide task with the options go and not now, and act
@@ -475,10 +497,13 @@ For you  ◆ 3 open
 - When Claude Code does not take the prompt, the mod puts the same text in your prompt box,
   and the row says why with `■ not sent:` and shows `in your prompt box:`. Enter sends it, and
   Claude gets the answer once. When the prompt box does not take it either, the answer waits for
-  your next prompt.
-- `[ done ]`, a rejection, and the commands `/board answer` and `/board pick` wait for your next
-  prompt and show `you: done · to send` with `[ undo ]`. That prompt carries one note for
-  Claude with every such result, after your list changes. After the prompt the results fold under
+  the next note.
+- `[ done ]`, a rejection, and the commands `/board answer` and `/board pick` show
+  `you: done · to send` with `[ undo ]` until Claude sees them. One note for Claude carries
+  every such result, after your list changes: with the next tool result while a turn of Claude
+  runs, else with your next prompt. The line under them says
+  `Claude sees them with its next tool result.` or
+  `Claude sees them when you send your next message.` After the note the results fold under
   `[ +N closed ]`. `[ clear done ]` and `/board clear` remove them.
 - A long title, question, reason of Claude or option wraps over as many lines as it needs, at
   any width, and so does the text that a press sent. None of these is cut. When an option does
@@ -497,6 +522,41 @@ For you  ◆ 3 open
 - A `person_did` close copies your words into `said`. The mod checks them literally against
   your last prompts: at most 20, typed by you, kept in memory only, since the oldest open task for
   you. A close with words that you did not type is refused.
+- A task for you is due when Claude asked it before your last prompt, and nobody kept it open
+  since that prompt. A prompt counts when you send it from the prompt box or from Remote Control
+  (origin `composer` or `bridge`). A prompt that a hook drops, a command such as `/board keep`
+  and a prompt that the board sends do not count. The board keeps the due state in memory only,
+  and the pane draws no due mark.
+- While a task is due, the next tool result of the main loop carries one note for Claude, at
+  most once in 20 tool calls. The note names the tasks and the two ways out, and ends with
+  `Do not reply about this note.`:
+
+  ```text
+  [handily-board] Task 1 (do) "Reload the board plugin" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.
+  ```
+
+- Two calls of Claude clear a due task: `task_close`, or `task_keep_open` with a reason.
+  `task_list` only reads and clears nothing. `task_keep_open` takes the task id and a reason of
+  one line of at most 200 characters, with credentials masked. It refuses a subagent, an unknown
+  id, a task of the own list of Claude, a closed task and a bad reason by name.
+- You clear a due task with `/board keep <n>`, or with `[ still open ]` on the
+  `answered in chat?` ask. Your next prompt makes a kept task due again.
+- A kept task shows who kept it, dim. The reason of Claude is quoted as data. Docked at 41
+  columns:
+
+  ```text
+  ◆ 1 do      Run the cleanup script
+      kept open by Claude at 12:15:
+      "the script failed with token=*** and
+      I asked again"
+      [ done ] [ reject ]
+      /board done 1 · /board reject 1
+  ```
+
+  After `/board keep 1` the row says `kept open by you at 12:15`.
+
+- A `task_keep_open` call draws one transcript row, with the reason below it:
+  `Task 1 ◆ kept open by Claude  Run the cleanup script`.
 - The line under a closed task says who closed it: `you: done · to send`, `you answered`,
   `Claude did it`, `Claude: you did it`, `Claude: you answered`, `Claude: you chose` or
   `Claude: not needed`. Then the answer or the option, in bold, and the note of Claude or
@@ -510,13 +570,14 @@ For you  ◆ 3 open
   ```
 
 - A row that Claude closed stays until a prompt that you type. `[ reopen ]` and
-  `/board reopen <n>` open the task again, and your next prompt tells Claude once.
+  `/board reopen <n>` open the task again, and the next note tells Claude once.
 - When you closed a task before Claude closes it, the answer of `task_close` gives Claude your
   result once and changes nothing.
 - While tasks for you are open, each prompt that you type carries one line for Claude that names
   at most 5 of them, so Claude can close the one that your prompt is about. When your prompt
   holds an option that 2 or more open decide tasks share, such as `go` in `go ahead`, the line
-  names those tasks and tells Claude to ask which one and to close none.
+  names those tasks and tells Claude to ask which one and to close none. The line also tells
+  Claude to keep a task that stays open with `task_keep_open` and a reason.
 - When a prompt that you type holds an option of an open decide task, and the turn of Claude
   ends with the task still open, the row asks `answered in chat?`. The line quotes the line of
   your prompt that holds the option, and the time of the prompt. The option counts only as a
@@ -533,13 +594,14 @@ For you  ◆ 3 open
 
 - `[ close as go ]` is the same press as the option `[ go ]`, so the board sends your choice to
   Claude at once. `[ still open ]` removes the question until a later prompt holds an option of
-  the task again. A prompt that holds two options of one task asks nothing. An `answer` or
+  the task again, and keeps the task open by you until your next prompt, as `/board keep` does.
+  A prompt that holds two options of one task asks nothing. An `answer` or
   `do` task never gets the question. The question is kept in memory only, and `/clear`
   removes it.
 - A task for you that is open for 2 hours or more draws dim and says how long it is open and
   `still needed?`, unless a prompt that you typed since Claude asked it names it. A prompt names
   a task by its number, or by a word of 4 or more letters from its title. `[ not needed ]`
-  closes the task, with `[ undo ]` until your next prompt. That prompt tells Claude once, such
+  closes the task, with `[ undo ]` until Claude sees it. The next note tells Claude once, such
   as `The person closed task 3 (decide) as not needed.` Until the press, the task counts as
   open. The board checks the time each time the pane draws, by the board clock.
 

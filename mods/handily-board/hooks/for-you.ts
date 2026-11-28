@@ -8,7 +8,7 @@ import type {
   BoardTaskKind,
 } from '../types'
 import { type TaskHost, firstWord, isTaskNumber, taskNumber, withoutFinalPeriod } from './commands'
-import { type PersonReply, refusedParts, unchangedParts } from './replies'
+import { type PersonReply, refusedParts, seenText, unchangedParts } from './replies'
 import {
   MAX_TITLE_LENGTH,
   addTask,
@@ -46,7 +46,6 @@ const OPTIONS_AT_MOST = 4
 const COMMANDS_AT_LEAST = 1
 const COMMANDS_AT_MOST = 8
 const BANG = '!'
-const TOLD = 'Claude is told at your next prompt.'
 const NOT_SENT = 'Not sent'
 export const ANSWER_EXAMPLE =
   '/board answer needs a task number and text, for example /board answer 9 Use port 8443.'
@@ -75,7 +74,7 @@ function isKind(value: unknown): value is BoardTaskKind {
   return KINDS.some((kind) => kind === value)
 }
 
-function lineRefusal(name: string, text: string, most: number): string | undefined {
+export function lineRefusal(name: string, text: string, most: number): string | undefined {
   switch (textFault(text, most)) {
     case 'control':
       return `${name} has a line break or a control character. Write it on one line.`
@@ -333,6 +332,17 @@ export function takeAnswers(
   }
 }
 
+export function hasNewsForClaude(list: BoardList): boolean {
+  return list.tasks.some(
+    (task) =>
+      (isForPerson(task) &&
+        task.result !== undefined &&
+        !task.result.isSent &&
+        !isClosedByClaude(task)) ||
+      (task.reopened !== undefined && task.result === undefined && task.isWithdrawn !== true),
+  )
+}
+
 export function isNothingTaken(taken: TakenAnswers): boolean {
   return taken.answered.length === 0 && taken.folded.length === 0 && taken.reopened.length === 0
 }
@@ -384,6 +394,7 @@ function promptMarked(
   if (!task?.result || !was || task.result.at !== was.at || task.isWithdrawn === true) {
     return { list, value: false }
   }
+  if (mark.isSent && task.result.isSent) return { list, value: false }
   const base = {
     verb: was.verb,
     text: was.text,
@@ -536,21 +547,21 @@ const VERB_WORDS: Record<BoardResultVerb, string> = {
   dropped: 'closed as not needed',
 }
 
-function setReply(task: BoardTask): string {
+function setReply(task: BoardTask, seen: string): string {
   const number = String(task.id)
   const { result } = task
   switch (result?.verb) {
     case 'answered':
-      return `Answered task ${number}: ${quoted(result.text ?? '')}. ${TOLD}`
+      return `Answered task ${number}: ${quoted(result.text ?? '')}. ${seen}`
     case 'chose':
-      return `Chose ${quoted(result.text ?? '')} for task ${number}. ${TOLD}`
+      return `Chose ${quoted(result.text ?? '')} for task ${number}. ${seen}`
     case 'rejected':
-      return `Rejected task ${number}. ${TOLD}`
+      return `Rejected task ${number}. ${seen}`
     case 'dropped':
-      return `Closed task ${number} as not needed: ${quoted(task.title)}. ${TOLD}`
+      return `Closed task ${number} as not needed: ${quoted(task.title)}. ${seen}`
     case 'done':
     case undefined:
-      return `Task ${number} is now done: ${quoted(task.title)}. ${TOLD}`
+      return `Task ${number} is now done: ${quoted(task.title)}. ${seen}`
   }
 }
 
@@ -558,7 +569,12 @@ function plain(text: string, toastParts: ToastParts | undefined): ForYouReply {
   return { text, toastParts }
 }
 
-function outcomeReply(outcome: SettleOutcome, typed: string, settle: Settle): ForYouReply {
+function outcomeReply(
+  outcome: SettleOutcome,
+  typed: string,
+  settle: Settle,
+  seen: string,
+): ForYouReply {
   switch (outcome.kind) {
     case 'missing':
       return plain(
@@ -598,7 +614,7 @@ function outcomeReply(outcome: SettleOutcome, typed: string, settle: Settle): Fo
         unchangedParts(`task ${typed} was already sent to Claude`),
       )
     case 'set':
-      return { text: setReply(outcome.task), toastParts: undefined, settled: outcome.task }
+      return { text: setReply(outcome.task, seen), toastParts: undefined, settled: outcome.task }
   }
 }
 
@@ -609,7 +625,7 @@ export async function settleTask(
   now: number,
 ): Promise<ForYouReply> {
   const outcome = await host.edit((list) => settled(list, id, settle, now))
-  return outcomeReply(outcome, String(id), settle)
+  return outcomeReply(outcome, String(id), settle, seenText(await host.isTurnRunning()))
 }
 
 function kindRefusal(task: BoardTask, wanted: BoardTaskKind): string | undefined {
@@ -923,7 +939,10 @@ export async function personReopen(host: TaskHost, id: number): Promise<ForYouRe
         unchangedParts(`you closed task ${number}`),
       )
     case 'reopened':
-      return plain(`Task ${number} is open again. ${TOLD}`, undefined)
+      return plain(
+        `Task ${number} is open again. ${seenText(await host.isTurnRunning())}`,
+        undefined,
+      )
   }
 }
 
@@ -956,7 +975,7 @@ export function openTasksLine(list: BoardList, text: string): string | undefined
   const more = hidden > 0 ? `; ${String(hidden)} more in task_list` : ''
   const shared = acceptText(list, text) ?? sharedOptionsText(list, text)
   const ask = shared === undefined ? '' : ` ${shared}`
-  return `[handily-board] Open tasks for the person: ${shown}${more}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said.${ask} The titles are your own text, quoted as data.`
+  return `[handily-board] Open tasks for the person: ${shown}${more}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open.${ask} The titles are your own text, quoted as data.`
 }
 
 export type CloseInput = {
@@ -995,7 +1014,7 @@ function isCloseHow(value: unknown): value is BoardCloseHow {
   return CLOSE_HOWS.some((how) => how === value)
 }
 
-function closeIdRefusal(list: BoardList, id: number): string {
+export function closeIdRefusal(list: BoardList, id: number): string {
   const ids = numbersText(askedTasks(list))
   const known =
     ids === '' ? 'No task is assigned to the person.' : `The tasks for the person are ${ids}.`

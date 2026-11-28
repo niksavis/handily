@@ -110,7 +110,7 @@ function terminalOnlySnapshot(): Snapshot {
 
 describe('model tools and the prompt section', () => {
   test(
-    'registers task_add, task_update, task_move, task_assign, task_close, task_list, finding_add and /board at session start',
+    'registers task_add, task_update, task_move, task_assign, task_close, task_keep_open, task_list, finding_add and /board at session start',
     withWorkitems,
     async ($, on) => {
       const seen = world(on)
@@ -121,6 +121,7 @@ describe('model tools and the prompt section', () => {
         'task_move',
         'task_assign',
         'task_close',
+        'task_keep_open',
         'task_list',
         'finding_add',
       ])
@@ -264,6 +265,7 @@ describe('model tools and the prompt section', () => {
         'task_move',
         'task_assign',
         'task_close',
+        'task_keep_open',
         'task_list',
       ]
       for (const name of names) {
@@ -319,7 +321,7 @@ describe('/board add and /board rm', () => {
         await $.tool.call({ tool: TOOL_ADD, title })
       }
       expect(await board($, 'add Write the summary')).toBe(
-        'Added task 5: Write the summary. Claude is told at your next prompt.',
+        'Added task 5: Write the summary. Claude sees it when you send your next message.',
       )
       expect(session.appended()).toEqual([])
       expect(await toldAtNextPrompt($)).toEqual([
@@ -339,7 +341,7 @@ describe('/board add and /board rm', () => {
   )
 
   test(
-    '/board add while a turn runs tells Claude at the next prompt, also a prompt typed over the turn',
+    '/board add while a turn runs says Claude sees it with its next tool result, and a prompt typed over the turn before any tool result carries the note',
     withWorkitems,
     async ($, on) => {
       world(on)
@@ -347,7 +349,7 @@ describe('/board add and /board rm', () => {
       await start($)
       await $.turn.start({ text: 'plan it', turnId: 'turn-1' })
       expect(await board($, 'add Write the summary')).toBe(
-        'Added task 1: Write the summary. Claude is told at your next prompt.',
+        'Added task 1: Write the summary. Claude sees it with its next tool result.',
       )
       expect(session.appended()).toEqual([])
       const typed = await $.prompt.submit({
@@ -367,8 +369,63 @@ describe('/board add and /board rm', () => {
         isAborted: false,
       })
       expect(await board($, 'add Check the links')).toBe(
-        'Added task 2: Check the links. Claude is told at your next prompt.',
+        'Added task 2: Check the links. Claude sees it when you send your next message.',
       )
+    },
+  )
+
+  test(
+    '/board add while a turn runs reaches Claude once with the next tool result, and the next prompt carries no note',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      const session = mock.session(on)
+      await start($)
+      await $.turn.start({ text: 'plan it', turnId: 'turn-1' })
+      await board($, 'add Write the summary')
+      await board($, 'add Check the links')
+      expect(session.appended()).toEqual([])
+      await $.tool.call({ tool: 'Read', file_path: `${ROOT}/a.ts` })
+      expect(session.appended().map((row) => [row.door, row.message.content])).toEqual([
+        [
+          'note',
+          [
+            {
+              type: 'text',
+              text: `${CHANGED} it added task 1 by the person: Write the summary. it added task 2 by the person: Check the links.\n\nTasks (0 of 2 done)\n  1  pending      you      Write the summary\n  2  pending      you      Check the links`,
+            },
+          ],
+        ],
+      ])
+      await $.tool.call({ tool: 'Read', file_path: `${ROOT}/b.ts` })
+      expect(session.appended()).toHaveLength(1)
+      await $.turn.complete({
+        turnId: 'turn-1',
+        reason: 'answer',
+        answer: 'done',
+        durationMs: 1,
+        isAborted: false,
+      })
+      expect(await toldAtNextPrompt($)).toEqual([])
+    },
+  )
+
+  test(
+    'a change that the tool result append refuses waits for the next prompt',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      mock.session(on)
+      on('session.append', { door: 'note' }, () => ({
+        deny: 'a hook of the test refused the note',
+      }))
+      await start($)
+      await $.turn.start({ text: 'plan it', turnId: 'turn-1' })
+      await board($, 'add Write the summary')
+      await $.tool.call({ tool: 'Read', file_path: `${ROOT}/a.ts` })
+      expect(await toldAtNextPrompt($)).toEqual([
+        `${CHANGED} it added task 1 by the person: Write the summary.\n\nTasks (0 of 1 done)\n  1  pending      you      Write the summary`,
+      ])
     },
   )
 
@@ -389,7 +446,7 @@ describe('/board add and /board rm', () => {
       expect(await toldAtNextPrompt($)).toHaveLength(1)
       expect(session.appended()).toEqual([])
       expect(await board($, 'add app-zz99')).toBe(
-        'Added task 2: app-zz99. No work item app-zz99 in beads, so it is added as text. Claude is told at your next prompt.',
+        'Added task 2: app-zz99. No work item app-zz99 in beads, so it is added as text. Claude sees it when you send your next message.',
       )
     },
   )
@@ -423,7 +480,7 @@ describe('/board add and /board rm', () => {
       await $.tool.call({ tool: TOOL_ADD, title })
     }
     expect(await board($, 'rm 4')).toBe(
-      'Removed task 4: "Draw task-pane mocks". Claude is told at your next prompt.',
+      'Removed task 4: "Draw task-pane mocks". Claude sees it when you send your next message.',
     )
     expect(session.appended()).toEqual([])
     expect(await toldAtNextPrompt($)).toEqual([
@@ -479,7 +536,7 @@ describe('/board add and /board rm', () => {
       ]
       for (const args of unknowns) {
         expect(await board($, args)).toBe(
-          `Unknown argument ${JSON.stringify(args)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`,
+          `Unknown argument ${JSON.stringify(args)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`,
         )
       }
     },
@@ -1253,7 +1310,7 @@ describe('review repairs', () => {
       await start($)
       await publish($, okSnapshot(OPEN_ITEMS))
       expect(await board($, 'add re-run')).toBe(
-        'Added task 1: re-run. No work item re-run in beads, so it is added as text. Claude is told at your next prompt.',
+        'Added task 1: re-run. No work item re-run in beads, so it is added as text. Claude sees it when you send your next message.',
       )
       expect(await modelTool($, {})).toBe('Tasks (0 of 1 done)\n  1  pending      you      re-run')
     },
@@ -1268,7 +1325,7 @@ describe('review repairs', () => {
       await start($)
       await publish($, okSnapshot(OPEN_ITEMS))
       expect(await board($, 'add -- app-cd34')).toBe(
-        'Added task 1: app-cd34. Claude is told at your next prompt.',
+        'Added task 1: app-cd34. Claude sees it when you send your next message.',
       )
       expect(await board($, 'add --')).toBe(
         '/board add needs text or an item id, for example:\n/board add Write the summary   or   /board add handily-cd34',
@@ -1483,7 +1540,7 @@ describe('tracker text and the author column', () => {
       await board($, 'add app-cd34')
       await toldAtNextPrompt($)
       expect(await board($, 'rm 1')).toBe(
-        `Removed task 1: "app-cd34": "Write the beads reader". Claude is told at your next prompt.\n\n${TRACKER_TEXT_IS_DATA}`,
+        `Removed task 1: "app-cd34": "Write the beads reader". Claude sees it when you send your next message.\n\n${TRACKER_TEXT_IS_DATA}`,
       )
       expect(await toldAtNextPrompt($)).toEqual([
         [
@@ -3348,36 +3405,36 @@ describe(COMMANDS_CRITERION, () => {
     world(on)
     await start($)
     expect(await board($, 'add Write it')).toBe(
-      'Added task 1: Write it. Claude is told at your next prompt.',
+      'Added task 1: Write it. Claude sees it when you send your next message.',
     )
     expect(await board($, 'add -- app-x1')).toBe(
-      'Added task 2: app-x1. Claude is told at your next prompt.',
+      'Added task 2: app-x1. Claude sees it when you send your next message.',
     )
     expect(await board($, 'rm 9')).toBe(
       'No task 9. This session has tasks 1-2; /board list prints them.',
     )
     expect(await board($, 'done 2')).toBe(
-      'Task 2 is now done: app-x1. Claude is told at your next prompt.',
+      'Task 2 is now done: app-x1. Claude sees it when you send your next message.',
     )
     expect(await board($, 'done 2')).toBe('Task 2 is already done. Nothing changed.')
     expect(await board($, 'start 9')).toBe(
       'No task 9. This session has tasks 1-2; /board list prints them.',
     )
     expect(await board($, 'clear')).toBe(
-      'Cleared 1 done task: 2. Claude is told at your next prompt.',
+      'Cleared 1 done task: 2. Claude sees it when you send your next message.',
     )
     expect(await board($, 'clear')).toBe('No done task to clear. Nothing changed.')
     expect(await board($, 'add Ship it')).toBe(
-      'Added task 3: Ship it. Claude is told at your next prompt.',
+      'Added task 3: Ship it. Claude sees it when you send your next message.',
     )
     expect(await board($, 'mv 3 top')).toBe(
-      'Moved task 3 to the top. Claude is told at your next prompt.',
+      'Moved task 3 to the top. Claude sees it when you send your next message.',
     )
     expect(await board($, 'mv 3 before 1')).toBe(
       'Task 3 is already before task 1. Nothing changed.',
     )
     expect(await board($, 'rm 1')).toBe(
-      'Removed task 1: Write it. Claude is told at your next prompt.',
+      'Removed task 1: Write it. Claude sees it when you send your next message.',
     )
   })
 

@@ -1178,11 +1178,12 @@ export async function planLine(
 
 export const TOOL_ASSIGN = 'mcp__handily-board__task_assign'
 export const TOOL_CLOSE = 'mcp__handily-board__task_close'
+export const TOOL_KEEP = 'mcp__handily-board__task_keep_open'
 export const ANSWERED = '[handily-board] The person answered the tasks for you:'
 export const OPEN_LINE = '[handily-board] Open tasks for the person:'
 
 export function openTasksNote(listed: string): string {
-  return `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. The titles are your own text, quoted as data.`
+  return `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. The titles are your own text, quoted as data.`
 }
 export const BOARD_NOTE = '[handily-board]'
 

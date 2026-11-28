@@ -7,6 +7,20 @@ const TRANSCRIPT_SHOWS_WHY = 'the transcript shows why'
 
 export const CLAUDE_NOT_TOLD = 'Claude was not told'
 
+export const SEEN_WITH_TOOL_RESULT = 'Claude sees it with its next tool result.'
+
+export const SEEN_WITH_MESSAGE = 'Claude sees it when you send your next message.'
+
+export function seenText(isTurnRunning: boolean): string {
+  return isTurnRunning ? SEEN_WITH_TOOL_RESULT : SEEN_WITH_MESSAGE
+}
+
+export function seenManyText(isTurnRunning: boolean): string {
+  return isTurnRunning
+    ? 'Claude sees them with its next tool result.'
+    : 'Claude sees them when you send your next message.'
+}
+
 export const CHANGE_FAILED: ToastParts = [
   marked('blocked', 'The change failed'),
   TRANSCRIPT_SHOWS_WHY,

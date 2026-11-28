@@ -205,6 +205,7 @@ import {
   closeTask,
   forYouCommand,
   forYouStatus,
+  hasNewsForClaude,
   isNothingTaken,
   keptPrompts,
   openTasksLine,
@@ -224,6 +225,16 @@ import {
   noteChatMarks,
 } from './chat'
 import { CHANGE_FAILED, refusedParts } from './replies'
+import {
+  DUE_NOTE_CALLS,
+  type KeepInput,
+  currentHolds,
+  dueNoteText,
+  dueTasks,
+  holdByPerson,
+  keepTaskOpen,
+  personKeep,
+} from './due'
 import {
   EMPTY_FINDINGS,
   type FindingsHost,
@@ -323,11 +334,13 @@ const TOOL_MOVE = 'mcp__handily-board__task_move'
 const TOOL_LIST = 'mcp__handily-board__task_list'
 const TOOL_ASSIGN = 'mcp__handily-board__task_assign'
 const TOOL_CLOSE = 'mcp__handily-board__task_close'
+const TOOL_KEEP = 'mcp__handily-board__task_keep_open'
 const TOOL_FINDING = 'mcp__handily-board__finding_add'
 const NOT_PLAN_TOOLS: ReadonlySet<string> = new Set([
   TOOL_LIST,
   TOOL_ASSIGN,
   TOOL_CLOSE,
+  TOOL_KEEP,
   TOOL_FINDING,
 ])
 const FINDING_MAIN_LOOP_ONLY =
@@ -335,6 +348,8 @@ const FINDING_MAIN_LOOP_ONLY =
 const MAIN_LOOP_ONLY = 'task_assign works only in the main loop; tell the main agent what you need.'
 const CLOSE_MAIN_LOOP_ONLY =
   'task_close works only in the main loop; tell the main agent what the person did.'
+const KEEP_MAIN_LOOP_ONLY =
+  'task_keep_open works only in the main loop; tell the main agent why the task stays open.'
 const REMOVED = 'removed'
 const MOVE_EXAMPLE = 'for example {"id": 2, "before": 1}'
 const ADD_TITLE_SHAPE =
@@ -358,6 +373,7 @@ const PERSON_CHANGES = { plugin: 'handily-board', key: 'personChanges' } as cons
 const AGENTS = { plugin: 'handily-board', key: 'agents' } as const
 const PLAN_ID = { plugin: 'handily-board', key: 'planId' } as const
 const PANE_CHANGES = { plugin: 'handily-board', key: 'paneChanges' } as const
+const TURN_RUNNING = { plugin: 'handily-board', key: 'isTurnRunning' } as const
 const TREND = { plugin: 'handily-board', key: 'trend' } as const
 const FINDINGS = { plugin: 'handily-board', key: 'findings' } as const
 const BOARD_NOT_OPENED = refusedParts(
@@ -541,6 +557,30 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     isDeferred: false,
   },
   {
+    name: 'task_keep_open',
+    description: [
+      'Keep one task that you assigned to the person open until the next prompt of the person, with a reason. A task for the person is due when the person sent a prompt after you asked it. While a task is due, the board adds a note to a tool result, until you close the task with task_close or keep it open with this tool.',
+      'Call it when the task still waits for the person, for example when the person asked about it or a step of it failed. The next prompt of the person makes the task due again. task_list does not clear it. The person sees the reason on the board. Only the main loop can keep a task open. Returns the whole list.',
+    ].join(' '),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'integer',
+          description: 'The id of the task for the person that task_list shows.',
+        },
+        reason: {
+          type: 'string',
+          description:
+            'Why the task stays open, as one line of at most 200 characters. The person sees it on the board.',
+        },
+      },
+      required: ['id', 'reason'],
+      additionalProperties: false,
+    },
+    isDeferred: false,
+  },
+  {
     name: 'task_list',
     description: [
       'Show your task list in the order of the work: each task id, status, author and title. The author is you for a task that the person added, claude for a task that you added, and tracker for a tracker item that the person added.',
@@ -663,6 +703,7 @@ function hostOf($: EngineInterface): TaskHost {
         return 'the board could not keep the note; see the transcript log'
       }
     },
+    isTurnRunning: async () => (await $.state.get(TURN_RUNNING)).value ?? false,
   }
 }
 
@@ -1732,9 +1773,10 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       else notes.set(id, note)
       $.ui.invalidate('ui.render')
     },
-    chat: () => ({ kept: words.kept, marks: words.marks }),
-    keepChatOpen: (id) => {
+    chat: () => ({ kept: words.kept, marks: words.marks, holds: currentHolds(words) }),
+    keepChatOpen: async (id, now) => {
       keepChatOpen(words, id)
+      holdByPerson(words, await readList(hostOf($)), id, now)
       $.ui.invalidate('ui.render')
     },
     countParts: () => countParts($, parts),
@@ -2073,6 +2115,94 @@ async function modelClose(
   return { result: await listResult(host, closed.lead), row: closed.row }
 }
 
+async function modelKeep(
+  host: TaskHost,
+  input: KeepInput,
+  agentId: string | undefined,
+  words: PersonWords,
+  now: number,
+): Promise<ModelAnswer> {
+  if (agentId !== undefined) return { deny: KEEP_MAIN_LOOP_ONLY }
+  const kept = keepTaskOpen(await readList(host), words, input, now)
+  if ('deny' in kept) return kept
+  return { result: await listResult(host, kept.lead), row: kept.row }
+}
+
+type PersonCue = { calls: number; noteAt: number | undefined }
+
+async function appendNote(
+  $: EngineInterface,
+  texts: readonly string[],
+): Promise<string | undefined> {
+  const appended = await $.session.append({
+    message: { type: 'user', content: texts.map((text) => ({ type: 'text', text })) },
+  })
+  return appended.deny
+}
+
+async function hasNewsWaiting($: EngineInterface): Promise<boolean> {
+  const { value: changes = [] } = await $.state.get(PERSON_CHANGES)
+  return changes.length > 0 || hasNewsForClaude(await readList(hostOf($)))
+}
+
+async function tellWithResult($: EngineInterface): Promise<void> {
+  if (!(await hostOf($).isTurnRunning()) || !(await hasNewsWaiting($))) return
+  const taken = await takeChanges($)
+  const answered = await takeAnswered($, false)
+  try {
+    const told = answersToTell(answered.answered, '')
+    const answers = told.length === 0 ? undefined : answersText(told)
+    const isChanged = taken.length > 0 || answers !== undefined
+    const list = await readList(hostOf($))
+    const notes = [
+      ...(isChanged ? [personNote(taken, list, answers)] : []),
+      ...answered.reopened.map(reopenedText),
+    ]
+    if (notes.length === 0) return
+    const deny = await appendNote($, notes)
+    if (deny === undefined) {
+      $.ui.invalidate('ui.render')
+      return
+    }
+    $.ui.log(`handily-board: the note for Claude waits for the next prompt: ${deny}`, {
+      to: 'debug',
+    })
+  } catch (error) {
+    $.ui.log(`handily-board: the note for Claude waits for the next prompt: ${String(error)}`, {
+      to: 'debug',
+    })
+  }
+  await putBackChanges($, taken)
+  await putBackAnswered($, answered)
+}
+
+async function noteDueTasks($: EngineInterface, cue: PersonCue, words: PersonWords) {
+  cue.calls += 1
+  if (cue.noteAt !== undefined && cue.calls - cue.noteAt < DUE_NOTE_CALLS) return
+  const due = dueTasks(await readList(hostOf($)), words)
+  if (due.length === 0) return
+  const deny = await appendNote($, [dueNoteText(due)])
+  if (deny !== undefined) {
+    $.ui.log(`handily-board: the due note was not sent: ${deny}`, { to: 'debug' })
+    return
+  }
+  cue.noteAt = cue.calls
+}
+
+async function noteAfterMainCall($: EngineInterface, cue: PersonCue, words: PersonWords) {
+  try {
+    await tellWithResult($)
+    await noteDueTasks($, cue, words)
+  } catch (error) {
+    $.ui.log(`handily-board: no note with the tool result: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+async function noteTurnRunning($: EngineInterface, isRunning: boolean): Promise<void> {
+  await $.state.set(TURN_RUNNING, isRunning)
+  $.ui.invalidate('ui.render')
+}
+
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
   try {
     words.seq += 1
@@ -2178,6 +2308,7 @@ export const register: Register = (on, options) => {
   const refused = new Set<string>()
   const notes: RowNotes = new Map()
   const words = newPersonWords()
+  const cue: PersonCue = { calls: 0, noteAt: undefined }
   const uiKeeps: UiKeeps = { notes, parts: breakdown, redraw, log, words }
   const asks: BoardTask[] = []
   const pulses = newPulses()
@@ -2196,7 +2327,7 @@ export const register: Register = (on, options) => {
       name: 'board',
       description: 'handily · Show the board: the tasks of this session and this machine',
       argumentHint:
-        '[machine | add <text|id> | rm <n> | mv <n> before <m>|top|bottom | edit <n> <title> | done <n> | start <n> | open <n> | answer <n> <text> | pick <n> <option> | reject <n> [reason] | undo <n> | reopen <n> | plan | clear | list | stats | log [agent] | close]',
+        '[machine | add <text|id> | rm <n> | mv <n> before <m>|top|bottom | edit <n> <title> | done <n> | start <n> | open <n> | answer <n> <text> | pick <n> <option> | reject <n> [reason] | undo <n> | reopen <n> | keep <n> | plan | clear | list | stats | log [agent] | close]',
       immediate: true,
     })
     await keepGlyphSetting($)
@@ -2250,6 +2381,7 @@ export const register: Register = (on, options) => {
     if (e.agentId === undefined) {
       const now = await $.clock.now()
       await noteVitals($, vitals, (current) => withTurnStart(current, now))
+      await noteTurnRunning($, true)
       await noteTrend($, trend, trendTurnStarted)
       const wasWaiting = isWaiting(background.current)
       noteTurnStart(background)
@@ -2301,6 +2433,7 @@ export const register: Register = (on, options) => {
       const parts = asksParts(asked)
       if (parts !== undefined && !(await isSessionTabSeen($))) showGlyphToast($, parts)
       await noteVitals($, vitals, (current) => withTurnEnd(current, e.durationMs))
+      await noteTurnRunning($, false)
       await noteTrend($, trend, trendTurnEnded)
       if (await isDetailsShown($)) await countParts($, breakdown)
       else breakdown.isStale = true
@@ -2343,6 +2476,7 @@ export const register: Register = (on, options) => {
     }
     if (e.reason === 'clear') {
       forgetPersonWords(words)
+      cue.noteAt = undefined
       attention.asks.clear()
       await refreshStatus($, attention)
       checks.current = EMPTY_CHECKS
@@ -2467,6 +2601,9 @@ export const register: Register = (on, options) => {
       if (e.agentId === undefined && isPlanTool(e.tool) && answer.deny === undefined) {
         await notePlanChange($)
       }
+      if (e.agentId === undefined && next.origin.plugin === ENGINE_ORIGIN) {
+        await noteAfterMainCall($, cue, words)
+      }
       return answer
     }
     if (next.origin.plugin !== ENGINE_ORIGIN) return next(e)
@@ -2483,6 +2620,7 @@ export const register: Register = (on, options) => {
       )
       const call = { callId: e.tool_use_id, agentId, isError: answer.isError === true }
       await noteCallEvent($, log, sight, call)
+      await noteAfterMainCall($, cue, words)
       return answer
     }
     const callId = e.tool_use_id
@@ -2623,6 +2761,13 @@ export const register: Register = (on, options) => {
       await modelClose(hostOf($), input, e.agentId, words, now),
     )
   }).catch(($, e, next) => toolFailed($, e.tool, next.error))
+  on('tool.call', { tool: TOOL_KEEP }, async ($, e) => {
+    const input = { id: e.id, reason: e.reason }
+    const now = await $.clock.now()
+    const kept = await modelKeep(hostOf($), input, e.agentId, words, now)
+    if (!('deny' in kept)) $.ui.invalidate('ui.render')
+    return answerWithRow($, e.tool_use_id, kept)
+  }).catch(($, e, next) => toolFailed($, e.tool, next.error))
   on('tool.call', { tool: TOOL_FINDING }, async ($, e) =>
     answerWithRow($, e.tool_use_id, await modelFinding($, e.text, e.agentId)),
   ).catch(($, e, next) => toolFailed($, e.tool, next.error))
@@ -2708,6 +2853,11 @@ export const register: Register = (on, options) => {
       case 'undo':
       case 'reopen':
         return { text: await forYouCommand(host, command.kind, command.text, await $.clock.now()) }
+      case 'keep': {
+        const text = await personKeep(host, words, command.text, await $.clock.now())
+        $.ui.invalidate('ui.render')
+        return { text }
+      }
       case 'unknown':
         return { text: unknownReply(command.word) }
     }

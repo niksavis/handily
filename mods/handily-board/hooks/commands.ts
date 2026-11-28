@@ -7,6 +7,7 @@ import {
   type PersonReply,
   refusedParts,
   refusedReply,
+  seenText,
   unchangedParts,
   unchangedReply,
 } from './replies'
@@ -62,7 +63,7 @@ export type BoardCommand =
   | { kind: 'edit'; text: string }
   | { kind: 'log'; text: string }
   | { kind: 'status'; word: StatusWord; text: string }
-  | { kind: 'answer' | 'pick' | 'reject' | 'undo' | 'reopen'; text: string }
+  | { kind: 'answer' | 'pick' | 'reject' | 'undo' | 'reopen' | 'keep'; text: string }
   | { kind: 'unknown'; word: string }
 
 export type MoveDirection = 'up' | 'down'
@@ -102,6 +103,7 @@ export type TaskHost = {
   snapshot: () => Promise<Snapshot | undefined>
   lines: (snapshot: Snapshot) => Promise<readonly TrackerLine[]>
   tell: (change: BoardPersonChange) => Promise<string | undefined>
+  isTurnRunning: () => Promise<boolean>
   expanded: () => Promise<readonly string[]>
   editExpanded: (change: (keys: readonly string[]) => readonly string[]) => Promise<void>
 }
@@ -136,7 +138,8 @@ export function parseBoardCommand(args: string): BoardCommand {
     word === 'pick' ||
     word === 'reject' ||
     word === 'undo' ||
-    word === 'reopen'
+    word === 'reopen' ||
+    word === 'keep'
   ) {
     return { kind: word, text }
   }
@@ -156,7 +159,7 @@ export function parseBoardCommand(args: string): BoardCommand {
 }
 
 export function unknownReply(word: string): string {
-  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`
+  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`
 }
 
 export async function trackerView(host: TaskHost): Promise<TrackerView> {
@@ -255,8 +258,8 @@ async function tellModel(
   return host.tell({ text, tasks })
 }
 
-function toldSuffix(refusal: string | undefined): string {
-  if (refusal === undefined) return '. Claude is told at your next prompt.'
+function toldSuffix(refusal: string | undefined, isTurnRunning: boolean): string {
+  if (refusal === undefined) return `. ${seenText(isTurnRunning)}`
   return `; Claude was not told: ${withoutFinalPeriod(refusal)}.`
 }
 
@@ -351,11 +354,16 @@ async function addText(
   const lead = `Added task ${String(task.id)}: ${task.title}`
   const change = `added task ${String(task.id)}`
   if (absentFrom === undefined) {
-    return changedReply(`${lead}${toldSuffix(noteRefusal)}`, change, noteRefusal, undefined)
+    return changedReply(
+      `${lead}${toldSuffix(noteRefusal, await host.isTurnRunning())}`,
+      change,
+      noteRefusal,
+      undefined,
+    )
   }
   const notice = `No work item ${text} in ${absentFrom}, so it is added as text`
   return changedReply(
-    `${lead}. ${notice}${toldSuffix(noteRefusal)}`,
+    `${lead}. ${notice}${toldSuffix(noteRefusal, await host.isTurnRunning())}`,
     change,
     noteRefusal,
     addedAsTextParts(task, text, absentFrom),
@@ -376,7 +384,10 @@ async function addItem(host: TaskHost, id: string, item: WorkItem): Promise<Pers
     return refusedReply(`Not added: ${why}`, NOT_ADDED, withoutFinalPeriod(why))
   }
   const lead = `Added task ${String(task.id)}: ${taskText(task)}`
-  const reply = noteRefusal === undefined ? `${lead}.` : `${lead}${toldSuffix(noteRefusal)}`
+  const reply =
+    noteRefusal === undefined
+      ? `${lead}.`
+      : `${lead}${toldSuffix(noteRefusal, await host.isTurnRunning())}`
   return changedReply(
     withTrackerNotice(reply, [task]),
     `added task ${String(task.id)}`,
@@ -454,7 +465,7 @@ export async function personRemove(host: TaskHost, text: string): Promise<Person
   if (!outcome.task) return missingTask(NOT_REMOVED, text, outcome.list)
   const { task } = outcome
   const noteRefusal = await tellModel(host, changedTasks('removed', [task]), [task])
-  const reply = `Removed task ${String(task.id)}: ${taskText(task)}${toldSuffix(noteRefusal)}`
+  const reply = `Removed task ${String(task.id)}: ${taskText(task)}${toldSuffix(noteRefusal, await host.isTurnRunning())}`
   return changedReply(
     withTrackerNotice(reply, [task]),
     `removed task ${String(task.id)}`,
@@ -493,7 +504,7 @@ export async function personStatus(
   }
   const change = `it set the status ${status} on ${changedTask(task)}`
   const noteRefusal = await tellModel(host, change, [task])
-  const reply = `Task ${number} is now ${shown}: ${taskText(task)}${toldSuffix(noteRefusal)}`
+  const reply = `Task ${number} is now ${shown}: ${taskText(task)}${toldSuffix(noteRefusal, await host.isTurnRunning())}`
   return changedReply(
     withTrackerNotice(reply, [task]),
     `task ${number} is now ${shown}`,
@@ -540,7 +551,7 @@ export async function personEdit(host: TaskHost, text: string): Promise<string> 
   const retitled = findTask(outcome.list, id) ?? task
   const change = `it set the title ${quoted(retitled.title)} on ${changedTask(task)}`
   const noteRefusal = await tellModel(host, change, [task, retitled])
-  const reply = `Task ${String(id)} is now titled: ${taskText(retitled)}${toldSuffix(noteRefusal)}`
+  const reply = `Task ${String(id)} is now titled: ${taskText(retitled)}${toldSuffix(noteRefusal, await host.isTurnRunning())}`
   return withTrackerNotice(reply, [retitled])
 }
 
@@ -557,7 +568,7 @@ export async function personClear(host: TaskHost): Promise<PersonReply> {
   const noteRefusal = await tellModel(host, `it removed the ${tasks} ${numbers}.`, [])
   const lead = `Cleared ${String(cleared.length)} ${tasks}`
   return changedReply(
-    `${lead}: ${numbers}${toldSuffix(noteRefusal)}`,
+    `${lead}: ${numbers}${toldSuffix(noteRefusal, await host.isTurnRunning())}`,
     lead.toLowerCase(),
     noteRefusal,
     [marked('done', lead), `${cleared.length === 1 ? 'task' : 'tasks'} ${numbers}`],
@@ -631,7 +642,7 @@ export async function personPlace(host: TaskHost, text: string): Promise<string>
     return `Task ${shown} is already ${alreadyText(place)}. Nothing changed.`
   }
   const noteRefusal = await tellModel(host, `it moved task ${shown} ${where}.`, [])
-  return `Moved task ${shown} ${where}${toldSuffix(noteRefusal)}`
+  return `Moved task ${shown} ${where}${toldSuffix(noteRefusal, await host.isTurnRunning())}`
 }
 
 type MoveOutcome =
@@ -674,7 +685,7 @@ export async function personMove(
   const change = `it moved task ${number} ${where} task ${String(neighbour.id)}.`
   const noteRefusal = await tellModel(host, change, [])
   return changedReply(
-    `Moved task ${number} ${direction}${toldSuffix(noteRefusal)}`,
+    `Moved task ${number} ${direction}${toldSuffix(noteRefusal, await host.isTurnRunning())}`,
     `moved task ${number} ${direction}`,
     noteRefusal,
     undefined,

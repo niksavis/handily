@@ -1387,10 +1387,10 @@ for (const surface of SURFACES) {
         await mockWork($, seen)
         await toldAtNextPrompt($)
         expect(await board($, 'edit 3 Review the mocks with Ana')).toBe(
-          'Task 3 is now titled: "Review the mocks with Ana". Claude is told at your next prompt.',
+          'Task 3 is now titled: "Review the mocks with Ana". Claude sees it when you send your next message.',
         )
         expect(await board($, 'edit 4   Ask Ana about the tabs ')).toBe(
-          'Task 4 is now titled: Ask Ana about the tabs. Claude is told at your next prompt.',
+          'Task 4 is now titled: Ask Ana about the tabs. Claude sees it when you send your next message.',
         )
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         const gap = bySurface(surface, '', '    ')
@@ -2026,7 +2026,7 @@ describe('an approved plan as tasks (handily-9uj3n.7)', () => {
       await start($)
       await approve($, seen)
       expect(await board($, 'plan')).toBe(
-        'Added tasks 1-3 from the approved plan. Claude is told at your next prompt.',
+        'Added tasks 1-3 from the approved plan. Claude sees it when you send your next message.',
       )
       expect(await modelTool($, {})).toBe(
         'Tasks (0 of 3 done)\n  1  pending      claude   "Read the design and the board sections"\n  2  pending      claude   "Map the hooks that draw the pane"\n  3  pending      claude   "Test it"',
@@ -2042,7 +2042,7 @@ describe('an approved plan as tasks (handily-9uj3n.7)', () => {
       await start($)
       await approve($, seen)
       expect(await board($, 'plan')).toBe(
-        'Added tasks 1-2 from the approved plan. Step 1 was cut to 200 characters. Claude is told at your next prompt.',
+        'Added tasks 1-2 from the approved plan. Step 1 was cut to 200 characters. Claude sees it when you send your next message.',
       )
       expect(await board($, 'plan')).toBe(
         'The approved plan is already tasks 1-2. Nothing changed.',
@@ -2079,7 +2079,7 @@ describe('an approved plan as tasks (handily-9uj3n.7)', () => {
       ])
       await board($, 'clear')
       expect(await board($, 'plan')).toBe(
-        'Added tasks 100-102 from the approved plan. Claude is told at your next prompt.',
+        'Added tasks 100-102 from the approved plan. Claude sees it when you send your next message.',
       )
     },
   )
@@ -2143,7 +2143,7 @@ describe('an approved plan as tasks (handily-9uj3n.7)', () => {
         '  [ add 3 steps as tasks ]  Claude added 2 tasks after this plan',
       )
       expect(await board($, 'plan')).toBe(
-        'Added tasks 3-5 from the approved plan. Claude is told at your next prompt.',
+        'Added tasks 3-5 from the approved plan. Claude sees it when you send your next message.',
       )
     },
   )
@@ -2195,6 +2195,7 @@ test('a press on a plan that a later plan replaced changes nothing and says why'
     tell: refuse,
     expanded: refuse,
     editExpanded: refuse,
+    isTurnRunning: refuse,
   }
   expect(await addPlanAsTasks(plans, host, 'older')).toEqual({
     text: 'A later approved plan replaced this one. Nothing changed.',
@@ -2251,19 +2252,23 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         const pane = await mountTasks($, surface)
         const lines = unframed(await screen(pane, 41))
         const head = lines.indexOf('For you  ◆ 3 open')
-        expect(lines.slice(head, head + 10)).toEqual([
+        expect(lines.slice(head, head + 14)).toEqual([
           'For you  ◆ 3 open',
           '◆ 2 do      Rotate the staging API key',
           '    [ done ] [ reject ]',
+          '    /board done 2 · /board reject 2',
           '◆ 3 answer  Which port does staging use?',
           '    [ Your answer ][Send]',
           '    [ reject ]',
+          '    /board answer 3 your words',
+          '    /board reject 3',
           '◆ 4 decide  Which cache store for now?',
           '    [ Postgres ] [ SQLite ] [ Redis ]',
           '    [ reject ]',
+          '    /board pick 4 1 · /board reject 4',
           '─'.repeat(41),
         ])
-        expect(lines[head + 10]).toBe('Tasks  ▱ 0/1 · ○1')
+        expect(lines[head + 14]).toBe('Tasks  ▱ 0/1 · ○1')
         expect((await pane.find({ type: 'Text', text: '◆ 3 open' }))?.props.color).toBe('warning')
         expect((await pane.find({ type: 'Text', text: 'answer  ' }))?.props.dimColor).toBe(true)
         expect(
@@ -2309,7 +2314,8 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
             '    "SQLite"',
             '    you rejected · to send       [ undo ]',
             '    "not my call"',
-            'Claude gets them with your next prompt.',
+            'Claude sees them when you send your next',
+            'message.',
           ]),
         )
         expect(forYouLines(lines).join('\n')).not.toContain('…')
@@ -2366,10 +2372,10 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         'Not sent: the answer has 1001 characters; the limit is 1000. Nothing changed.',
       )
       expect(await board($, 'done 1')).toBe(
-        'Task 1 is now done: "Rotate the staging API key". Claude is told at your next prompt.',
+        'Task 1 is now done: "Rotate the staging API key". Claude sees it when you send your next message.',
       )
       expect(await board($, 'answer 2 8443')).toBe(
-        'Answered task 2: "8443". Claude is told at your next prompt.',
+        'Answered task 2: "8443". Claude sees it when you send your next message.',
       )
       expect(await board($, 'answer 2 8080')).toBe(
         'Task 2 is already answered. /board undo 2 opens it again.',
@@ -2378,17 +2384,17 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         'Task 3 has options 1-3: Postgres, SQLite, Redis. Nothing changed.',
       )
       expect(await board($, 'pick 3 2')).toBe(
-        'Chose "SQLite" for task 3. Claude is told at your next prompt.',
+        'Chose "SQLite" for task 3. Claude sees it when you send your next message.',
       )
       expect(await board($, 'reject 4 not my call')).toBe(
-        'Rejected task 4. Claude is told at your next prompt.',
+        'Rejected task 4. Claude sees it when you send your next message.',
       )
       expect(await board($, 'start 1')).toBe(
         'Task 1 is for you. /board done 1, /board answer 1, /board pick 1 or /board reject 1 answers it.',
       )
       expect(await board($, 'undo 2')).toBe('Task 2 is open again. Claude was not told yet.')
       expect(await board($, 'answer 2 8443')).toBe(
-        'Answered task 2: "8443". Claude is told at your next prompt.',
+        'Answered task 2: "8443". Claude sees it when you send your next message.',
       )
       expect(await board($, 'edit 2 Which port')).toBe(
         'Not changed: task 2 is a task for you, so Claude keeps its title and its place. /board list prints the tasks for you.',
@@ -2921,7 +2927,7 @@ describe(SEND_CRITERION, () => {
             '         store for now?": "SQLite"',
           ]),
         )
-        expect(lines).not.toContain('Claude gets them with your next prompt.')
+        expect(lines.filter((line) => line.startsWith('Claude sees them'))).toEqual([])
         expect(seen.toasts).toEqual([])
         await pane.unmount()
         expect(await board($, 'undo 2')).toBe('Task 2 was already sent to Claude. Nothing changed.')

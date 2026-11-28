@@ -1,6 +1,6 @@
 import type { BoardList, BoardPlan, BoardTask } from '../types'
 import { type TaskHost, withoutFinalPeriod } from './commands'
-import { type PersonReply, changedReply, unchangedReply } from './replies'
+import { type PersonReply, changedReply, seenText, unchangedReply } from './replies'
 import {
   LIST_END,
   MAX_TASKS,
@@ -223,8 +223,8 @@ function cutText(cut: readonly number[]): string {
     : ` Steps ${numbers} were cut to ${String(MAX_TITLE_LENGTH)} characters.`
 }
 
-function toldText(noteRefusal: string | undefined): string {
-  if (noteRefusal === undefined) return ' Claude is told at your next prompt.'
+function toldText(noteRefusal: string | undefined, isTurnRunning: boolean): string {
+  if (noteRefusal === undefined) return ` ${seenText(isTurnRunning)}`
   return ` Claude was not told: ${withoutFinalPeriod(noteRefusal)}.`
 }
 
@@ -305,7 +305,7 @@ export async function addPlanAsTasks(
     tasks,
   })
   return changedReply(
-    `Added tasks ${numbers} from the approved plan.${cutText(plan.cut)}${toldText(noteRefusal)}`,
+    `Added tasks ${numbers} from the approved plan.${cutText(plan.cut)}${toldText(noteRefusal, await host.isTurnRunning())}`,
     `added tasks ${numbers}`,
     noteRefusal,
     undefined,
