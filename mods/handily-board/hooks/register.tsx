@@ -484,7 +484,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
       'When a release, a merge, a cleanup or a delete waits for the person, assign a decide task with the options go and not now, and act only after the answer go, while a permission prompt stays as it is.',
       'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes as their own prompt, which names the task, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the whole list.',
       'Close a task for the person with task_close when you did it, when the person says in the chat that they did it, or when it is no longer needed. Only the main loop can assign a task.',
-      'For the kind do, put each exact shell command that the person runs in commands, one line each, without a leading !; the board shows each line with a copy button.',
+      'For the kind do, put each exact shell command that the person runs in commands, one line each, without a leading !; the board shows each line with a copy button. For a script of several lines that the person copies whole, use script in place of commands.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -514,6 +514,13 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
           maxItems: 8,
           description:
             'For the kind do only. Optional: 1 to 8 exact shell command lines that the person runs, each one line of at most 400 characters, without a leading !.',
+        },
+        script: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 4000,
+          description:
+            'For the kind do only, in place of commands. Optional: one script of 1 to 40 lines joined with a line feed, at most 4000 characters, that the person copies whole. A tab is allowed; no other control character.',
         },
       },
       required: ['kind', 'title'],
@@ -2811,6 +2818,7 @@ export const register: Register = (on, options) => {
       why: e.why,
       recommended: e.recommended,
       commands: e.commands,
+      script: e.script,
     }
     const assigned = await modelAssign(hostOf($), input, e.agentId, await $.clock.now())
     if (assigned.task !== undefined) asks.push(assigned.task)

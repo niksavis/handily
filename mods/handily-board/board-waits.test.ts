@@ -119,6 +119,9 @@ const PANE_STILL_HIGH_CRITERION =
   'When the context is high, the board pane still shows the word high on its Session line.'
 
 const CLASSIFIER_MS = 600
+const OPENED_AT = new Date(2026, 10, 29, 12, 14, 0).getTime()
+const SCRIPT =
+  'set -eu\nvault kv put kv/staging/probe ttl=24h owner=ops\n\tsystemctl --user restart probe\n'
 
 type Settling = { decision: 'accept' | 'reject'; source: string; mode: 'default' | 'auto' }
 
@@ -2494,6 +2497,37 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
       expect(await deny({ kind: 'do', title: 'Push it', commands: ['npm ci\nnpm test'] })).toBe(
         'task_assign refused command 1: it has a line break or a control character. Give each line as its own string, for example {"commands": ["npm ci", "npm test"]}.',
       )
+      expect(await deny({ kind: 'answer', title: 'Which port?', script: 'ls' })).toBe(
+        'task_assign takes script only with the kind do.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', commands: ['ls'], script: 'ls' })).toBe(
+        'task_assign takes commands or script for one task, not both.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: ['ls'] })).toBe(
+        'task_assign needs script for the kind do as one string of 1 to 40 lines joined with a line feed, for example {"script": "set -e\\nnpm ci\\nnpm test"}.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: ' \n ' })).toBe(
+        'task_assign refused: script is empty.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: 'ls\r\npwd' })).toBe(
+        'task_assign refused: script has a carriage return. End each line with a line feed only.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: 'echo \u{1b}[31mred' })).toBe(
+        'task_assign refused: script has a control character other than a line feed or a tab.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: 'echo \u{202e}x' })).toBe(
+        'task_assign refused: script has a bidi control character, which can reorder the text. Remove it.',
+      )
+      expect(await deny({ kind: 'do', title: 'Run it', script: 'a'.repeat(4001) })).toBe(
+        'task_assign refused: script has 4001 characters. The limit is 4000.',
+      )
+      expect(
+        await deny({
+          kind: 'do',
+          title: 'Run it',
+          script: Array.from({ length: 41 }, () => 'ls').join('\n'),
+        }),
+      ).toBe('task_assign refused: script has 41 lines. The limit is 40.')
       expect(await modelTool($, {})).toBe('The task list is empty.')
       const longest = `echo ${'a'.repeat(395)}`
       const assigned = await $.tool.call({
@@ -2745,6 +2779,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           copies.push({ text: e.text, surface: e.surface })
           return { value: { isCopied: true as const } }
         })
+        await seen.clock.set(OPENED_AT)
         await start($)
         const long = 'git push origin main --follow-tags --force-with-lease'
         await $.tool.call({
@@ -2756,15 +2791,20 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         const pane = await mountTasks($, surface)
         expect(await pane.find({ key: 'copy:1:0' })).toBeUndefined()
         expect(await screen(pane, 41)).not.toContain('    git push origin v1.2.0')
+        expect(joinedWords(forYouLines(await screen(pane, 41)))).not.toContain('opened by you')
         await pane.press({ key: 'open:for:1' })
         const lines = forYouLines(await screen(pane, 41))
-        expect(lines.slice(0, 5)).toEqual([
+        expect(lines.slice(0, 6)).toEqual([
           '◆ 1 do      Push the release tag',
+          '    opened by you at 12:14',
           '    asked 0s ago',
           `${'    git push origin v1.2.0'.padEnd(36)} copy`,
           '    git push origin main --follow-t… copy',
           '    [ done ] [ reject ]',
         ])
+        expect(
+          (await pane.find({ type: 'Text', text: 'opened by you at 12:14' }))?.props.dimColor,
+        ).toBe(true)
         const shown = await pane.find({ type: 'Text', text: 'git push origin v1.2.0' })
         expect(shown?.props.dimColor).toBe(true)
         expect(
@@ -2779,15 +2819,47 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         await pane.press({ key: 'copy:1:0' })
         expect(seen.toasts.at(-1)).toEqual(['■ Not copied', 'the clipboard took nothing'])
         expect(copies).toHaveLength(1)
+        expect(forYouLines(await screen(pane, 41)).slice(3, 5)).toEqual([
+          `${'    git push origin v1.2.0'.padEnd(36)} copy`,
+          '    git push origin main --foll… ✓ copied',
+        ])
+        expect((await pane.find({ type: 'Text', text: '✓ copied' }))?.props.color).toBe('success')
+        await seen.clock.advance(MINUTE)
+        await pane.press({ key: 'open:for:1' })
+        expect(forYouLines(await screen(pane, 41)).slice(0, 3)).toEqual([
+          '◆ 1 do      Push the release tag',
+          '    opened by you at 12:14',
+          '    [ done ] [ reject ]',
+        ])
+        await pane.press({ key: 'open:for:1' })
+        expect(forYouLines(await screen(pane, 41)).slice(1, 5)).toEqual([
+          '    opened by you at 12:14',
+          '    asked 1m ago',
+          `${'    git push origin v1.2.0'.padEnd(36)} copy`,
+          '    git push origin main --foll… ✓ copied',
+        ])
         await pane.unmount()
+        const listed = String(await modelTool($, {}))
+        expect(listed).not.toContain('copied')
+        expect(listed).not.toContain('opened')
         const narrow = await mountTasks($, surface, 'dock', 30)
         expect(forYouLines(await screen(narrow, 30))).toEqual(
           expect.arrayContaining([
             '    git push origin v1.2… copy',
-            '    git push origin main… copy',
+            '    git push origin … ✓ copied',
           ]),
         )
         await narrow.unmount()
+        await board($, 'done 1')
+        await board($, 'undo 1')
+        const undone = await mountTasks($, surface)
+        expect(forYouLines(await screen(undone, 41)).slice(1, 5)).toEqual([
+          '    opened by you at 12:14',
+          '    asked 1m ago',
+          `${'    git push origin v1.2.0'.padEnd(36)} copy`,
+          '    git push origin main --follow-t… copy',
+        ])
+        await undone.unmount()
       },
     )
 
@@ -2820,7 +2892,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         const lines = forYouLines(await screen(pane, 41))
         expect(lines).toEqual(
           expect.arrayContaining([
-            `${`    ${windows}`.padEnd(36)} copy`,
+            `${`    ${windows}`.padEnd(32)} ✓ copied`,
             `${'    echo \\u001b[31mred\\u001b[0m'.padEnd(36)} copy`,
           ]),
         )
@@ -2890,6 +2962,80 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           ),
         ).toHaveLength(1)
         await pane.unmount()
+      },
+    )
+
+    test(
+      `a do task with a script shows it as one mono block with one copy button that copies it exactly and then reads copied, and a ! line of a script line asks nothing, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        const copies: string[] = []
+        on('ui.copy', (_$, e) => {
+          copies.push(e.text)
+          return { value: { isCopied: true as const } }
+        })
+        await seen.clock.set(OPENED_AT)
+        await start($)
+        const assigned = await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'do',
+          title: 'Rotate the staging token',
+          script: SCRIPT,
+        })
+        expect(String(assigned.result).split('\n')).toContain(
+          '  1  open      do      "Rotate the staging token"  script of 3 lines',
+        )
+        await $.session.append({
+          message: {
+            type: 'user',
+            role: 'user',
+            content: [{ type: 'text', text: '<bash-input>set -eu</bash-input>' }],
+          },
+          door: 'command',
+          origin: { kind: 'unclassified' },
+          uuid: 'script-line-row',
+        })
+        const pane = await mountTasks($, surface)
+        expect(await pane.find({ key: 'copy-script:1' })).toBeUndefined()
+        await pane.press({ key: 'open:for:1' })
+        expect(forYouLines(await screen(pane, 41))).toEqual([
+          '◆ 1 do      Rotate the staging token',
+          '    opened by you at 12:14',
+          '    asked 0s ago',
+          `${'    script · 3 lines'.padEnd(25)} [ copy script ]`,
+          '    set -eu',
+          '    vault kv put kv/staging/probe ttl=24…',
+          '      systemctl --user restart probe',
+          '    [ done ] [ reject ]',
+          '    /board done 1 · /board reject 1',
+        ])
+        const line = await pane.find({ type: 'Text', text: 'set -eu' })
+        expect(line?.props.mono).toBe(true)
+        expect(line?.props.dimColor).toBe(true)
+        await pane.press({ key: 'copy-script:1' })
+        expect(copies).toEqual([SCRIPT])
+        expect(seen.toasts).toEqual([['✓ Copied', 'type ! in the prompt, then paste']])
+        expect(forYouLines(await screen(pane, 41))[3]).toBe(
+          `${'    script · 3 lines'.padEnd(28)} [ ✓ copied ]`,
+        )
+        expect((await pane.find({ type: 'Text', text: '✓ copied' }))?.props.color).toBe('success')
+        await pane.unmount()
+        const narrow = await mountTasks($, surface, 'dock', 30)
+        expect(forYouLines(await screen(narrow, 30))).toEqual([
+          '◆ 1 do     Rotate the staging',
+          '           token',
+          '    opened by you at 12:14',
+          '    asked 0s ago',
+          '    script · 3 lines',
+          '    [ ✓ copied ]',
+          '    set -eu',
+          '    vault kv put kv/staging/p…',
+          '      systemctl --user restar…',
+          '    [ done ] [ reject ]',
+          '    /board done 1',
+        ])
+        await narrow.unmount()
       },
     )
   }

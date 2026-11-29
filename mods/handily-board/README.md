@@ -241,7 +241,7 @@ fix this. The cause is in Claude Code, not in the board or in herdr.
 | `task_add`       | `title`, or `titles` for several, and an optional `before` task id                       | Adds pending tasks                                      |
 | `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
 | `task_move`      | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
-| `task_assign`    | `kind`: `do`, `answer` or `decide`, `title`, and `options` and `why`                     | Assigns a task to you                                   |
+| `task_assign`    | `kind`, `title`, and `options`, `why`, `recommended`, `commands` or `script`             | Assigns a task to you                                   |
 | `task_close`     | `id`, `how`, and `note`, `said`, `ran`, `answer` or `option`                             | Closes a task for you, and names who did it             |
 | `task_keep_open` | `id` and `reason`: one line                                                              | Keeps a task for you open until your next prompt        |
 | `task_list`      | none                                                                                     | Returns the list                                        |
@@ -735,9 +735,36 @@ For you  ◆ 3 open
 
   ```text
   ◆ 1 do      Push the release tag
+      opened by you at 12:14
       asked 0s ago
       git push origin v1.2.0           copy
       git push origin main --follow-t… copy
+      [ done ] [ reject ]
+  ```
+
+- A copy that succeeded marks its line: the button reads `✓ copied` in the success colour until
+  the task closes. A refused copy changes nothing. The mark is kept on the task in the stored
+  list, so it stays after a redraw and after the task folds. A close or a withdrawal drops it.
+- The first time you open a `do` task, the row `opened by you at 12:14` shows under the title,
+  dim. It stays while the task is open, also after you fold the task again. The board tells
+  Claude nothing about the marks, and `task_list` does not show them.
+- Claude can give a script in place of `commands` with `script` in `task_assign`: one string of
+  1 to 40 lines joined with a line feed, at most 4000 characters, for a `do` task only. A tab is
+  allowed. A carriage return, any other control character, a bidi control character, an empty
+  script and `script` beside `commands` are refused by name. The opened task shows
+  `script · 3 lines` with one button `[ copy script ]`, which copies the script exactly. After a
+  copy it reads `[ ✓ copied ]`. Each line draws mono and dim, with a tab as two spaces, cut to
+  the width with `…`. `task_list` shows `script of 3 lines`. A command that you run never
+  matches a script line. Docked at 41 columns:
+
+  ```text
+  ◆ 2 do      Rotate the staging token
+      opened by you at 12:20
+      asked 1m ago
+      script · 3 lines      [ copy script ]
+      set -eu
+      vault kv put kv/staging/probe ttl=24…
+        systemctl --user restart probe
       [ done ] [ reject ]
   ```
 

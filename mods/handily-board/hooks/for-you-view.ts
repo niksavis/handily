@@ -11,6 +11,7 @@ import type { PaneElements, RowLayout } from './pane'
 import { SIGNALS, type SignalLooks } from './signals'
 import { controlsEscaped, escaped, isForPerson } from './tasks'
 import { ranMark, shownCommand } from './ran'
+import { type CopyMark, scriptLines } from './marks'
 import { displayWidth, fitted } from './width'
 
 export const FOR_YOU_GROUP = 'group:for-you'
@@ -33,6 +34,10 @@ const RECOMMENDED_COLOR: ThemeKey = 'suggestion'
 const ACCEPT_LABEL = 'accept'
 const RECOMMENDED_HOTKEYS = ['6', '7', '8', '9'] as const
 const COPY_LABEL = 'copy'
+const COPIED_WORD = 'copied'
+const COPY_SCRIPT_LABEL = 'copy script'
+const TAB = /\t/gu
+const TAB_SHOWN = '  '
 const PROMPT_ROWS_AT_MOST = 12
 const PROMPT_INDENT = 2
 const SINCE_FROM = 41
@@ -54,7 +59,8 @@ export type ForYouPress = {
   keepRan: (id: number) => void
   unneeded: (id: number) => void
   said: (id: number) => void
-  copy: (text: string, surface: RenderSurface) => Promise<void>
+  copy: (text: string, surface: RenderSurface, mark: CopyMark) => Promise<void>
+  opened: (id: number) => void
   clear: () => void
 }
 
@@ -200,6 +206,7 @@ function rowLine(
     key: `open:${openKey(task.id)}`,
     plain: true,
     onPress: () => {
+      if (!view.layout.expanded.has(openKey(task.id))) view.press.opened(task.id)
       view.layout.toggle(openKey(task.id))
     },
     children: [Text({ bold: isOpen, dimColor: isDim, children: first })],
@@ -691,6 +698,57 @@ function openedLines(elements: PaneElements, task: BoardTask, view: ForYouView) 
       ? []
       : wrappedLines(elements, escaped(task.why), room, { dimColor: true })),
     ...commandRows(elements, task, view),
+    ...scriptRows(elements, task, view),
+  ]
+}
+
+function copiedLabel(elements: PaneElements): string {
+  return `${elements.signals.done.mark} ${COPIED_WORD}`
+}
+
+function copyLabel(elements: PaneElements, label: string, isCopied: boolean) {
+  if (!isCopied) return { label }
+  const copied = copiedLabel(elements)
+  return {
+    label: copied,
+    children: [elements.Text({ color: elements.signals.done.color, children: copied })],
+  }
+}
+
+function openedRow(elements: PaneElements, task: BoardTask): RenderElement[] {
+  if (task.kind !== 'do' || task.openedAt === undefined || !isOpen(task)) return []
+  const room = elements.bodyColumns - UNDER_INDENT
+  const text = `opened by you at ${logTime(task.openedAt, false)}`
+  return wrappedLines(elements, text, room, { dimColor: true })
+}
+
+function scriptRows(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const { script } = task
+  if (task.kind !== 'do' || script === undefined || !isOpen(task)) return []
+  const { Button, Text } = elements
+  const lines = scriptLines(script)
+  const noun = lines.length === 1 ? 'line' : 'lines'
+  const look = copyLabel(elements, COPY_SCRIPT_LABEL, task.isScriptCopied === true)
+  const button = Button({
+    key: `copy-script:${String(task.id)}`,
+    ...look,
+    onPress: (press) => view.press.copy(script, press.surface, { id: task.id, isScript: true }),
+  })
+  const room = Math.max(elements.bodyColumns - UNDER_INDENT, 1)
+  return [
+    ...besideButtons(
+      elements,
+      `script:${String(task.id)}`,
+      `script · ${String(lines.length)} ${noun}`,
+      [{ button, label: look.label }],
+    ),
+    ...lines.map((line) =>
+      Text({
+        dimColor: true,
+        mono: true,
+        children: fitted(controlsEscaped(line.replace(TAB, TAB_SHOWN)), room),
+      }),
+    ),
   ]
 }
 
@@ -698,9 +756,11 @@ function commandRows(elements: PaneElements, task: BoardTask, view: ForYouView):
   if (task.kind !== 'do' || task.commands === undefined || !isOpen(task)) return []
   const { Box, Button, Text } = elements
   const id = String(task.id)
-  const room = elements.bodyColumns - UNDER_INDENT - BUTTON_GAP - displayWidth(COPY_LABEL)
-  return task.commands.map((line, index) =>
-    Box({
+  const copied = new Set(task.copied ?? [])
+  return task.commands.map((line, index) => {
+    const look = copyLabel(elements, COPY_LABEL, copied.has(index))
+    const room = elements.bodyColumns - UNDER_INDENT - BUTTON_GAP - displayWidth(look.label)
+    return Box({
       key: `command:${id}:${String(index)}`,
       flexDirection: 'row',
       children: [
@@ -722,15 +782,16 @@ function commandRows(elements: PaneElements, task: BoardTask, view: ForYouView):
           children: [
             Button({
               key: `copy:${id}:${String(index)}`,
-              label: COPY_LABEL,
+              ...look,
               plain: true,
-              onPress: (press) => view.press.copy(line, press.surface),
+              onPress: (press) =>
+                view.press.copy(line, press.surface, { id: task.id, line: index }),
             }),
           ],
         }),
       ],
-    }),
-  )
+    })
+  })
 }
 
 type Labelled = { button: RenderElement; label: string }
@@ -992,7 +1053,7 @@ function drawTask(
       Box({
         flexDirection: 'column',
         paddingLeft: UNDER_INDENT,
-        children: [...openedLines(elements, task, view), ...under],
+        children: [...openedRow(elements, task), ...openedLines(elements, task, view), ...under],
       }),
     ],
   })

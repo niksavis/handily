@@ -43,6 +43,10 @@ export type BoardTask = {
   recommended?: number | string
   why?: string
   commands?: readonly string[]
+  script?: string
+  copied?: readonly number[]
+  isScriptCopied?: true
+  openedAt?: number
   askedAt?: number
   result?: BoardResult
   isWithdrawn?: boolean

@@ -62,6 +62,7 @@ import {
 import { drawForYou } from './for-you-view'
 import type { ChatView } from './chat'
 import { closeWithPrompt } from './said'
+import { type CopyMark, copyMarked, openMarked } from './marks'
 import {
   type FindingsHost,
   dismissFinding,
@@ -1028,9 +1029,17 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: 
     said: (id: number) => {
       settle(id, () => closeWithPrompt(host, id, chat, now))
     },
-    copy: async (text: string, surface: RenderSurface) => {
+    opened: (id: number) => {
+      act(async () => {
+        await host.edit((list) => openMarked(list, id, now))
+        return undefined
+      })
+    },
+    copy: async (text: string, surface: RenderSurface, mark: CopyMark) => {
       try {
-        ui.showToast(copyParts(await ui.copy(text, surface)))
+        const copied = await ui.copy(text, surface)
+        ui.showToast(copyParts(copied))
+        if (copied.isCopied) await host.edit((list) => copyMarked(list, mark))
       } catch (error) {
         ui.log(`handily-board: the command was not copied: ${String(error)}`)
         ui.showToast(COPY_FAILED)

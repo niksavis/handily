@@ -2346,6 +2346,34 @@ hook, so it goes first.
   - The due note still names the ids and the two ways out, with no prompt count.
 - C2c holds the kept commands, `ran`, `person_rejected`, `ran in chat?`, `/board reject` and
   handily-txillv.
+- C2c as built (handily-enm803 and handily-txillv) differs from the decisions and the mocks in
+  these points:
+  - The board keeps no `/board` command. A kept `/board keep N` would count as an act of the
+    person and end the keep that it sets. A command that a plugin runs has origin `plugin` and
+    is not kept either.
+  - A `!` line counts from its `<bash-input>` row with origin `unclassified`, `composer` or
+    `bridge`, and never from a row of a subagent. The `<bash-stdout>` row and the rows of a
+    slash command (caveat, command name, command output) are not kept.
+  - `ran` is checked by equality after trimming, with a leading `!` and its space dropped,
+    against the raw or the masked text of a kept command. The result stores the masked text and
+    the time of the command.
+  - The note on a prompt quotes every matched command, also a slash command, as data:
+    `The person ran "/reload-plugins" at 12:10 and "! sh cleanup.sh" at 12:14.` Mock 25.14
+    shows the slash command bare.
+  - Below body 41 the `ran in chat?` ask keeps its head row `ran in chat? you ran`. Mock 25.11
+    drops it to `ran: /reload-plugins 12:10`.
+  - `[ keep open ]` of `ran in chat?` removes the ask until a later command matches, and keeps
+    the task open by the person until the next prompt. `[ still open ]` of `answered in chat?`
+    keeps its name; 25.17 renames only the button of `ran in chat?`.
+  - In a slash name a letter, a digit, `_`, `-`, `:` and `/` count as parts of the word, so
+    `/reload` does not match `/reload-plugins`.
+  - The transcript row of a `person_rejected` close draws the mark `■`, as mock 25.14 shows.
+  - The line `The board cannot see the commands you run here` of mock 25.5 is not built: probe P3
+    passed on Claude Code 2.1.332.
+  - The `command.run` hook that keeps a slash command has no matcher, because it must see every
+    command. The live check confirms that the organization security plugin does not skip it.
+  - The txillv rules are in mock 25.19: the copied mark of a command line and of the script, the
+    opened mark, and the `script` field of `task_assign` with its refusals.
 - C1 also holds the folder rule, the size cap, the masking, the heartbeat, the trailing write,
   the reader rule, the `jq` and prune lines, the torn-read check, the resume check and the
   published format in the README.

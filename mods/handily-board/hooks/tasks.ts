@@ -9,6 +9,7 @@ import type {
   BoardTask,
 } from '../types'
 import type { Signal, SignalLook, SignalLooks } from './signals'
+import { scriptLines } from './marks'
 
 export type WorkItem = PluginState['handily-workitems']['snapshot']['items'][number]
 
@@ -374,12 +375,18 @@ function recommendedDetail(task: BoardTask): string | undefined {
   return `recommended ${String(recommended)} (${escaped(option)})`
 }
 
+function scriptDetail(script: string): string {
+  const count = scriptLines(script).length
+  return `script of ${String(count)} ${count === 1 ? 'line' : 'lines'}`
+}
+
 function openDetail(task: BoardTask): string | undefined {
   const options = task.options ?? []
   const parts = [
     options.length === 0 ? undefined : `options ${options.map(quoted).join(', ')}`,
     recommendedDetail(task),
     task.commands === undefined ? undefined : `commands ${task.commands.map(quoted).join(', ')}`,
+    task.script === undefined ? undefined : scriptDetail(task.script),
   ].filter((part) => part !== undefined)
   return parts.length === 0 ? undefined : parts.join('; ')
 }

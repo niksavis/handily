@@ -12271,3 +12271,113 @@ Every press has a key on the focused pane and a typed twin. The mouse is optiona
 | Width | pass | 25.11 body 30, 25.12 body 76; every framed line measured |
 | Resize | pass | 25.0: the pane redraws at the new width |
 | Help key | deviation | the board uses `h`, not `?` (handily-dr5989) |
+
+### 25.19 Copied and opened marks and the script field (handily-txillv)
+
+The owner asked on 2026-11-27 for three things on a `do` task: a mark that a command line was
+copied, a mark that the person opened the task, and a script field that the person copies whole.
+The Orchestrator folded the request into cut C2 on 2026-11-28 at 13:10 UTC. The board shows the
+marks. It tells Claude nothing about them.
+
+The person opened task 1 at 12:14 and copied its second command line. The first copy was refused,
+so that line still reads `copy`. Docked, body 41:
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ For you  ◆ 1 open                         │
+│ ◆ 1 do      Push the release tag          │
+│     opened by you at 12:14                │  dim, from the first open
+│     asked 2m ago                          │
+│     git push origin v1.2.0           copy │
+│     git push origin main --foll… ✓ copied │  the copy succeeded
+│     [ done ] [ reject ]                   │
+│     /board done 1 · /board reject 1       │
+│ ───────────────────────────────────────── │
+╰───────────────────────────────────────────╯
+```
+
+The person pressed the title again, so the task folds. The opened mark stays:
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ For you  ◆ 1 open                         │
+│ ◆ 1 do      Push the release tag          │
+│     opened by you at 12:14                │  stays after the task folds
+│     [ done ] [ reject ]                   │
+│     /board done 1 · /board reject 1       │
+│ ───────────────────────────────────────── │
+╰───────────────────────────────────────────╯
+```
+
+A task with a script, opened at 12:20. Docked, body 41:
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ For you  ◆ 1 open                         │
+│ ◆ 2 do      Rotate the staging token      │
+│     opened by you at 12:20                │
+│     asked 1m ago                          │
+│     script · 3 lines      [ copy script ] │  one button copies the whole script
+│     set -eu                               │  mono and dim, one row for each line
+│     vault kv put kv/staging/probe ttl=24… │  fitted with … to the room
+│       systemctl --user restart probe      │  a tab shows as two spaces
+│     [ done ] [ reject ]                   │
+│     /board done 2 · /board reject 2       │
+│ ───────────────────────────────────────── │
+╰───────────────────────────────────────────╯
+```
+
+After a copy, the head row reads:
+
+```text
+│     script · 3 lines         [ ✓ copied ] │
+```
+
+Docked, body 30, after a copy:
+
+```text
+╭──────────────────────────────✕─╮
+│ For you  ◆ 1 open              │
+│ ◆ 2 do     Rotate the staging  │
+│            token               │
+│     opened by you at 12:20     │
+│     asked 1m ago               │
+│     script · 3 lines           │
+│     [ ✓ copied ]               │  after a copy; the button takes its own row
+│     set -eu                    │
+│     vault kv put kv/staging/p… │
+│       systemctl --user restar… │
+│     [ done ] [ reject ]        │
+│     /board done 2              │  only the first command stays
+│ ────────────────────────────── │
+╰────────────────────────────────╯
+```
+
+Colours: `✓ copied` in `success`; `opened by you`, the script head and the script lines dim.
+
+A script measured the 48 framed lines of this section with `unicodedata.east_asian_width`: W or F
+counts 2, every other character 1. Each line equals its frame, 45 at body 41 and 34 at body 30.
+
+- **Copied.** The board marks one command line when its copy succeeded: the press resolves with
+  no refusal, and the toast says `Copied`. A refused copy and a copy that throws change nothing.
+  The line button reads `✓ copied` until the task closes. The command line keeps the plain button
+  of handily-eq3pqp, with no brackets. The mark is kept on the task in the stored list, so it
+  stays after a redraw and after the task folds. A close or a withdrawal drops it, so
+  `[ undo ]` opens the task with no mark.
+- **Opened.** The first press that opens a `do` task stores `openedAt` on the task. The row
+  `opened by you at HH:MM` stands first under the title, dim, while the task is open. It stays
+  after the person folds the task again. No note to Claude names it, and `task_list` does not
+  show it: the mod shows and asks.
+- **Script.** `task_assign` takes an optional `script` for the kind `do`: one string of 1 to
+  40 lines joined with a line feed, at most 4000 characters. A tab is allowed. A carriage
+  return, any other control character, a bidi control character and an empty script are refused
+  by name. `script` with another kind is refused, and `script` beside `commands` gets
+  `task_assign takes commands or script for one task, not both.`
+- The opened task shows the head row `script · N lines` with one button `[ copy script ]`. A
+  press copies the script exactly as Claude gave it. After a copy that succeeded the button reads
+  `[ ✓ copied ]`, under the rule of a copied line. Each line draws mono and dim, with control
+  characters escaped and a tab as two spaces, fitted with `…` to the room. The head and the
+  button share a row when they fit; at body 30 the button takes its own row.
+- `task_list` and `/board list` show `script of N lines` on the row of an open task.
+- `ran` never matches a script. `ran in chat?` asks only for a command line of the task and for
+  a slash command whose name stands in the title or the why.

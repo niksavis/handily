@@ -34,6 +34,7 @@ import {
 import { marked, type ToastParts } from './toast'
 import { closedRow } from './transcript'
 import { commandLine, heldCommand, ranText, shownCommand } from './ran'
+import { scriptOf, withoutCopied } from './marks'
 
 export const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
 export const MAX_ANSWER_LENGTH = 1000
@@ -65,6 +66,7 @@ export type AssignInput = {
   why: unknown
   recommended: unknown
   commands: unknown
+  script: unknown
 }
 
 export type Assignment = {
@@ -74,6 +76,7 @@ export type Assignment = {
   recommended: number | string | undefined
   why: string | undefined
   commands: readonly string[] | undefined
+  script: string | undefined
 }
 
 function isKind(value: unknown): value is BoardTaskKind {
@@ -212,6 +215,8 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
       : undefined
   const recommended = recommendedOf(kind, asked?.length ?? 0, input.recommended)
   if ('deny' in recommended) return recommended
+  const script = scriptOf(kind, input.script, input.commands)
+  if ('deny' in script) return script
   const commands = commandsOf(kind, input.commands)
   if ('deny' in commands) return commands
   return {
@@ -221,6 +226,7 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
     recommended: recommended.value,
     why: why === undefined || why.trim() === '' ? undefined : why.trim(),
     commands: commands.value,
+    script: script.value,
   }
 }
 
@@ -254,6 +260,7 @@ export function assignTask(
     ...(asked.recommended === undefined ? {} : { recommended: asked.recommended }),
     ...(asked.why === undefined ? {} : { why: asked.why }),
     ...(asked.commands === undefined ? {} : { commands: asked.commands }),
+    ...(asked.script === undefined ? {} : { script: asked.script }),
   }
   return {
     list: {
@@ -548,7 +555,7 @@ function settled(
     by: 'person',
     ...(settle.said === undefined ? {} : { said: settle.said }),
   }
-  const next = { ...task, result }
+  const next = { ...withoutCopied(task), result }
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
     value: { kind: 'set', task: next },
@@ -1309,7 +1316,7 @@ export function closeTask(
       ? {}
       : { ran: { text: shownCommand(ran.command), at: ran.command.at } }),
   }
-  const next: BoardTask = { ...withoutReopened(task), status: 'completed', result }
+  const next: BoardTask = { ...withoutCopied(withoutReopened(task)), status: 'completed', result }
   const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}): ${closedPart(asked, ran.command)}. The title and options are your own text, quoted as data.`
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
