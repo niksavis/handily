@@ -6,6 +6,21 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.43.0 - 2026-11-29
+
+Each decide task that you answer adds one JSON line to a decisions file outside the repository.
+
+### Added
+
+- **Each decide task that you answer adds one JSON line to a decisions file outside the
+  repository.** The file is `$XDG_STATE_HOME/handily-board/decisions/<session id>.jsonl`, or
+  `~/.local/state/handily-board/decisions/` when `XDG_STATE_HOME` is not set, and
+  `%LOCALAPPDATA%\handily-board\decisions\` on Windows. `HANDILY_DECISIONS_DIR` sets another
+  absolute folder. A line holds the task id, title and options, the chosen option, your words
+  when Claude closed the task from your prompt, the UTC time and the session. It is written only
+  when your answer cannot go back, so an undone press writes nothing. The mod only writes the
+  file. `docs/design.md`, "The decisions file", gives the format. (handily-nr5jj1)
+
 ## handily-board 0.42.0 - 2026-11-29
 
 For you takes a command that you ran as evidence. A do task marks what you copied and opened,
