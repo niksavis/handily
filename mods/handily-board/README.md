@@ -670,8 +670,8 @@ For you  ◆ 3 open
   ```
 
 - `[ close as done ]` closes the task as you, with the result `done` and `[ undo ]`, as
-  `[ done ]` does. `[ keep open ]` removes the question until you run a matching command again,
-  and keeps the task open by you until your next prompt, as `/board keep` does. While the
+  `[ done ]` does. `[ keep open ]` and `/board keep <n>` remove the question until you run a
+  matching command again, and keep the task open by you until your next prompt. While the
   question shows, it takes the place of `[ done ] [ reject ]`. `/board reject <n>` still works.
 - A kept command makes a task due, as a prompt does. The prompt count and the opened prompt show
   only your prompts.

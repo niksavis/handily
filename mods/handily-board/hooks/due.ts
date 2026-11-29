@@ -5,6 +5,7 @@ import { maskedCredentials } from './credentials'
 import { closeIdRefusal, isClosedByClaude, lineRefusal, openForPerson } from './for-you'
 import { MAX_TITLE_LENGTH, findTask, isForPerson, quoted } from './tasks'
 import { keptOpenRow } from './transcript'
+import { keepRanOpen } from './ran'
 
 export const DUE_NOTE_CALLS = 20
 
@@ -153,6 +154,7 @@ export async function personKeep(
       : `Task ${number} is already closed. /board undo ${number} opens it again.`
   }
   hold(words, list, id, { at: now, by: 'person', reason: undefined })
+  keepRanOpen(words, list, id)
   return `Task ${number} stays open. It is due again after your next prompt.`
 }
 

@@ -4330,6 +4330,13 @@ describe('the commands that the person runs as evidence for a do task (handily-e
         expect(joinedWords(await forYouAt($, surface, 41))).toContain(
           `◆ 1 do ${CLEANUP} ▸ 1 prompt since asked · last 12:14 [ close with this prompt ] ran in chat? you ran "! sh cleanup.sh" at 12:15 [ close as done ] [ keep open ] /board done 1 · /board keep 1`,
         )
+        expect(await board($, 'keep 1')).toBe(
+          'Task 1 stays open. It is due again after your next prompt.',
+        )
+        expect(joinedWords(await forYouAt($, surface, 41))).not.toContain('ran in chat?')
+        expect(await notesAtNextPrompt($)).not.toContainEqual(
+          expect.stringContaining('The person ran'),
+        )
         expect(await board($, 'done 1')).toBe(
           `Task 1 is now done: "${CLEANUP}". Claude sees it when you send your next message.`,
         )
