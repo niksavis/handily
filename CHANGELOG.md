@@ -6,6 +6,27 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.42.0 - 2026-11-29
+
+For you takes a command that you ran as evidence. A do task marks what you copied and opened,
+and takes a script.
+
+### Added
+
+- **For you takes a command that you ran as evidence for a do task.** The board keeps the slash
+  commands and the `!` lines that you run, at most 20, in memory only. When one equals a command
+  line of an open do task, or names a slash command that stands in its title or why, the task asks
+  `ran in chat? you ran` with `[ close as done ]` and `[ keep open ]`, and the hint names
+  `/board done N · /board keep N`. Your next prompt tells Claude the commands, and `task_close`
+  takes `ran`, checked against the kept commands. The new close `person_rejected` shows
+  `Claude: you rejected`. (handily-enm803)
+- **A do task marks the command lines that you copied and the time when you opened it, and takes a
+  script.** A copy that succeeded turns the button of its line into `✓ copied` until the task
+  closes. The first open of a do task shows `opened by you at HH:MM` under the title. Claude can
+  give a script of 1 to 40 lines with `script` in `task_assign`, in place of `commands`. The
+  opened task shows it as one block with `[ copy script ]`, which copies it exactly.
+  (handily-txillv)
+
 ## handily-board 0.41.0 - 2026-11-28
 
 For you counts your prompts since a task was asked and closes a task with your last prompt.
