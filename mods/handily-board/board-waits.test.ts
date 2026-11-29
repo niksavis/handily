@@ -25,6 +25,7 @@ import {
   type World,
   type PlanAnswer,
   world,
+  TEST_DECISIONS_DIR,
   start,
   board,
   modelTool,
@@ -2305,6 +2306,8 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
       withWorkitems,
       async ($, on) => {
         const seen = world(on)
+        on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+        on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
         await start($)
         await assignFour($)
         const pane = await mountTasks($, surface)
@@ -2331,9 +2334,33 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         )
         expect(forYouLines(lines).join('\n')).not.toContain('…')
         expect(seen.toasts).toEqual([])
+        const decisions = () =>
+          [...seen.files].filter(([path]) => path.startsWith(`${TEST_DECISIONS_DIR}/`))
+        expect(decisions()).toEqual([])
         await pane.unmount()
         expect(await notesAtNextPrompt($)).toEqual([FOUR_ANSWERED_NOTE])
         expect(await notesAtNextPrompt($)).toEqual([])
+        const [written, ...others] = decisions()
+        expect(others).toEqual([])
+        expect(written?.[0]).toBe(
+          '/test-state/decisions/a1b2c3d4-0000-4000-8000-000000000001.jsonl',
+        )
+        const decided = (written?.[1] ?? '').trimEnd().split('\n')
+        expect(decided.length).toBe(1)
+        expect(JSON.parse(decided[0] ?? '')).toMatchObject({
+          v: 1,
+          session: 'app',
+          sessionId: 'a1b2c3d4-0000-4000-8000-000000000001',
+          transcript: '/test-state/transcript.jsonl',
+          task: {
+            id: 3,
+            title: 'Which cache store for now?',
+            options: ['Postgres', 'SQLite', 'Redis'],
+          },
+          chose: { number: 2, text: 'SQLite' },
+          said: null,
+          via: 'board',
+        })
         const after = await mountTasks($, surface)
         expect((await after.find({ key: 'for-answered' }))?.text).toBe('+4 closed')
         expect(await after.find({ type: 'Text', text: '✓ all 4 closed' })).toBeDefined()

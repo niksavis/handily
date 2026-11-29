@@ -30,6 +30,7 @@ import {
   noticeText,
   statusLineSetting,
 } from './attention'
+import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import {
   EMPTY_ACTIVITY,
   elapsedText,
@@ -681,6 +682,49 @@ async function keepClocks($: EngineInterface): Promise<void> {
     await update($, ACTIVITY, (current = EMPTY_ACTIVITY) => withClocks(current, list, now))
   } catch (error) {
     $.ui.log(`handily-board: the task clocks were not updated: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+const decisionsKeep = decisionKeep()
+
+function decisionVariable($: EngineInterface, name: DecisionVariable): Promise<string | undefined> {
+  switch (name) {
+    case 'HANDILY_DECISIONS_DIR':
+      return $.env.get('HANDILY_DECISIONS_DIR')
+    case 'XDG_STATE_HOME':
+      return $.env.get('XDG_STATE_HOME')
+    case 'HOME':
+      return $.env.get('HOME')
+    case 'LOCALAPPDATA':
+      return $.env.get('LOCALAPPDATA')
+  }
+}
+
+function decisionHost($: EngineInterface): DecisionHost {
+  return {
+    variable: (name) => decisionVariable($, name),
+    isWindows: async () => (await $.session.info()).platform === 'windows',
+    session: async () => ({
+      name: lastSegment(await $.session.cwd()),
+      id: await $.session.id(),
+      cwd: await $.session.cwd(),
+      transcript: (await $.session.info()).transcriptPath,
+    }),
+    exists: (path) => $.fs.exists(path),
+    read: (path) => $.fs.read(path),
+    write: (path, text) => $.fs.write(path, text),
+    log: (line) => {
+      $.ui.log(line, { to: 'debug' })
+    },
+  }
+}
+
+async function keepDecisions($: EngineInterface): Promise<void> {
+  try {
+    const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
+    await noteDecisions(decisionHost($), decisionsKeep, list)
+  } catch (error) {
+    $.ui.log(`handily-board: the decisions file was not written: ${String(error)}`, { to: 'debug' })
   }
 }
 
@@ -2198,6 +2242,7 @@ async function tellWithResult($: EngineInterface): Promise<void> {
     if (notes.length === 0) return
     const deny = await appendNote($, notes)
     if (deny === undefined) {
+      await keepDecisions($)
       $.ui.invalidate('ui.render')
       return
     }
@@ -2628,6 +2673,7 @@ export const register: Register = (on, options) => {
       }
       if (entered.drop !== undefined) putBack()
       if (entered.drop === undefined) await notePrompt($, log, e)
+      if (entered.drop === undefined) await keepDecisions($)
       if (entered.drop === undefined && isPersonPrompt(e)) await clearBandEnds($, 'isAnswerSeen')
       if (entered.drop === undefined) {
         await keepShownFailures($, failures)
@@ -2835,11 +2881,9 @@ export const register: Register = (on, options) => {
       option: e.option,
     }
     const now = await $.clock.now()
-    return answerWithRow(
-      $,
-      e.tool_use_id,
-      await modelClose(hostOf($), input, e.agentId, words, now),
-    )
+    const closed = await modelClose(hostOf($), input, e.agentId, words, now)
+    if (!('deny' in closed)) await keepDecisions($)
+    return answerWithRow($, e.tool_use_id, closed)
   }).catch(($, e, next) => toolFailed($, e.tool, next.error))
   on('tool.call', { tool: TOOL_KEEP }, async ($, e) => {
     const input = { id: e.id, reason: e.reason }

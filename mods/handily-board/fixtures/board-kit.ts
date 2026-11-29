@@ -159,6 +159,7 @@ export type World = {
 }
 
 export const TEST_SNAPSHOT_DIR = '/test-state/usage-snapshots'
+export const TEST_DECISIONS_DIR = '/test-state/decisions'
 
 export type SnapshotWorld = {
   env?: Readonly<Partial<Record<string, string>>>
@@ -362,7 +363,10 @@ export function world(on: On, options: WorldOptions = {}): World {
 }
 
 function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
-  const env = snapshot.env ?? { BASICLY_USAGE_SNAPSHOT_DIR: TEST_SNAPSHOT_DIR }
+  const env: Readonly<Partial<Record<string, string>>> = {
+    HANDILY_DECISIONS_DIR: TEST_DECISIONS_DIR,
+    ...(snapshot.env ?? { BASICLY_USAGE_SNAPSHOT_DIR: TEST_SNAPSHOT_DIR }),
+  }
   const { platform } = snapshot
   on('env.get', (_$, e, next) =>
     SNAPSHOT_VARIABLES.has(e.name) || env[e.name] !== undefined ? { value: env[e.name] } : next(e),
@@ -370,7 +374,11 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
   if (platform !== undefined) {
     on('session.info', () => ({ value: { transcriptPath: '', platform } }))
   }
-  const isSnapshotPath = (path: string) => path.endsWith('/handily-board.json')
+  const isSnapshotPath = (path: string) =>
+    path.endsWith('/handily-board.json') || path.startsWith(`${TEST_DECISIONS_DIR}/`)
+  on('fs.exists', (_$, e, next) =>
+    isSnapshotPath(e.path) ? { value: state.files.has(e.path) } : next(e),
+  )
   on('fs.read', (_$, e, next) => {
     if (!isSnapshotPath(e.path)) return next(e)
     const text = state.files.get(e.path)

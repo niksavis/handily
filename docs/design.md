@@ -2405,6 +2405,58 @@ basicly-7kxnrfj in the basicly tracker, not in handily.
 | handily-nvtbc | open, not built | takes `openForYou` from the board files |
 | handily-wch3o5 | F7 released; F1, F3, F4, F5, F8, F11, F12 open | F1, F8 into C6b; others stay |
 
+#### The decisions file (handily-nr5jj1, decided 2026-11-29)
+
+The Orchestrator ordered on dev-j6oqo that each decide task the person answers reaches the basicly
+goal store. The workspace program `bin/confirm` reads the lines below. The format is the contract
+between handily-board and that program. The mod only writes the file. It enforces nothing, and a
+failed write never refuses an answer.
+
+- **Folder.** `HANDILY_DECISIONS_DIR` when it is set and absolute. Else
+  `%LOCALAPPDATA%\handily-board\decisions` on Windows, `$XDG_STATE_HOME/handily-board/decisions`, or
+  `$HOME/.local/state/handily-board/decisions`. A relative value writes nothing and logs the refusal
+  to the debug log.
+- **File.** One file per session, `<sessionId>.jsonl`. A session id that is not a plain name
+  (letters, digits, `-` and `_`) writes nothing. The mod API has no append: the mod reads its own
+  file and writes it whole. One writer per file loses no line; one shared file with two writers
+  could. A reader reads every `*.jsonl` file of the folder.
+- **When.** A line is written only where the answer cannot go back: after a `task_close` of Claude
+  with `how person_did` and `option` succeeds, after a prompt that carries the answer entered (not
+  dropped), and after the note with the answer was appended to a running turn. A board press or
+  `/board pick` stays undoable until then, so an undone press writes nothing. Each of these points
+  runs one check over the list, so all paths share one rule. A task id with the same answer time is
+  written once.
+- **What.** Only a chosen option. A rejected decide task writes no line (decision D2).
+- **Known limit.** The `prompt.submit` event carries no prompt id: its fields are `text`,
+  `command`, `isMeta`, `attachments`, `context`, `turnId`, `wait` and `origin` (types of the pinned
+  Claude Code). `SessionInfo.promptId` names the prompt the session is on. Whether it is the prompt
+  of the answer at the moment of the write is not measured, so the line has no `prompt` field.
+  `transcript` names the transcript file, where a reader can find the prompt `Decision on task N` of
+  a board press, or the words in `said`.
+- **Known limit.** Every agent on the machine can write to the folder. A line alone is not proof
+  that the person answered.
+
+One line, version 1, one JSON object, with the keys in this order:
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `v` | number | `1` |
+| `at` | string | UTC time of the answer, ISO 8601 with milliseconds |
+| `session` | string | last folder name of the session folder (decision D1) |
+| `sessionId` | string | session id, also the file name |
+| `cwd` | string | absolute session folder |
+| `transcript` | string | transcript file of the session; empty when it keeps none |
+| `task` | object | `id` number, `title` string, `options` strings |
+| `chose` | object | `number` from 1, `text` of the option |
+| `said` | string or null | the words of the person that `task_close` copied; null for a press |
+| `via` | string | `chat` for a `task_close` of Claude, `board` for a press |
+
+```json
+{"v":1,"at":"2026-11-29T19:30:00.000Z","session":"app","sessionId":"a1b2c3d4-0000-4000-8000-000000000001","cwd":"/work/app","transcript":"/home/someone/.claude/projects/app/a1b2.jsonl","task":{"id":1,"title":"Push tag v0.1?","options":["push","wait"]},"chose":{"number":1,"text":"push"},"said":null,"via":"board"}
+```
+
+A new key keeps version 1. A changed or removed key raises `v`.
+
 ### 4.10 reply-view: tables, code and diagrams (handily-5zzxk)
 
 The person approved the design on 2026-10-27 (handily-5zzxk.2). reply-view draws the tables,

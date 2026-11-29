@@ -793,6 +793,17 @@ For you  ◆ 3 open
 - The open rows and the unfolded groups are kept in `$.state` under `expanded`. `/clear`
   closes them.
 
+### The decisions file
+
+Each decide task that you answer adds one JSON line to a file outside the repository, so another
+program can read your decision. The file is `$XDG_STATE_HOME/handily-board/decisions/<session
+id>.jsonl`, or `~/.local/state/handily-board/decisions/` when `XDG_STATE_HOME` is not set, and
+`%LOCALAPPDATA%\handily-board\decisions\` on Windows. `HANDILY_DECISIONS_DIR` sets another absolute
+folder. A line is written when your answer is sent to Claude, so an undone press writes nothing. The
+line holds the task id, title and options, the option you chose, your words when Claude closed the
+task from your prompt, the UTC time and the session. `docs/design.md`, "The decisions file", lists
+every field.
+
 ### Findings
 
 Claude records a finding outside the task with `finding_add`: a bug, a risk or a gap that it
