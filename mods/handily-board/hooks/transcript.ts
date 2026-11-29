@@ -65,7 +65,15 @@ function closedDetail(result: BoardResult): string {
     case 'person_did':
       if (result.verb === 'answered') return `you answered ${text}`
       if (result.verb === 'chose') return `you chose ${text}`
+      if (result.said === undefined && result.ran !== undefined) {
+        return `you ran ${escaped(result.ran.text)}`
+      }
       return `you said: "${escaped(result.said ?? '')}"`
+    case 'person_rejected':
+      if (result.said === undefined && result.ran !== undefined) {
+        return `you rejected: you ran ${escaped(result.ran.text)}`
+      }
+      return `you rejected: "${escaped(result.said ?? '')}"`
     case 'claude_did':
     case undefined:
       return `Claude did it: ${note}`
@@ -75,7 +83,13 @@ function closedDetail(result: BoardResult): string {
 export function closedRow(task: BoardTask): BoardCallRow | undefined {
   const { result } = task
   if (!result) return undefined
-  return { kind: 'closed', id: task.id, title: paneTaskText(task), detail: closedDetail(result) }
+  return {
+    kind: 'closed',
+    id: task.id,
+    title: paneTaskText(task),
+    detail: closedDetail(result),
+    ...(result.verb === 'rejected' ? { isRejected: true as const } : {}),
+  }
 }
 
 export function keptOpenRow(task: BoardTask, reason: string): BoardCallRow {
@@ -185,7 +199,7 @@ function headOf(row: BoardCallRow, signals: SignalLooks, room: number | undefine
       ]
     }
     case 'closed': {
-      const { mark, color } = signals.done
+      const { mark, color } = row.isRejected === true ? signals.blocked : signals.done
       return [
         { text: `${taskName(row.id)} ` },
         { text: mark, color },

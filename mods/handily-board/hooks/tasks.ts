@@ -361,6 +361,7 @@ function closedDetail(result: BoardResult): string {
     parts.push(`${result.verb === 'chose' ? 'chose' : 'answer'} ${quoted(result.text)}`)
   }
   if (result.said !== undefined) parts.push(`said ${quoted(result.said)}`)
+  if (result.ran !== undefined) parts.push(`ran ${quoted(result.ran.text)}`)
   if (result.note !== undefined) parts.push(`note ${quoted(result.note)}`)
   return parts.join(', ')
 }

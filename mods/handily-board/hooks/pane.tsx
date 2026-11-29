@@ -1016,6 +1016,12 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: 
         return undefined
       })
     },
+    keepRan: (id: number) => {
+      act(async () => {
+        await ui.keepRanOpen(id, now)
+        return undefined
+      })
+    },
     unneeded: (id: number) => {
       settle(id, () => personUnneeded(host, id, now))
     },

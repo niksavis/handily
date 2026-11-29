@@ -1,5 +1,5 @@
 import type { BoardCallRow, BoardList, BoardTask } from '../types'
-import { type PersonWords, type TaskHold, type TaskHoldBy, andText } from './chat'
+import { type KeptPrompt, type PersonWords, type TaskHold, type TaskHoldBy, andText } from './chat'
 import { type TaskHost, readList, taskNumber, isTaskNumber } from './commands'
 import { maskedCredentials } from './credentials'
 import { closeIdRefusal, isClosedByClaude, lineRefusal, openForPerson } from './for-you'
@@ -14,9 +14,16 @@ const KEEP_REASON_NEEDED =
   'task_keep_open needs reason: why the task stays open, as one line of at most 200 characters, for example {"id": 7, "reason": "the script failed; I asked again"}.'
 const KEEP_EXAMPLE = '/board keep needs a task number, for example /board keep 7.'
 
+function lastAct(words: PersonWords): KeptPrompt | undefined {
+  const prompt = words.kept.at(-1)
+  const command = words.commands.at(-1)
+  if (prompt === undefined || command === undefined) return prompt ?? command
+  return command.seq > prompt.seq ? command : prompt
+}
+
 export function currentHold(words: PersonWords, id: number): TaskHold | undefined {
   const hold = words.holds.get(id)
-  const last = words.kept.at(-1)
+  const last = lastAct(words)
   if (hold === undefined) return undefined
   return last === undefined || hold.seq >= last.seq ? hold : undefined
 }
@@ -31,7 +38,7 @@ export function currentHolds(words: PersonWords): ReadonlyMap<number, TaskHold> 
 }
 
 function isDue(task: BoardTask, words: PersonWords): boolean {
-  const last = words.kept.at(-1)
+  const last = lastAct(words)
   return last !== undefined && last.after >= task.id && currentHold(words, task.id) === undefined
 }
 

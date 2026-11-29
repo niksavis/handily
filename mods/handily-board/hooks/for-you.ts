@@ -23,6 +23,7 @@ import {
 } from './tasks'
 import type { PromptFill } from './board'
 import {
+  type KeptCommand,
   type KeptPrompt,
   type ShortChoice,
   acceptText,
@@ -32,6 +33,7 @@ import {
 } from './chat'
 import { marked, type ToastParts } from './toast'
 import { closedRow } from './transcript'
+import { commandLine, heldCommand, ranText, shownCommand } from './ran'
 
 export const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
 export const MAX_ANSWER_LENGTH = 1000
@@ -40,12 +42,16 @@ export const MAX_COMMAND_LENGTH = 400
 export const MAX_OPEN_FOR_PERSON = 20
 export const MAX_KEPT_PROMPTS = 20
 export const OPEN_LINE_AT_MOST = 5
-export const CLOSE_HOWS: readonly BoardCloseHow[] = ['claude_did', 'person_did', 'not_needed']
+export const CLOSE_HOWS: readonly BoardCloseHow[] = [
+  'claude_did',
+  'person_did',
+  'person_rejected',
+  'not_needed',
+]
 const OPTIONS_AT_LEAST = 2
 const OPTIONS_AT_MOST = 4
 const COMMANDS_AT_LEAST = 1
 const COMMANDS_AT_MOST = 8
-const BANG = '!'
 const NOT_SENT = 'Not sent'
 export const ANSWER_EXAMPLE =
   '/board answer needs a task number and text, for example /board answer 9 Use port 8443.'
@@ -103,11 +109,6 @@ function optionsRefusal(options: unknown): string | undefined {
   const twice = texts.find((text, index) => texts.indexOf(text) !== index)
   if (twice !== undefined) return `task_assign refused: the option ${quoted(twice)} is given twice.`
   return undefined
-}
-
-function commandLine(text: string): string {
-  const line = text.trim()
-  return line.startsWith(BANG) ? line.slice(BANG.length).trimStart() : line
 }
 
 function commandRefusal(index: number, line: string): string | undefined {
@@ -968,7 +969,7 @@ export async function personReopen(host: TaskHost, id: number): Promise<ForYouRe
 
 export type PromptSaid = { text: string; at: number; seq: number }
 
-export function keptPrompts(
+export function keptSinceAsked(
   kept: readonly KeptPrompt[],
   said: PromptSaid,
   list: BoardList,
@@ -984,7 +985,11 @@ function promptHolds(kept: readonly KeptPrompt[], id: number, said: string): boo
   return kept.some((one) => one.after >= id && one.text.includes(said))
 }
 
-export function openTasksLine(list: BoardList, text: string): string | undefined {
+export function openTasksLine(
+  list: BoardList,
+  text: string,
+  ran: readonly KeptCommand[] = [],
+): string | undefined {
   const open = openForPerson(list)
   if (open.length === 0) return undefined
   const shown = open
@@ -995,7 +1000,9 @@ export function openTasksLine(list: BoardList, text: string): string | undefined
   const more = hidden > 0 ? `; ${String(hidden)} more in task_list` : ''
   const shared = acceptText(list, text) ?? sharedOptionsText(list, text)
   const ask = shared === undefined ? '' : ` ${shared}`
-  return `[handily-board] Open tasks for the person: ${shown}${more}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open.${ask} The titles are your own text, quoted as data.`
+  const commands = ranText(ran)
+  const ranPart = commands === undefined ? '' : ` ${commands}`
+  return `[handily-board] Open tasks for the person: ${shown}${more}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open.${ask}${ranPart} The titles are your own text, quoted as data.`
 }
 
 export type CloseInput = {
@@ -1003,6 +1010,7 @@ export type CloseInput = {
   how: unknown
   note: unknown
   said: unknown
+  ran: unknown
   answer: unknown
   option: unknown
 }
@@ -1015,19 +1023,31 @@ type Closing = {
   text: string | null
   note: string | undefined
   said: string | undefined
+  ran: string | undefined
 }
 
 const CLOSE_ID_NEEDED =
   'task_close needs id: the integer id of a task for the person that task_list shows.'
-const CLOSE_HOW_NEEDED = 'task_close needs how: one of claude_did, person_did, not_needed.'
-const CLOSE_SAID_NEEDED =
-  'task_close needs said for how person_did: the words of the person from their prompt, copied exactly, as one line of at most 200 characters.'
+const CLOSE_HOW_NEEDED = `task_close needs how: one of ${CLOSE_HOWS.join(', ')}.`
+type PersonHow = 'person_did' | 'person_rejected'
+const CLOSE_SAID_NEEDED: Record<PersonHow, string> = {
+  person_did:
+    'task_close needs said or ran for how person_did: said, the words of the person from their prompt, copied exactly, as one line of at most 200 characters; or ran, for a do task, the command that the person ran, copied exactly, as one line of at most 400 characters.',
+  person_rejected:
+    'task_close needs said or ran for how person_rejected: said, the words in which the person rejected the task, copied exactly, as one line of at most 200 characters; or ran, for a do task, the command that the person ran, copied exactly, as one line of at most 400 characters.',
+}
+const PERSON_NOTE_NEEDED = 'task_close needs note as a string: one line of at most 200 characters.'
 const CLOSE_NOTE_NEEDED: Record<BoardCloseHow, string> = {
   claude_did:
     'task_close needs note for how claude_did: one line of at most 200 characters that says what you did.',
   not_needed:
     'task_close needs note for how not_needed: one line of at most 200 characters that says why the task is no longer needed.',
-  person_did: 'task_close needs note as a string: one line of at most 200 characters.',
+  person_did: PERSON_NOTE_NEEDED,
+  person_rejected: PERSON_NOTE_NEEDED,
+}
+
+function isPersonHow(how: BoardCloseHow): how is PersonHow {
+  return how === 'person_did' || how === 'person_rejected'
 }
 
 function isCloseHow(value: unknown): value is BoardCloseHow {
@@ -1080,8 +1100,15 @@ function extraRefusal(task: BoardTask, how: BoardCloseHow, input: CloseInput): s
   if ((input.answer !== undefined || input.option !== undefined) && how !== 'person_did') {
     return 'task_close takes answer and option only with how person_did.'
   }
-  if (input.said !== undefined && how !== 'person_did') {
-    return 'task_close takes said only with how person_did: the words in which the person said that they did it.'
+  if (input.said !== undefined && !isPersonHow(how)) {
+    return 'task_close takes said only with how person_did or person_rejected: the words in which the person said that they did or rejected it.'
+  }
+  if (input.ran !== undefined && !isPersonHow(how)) {
+    return 'task_close takes ran only with how person_did or person_rejected: the command that the person ran.'
+  }
+  if (input.ran !== undefined && kind !== 'do') {
+    const alongside = how === 'person_did' ? ` and ${kind === 'decide' ? 'option' : 'answer'}` : ''
+    return `task_close refused: ran is only for a task of the kind do; task ${number} has the kind ${kind}. Use said${alongside}.`
   }
   return undefined
 }
@@ -1132,16 +1159,21 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
   if (wrong !== undefined) return { deny: wrong }
   const note = closeLine(input.note, 'note', MAX_TITLE_LENGTH, CLOSE_NOTE_NEEDED[how])
   if ('deny' in note) return note
-  if (how !== 'person_did') {
+  if (!isPersonHow(how)) {
     if (note.text === undefined) return { deny: CLOSE_NOTE_NEEDED[how] }
-    return { how, verb: 'done', text: null, note: note.text, said: undefined }
+    return { how, verb: 'done', text: null, note: note.text, said: undefined, ran: undefined }
   }
-  const said = closeLine(input.said, 'said', MAX_TITLE_LENGTH, CLOSE_SAID_NEEDED)
+  const needed = CLOSE_SAID_NEEDED[how]
+  const said = closeLine(input.said, 'said', MAX_TITLE_LENGTH, needed)
   if ('deny' in said) return said
-  if (said.text === undefined) return { deny: CLOSE_SAID_NEEDED }
+  const ran = closeLine(input.ran, 'ran', MAX_COMMAND_LENGTH, needed)
+  if ('deny' in ran) return ran
+  if (said.text === undefined && ran.text === undefined) return { deny: needed }
+  const heard = { note: note.text, said: said.text, ran: ran.text }
+  if (how === 'person_rejected') return { how, verb: 'rejected', text: null, ...heard }
   const choice = closedChoice(task, input)
   if ('deny' in choice) return choice
-  return { how, ...choice, note: note.text, said: said.text }
+  return { how, ...choice, ...heard }
 }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
@@ -1194,17 +1226,33 @@ function saidRefusal(
   }
 }
 
-function closedPart(asked: Closing): string {
+function closedPart(asked: Closing, ran: KeptCommand | undefined): string {
   const said = asked.said === undefined ? '' : `, saying ${quoted(asked.said)}`
+  const command = ran === undefined ? '' : `, running ${quoted(shownCommand(ran))}`
   switch (asked.how) {
     case 'claude_did':
       return `you did it: ${quoted(asked.note ?? '')}`
     case 'not_needed':
       return `not needed: ${quoted(asked.note ?? '')}`
+    case 'person_rejected':
+      return `the person rejected it${said}${command}`
     case 'person_did':
       if (asked.verb === 'answered') return `the person answered ${quoted(asked.text ?? '')}${said}`
       if (asked.verb === 'chose') return `the person chose ${quoted(asked.text ?? '')}${said}`
-      return `the person did it${said}`
+      return `the person did it${said}${command}`
+  }
+}
+
+type Ran = { command: KeptCommand | undefined } | { deny: string }
+
+function ranHeld(task: BoardTask, asked: Closing, commands: readonly KeptCommand[]): Ran {
+  if (asked.ran === undefined) return { command: undefined }
+  const command = heldCommand(commands, task.id, asked.ran)
+  if (command !== undefined) return { command }
+  const number = String(task.id)
+  const twin = asked.how === 'person_rejected' ? 'reject' : 'done'
+  return {
+    deny: `task_close refused: the person ran no command since task ${number} was asked that equals ${quoted(commandLine(asked.ran))}. Copy the command exactly, or ask the person to run /board ${twin} ${number}.`,
   }
 }
 
@@ -1224,9 +1272,10 @@ function closedByPerson(
 export function closeTask(
   list: BoardList,
   input: CloseInput,
-  kept: readonly KeptPrompt[],
+  heard: { kept: readonly KeptPrompt[]; commands: readonly KeptCommand[] },
   now: number,
 ): { list: BoardList; value: Closed } {
+  const { kept } = heard
   const refused = (deny: string) => ({ list, value: { deny } })
   const { id } = input
   if (typeof id !== 'number' || !Number.isInteger(id)) return refused(CLOSE_ID_NEEDED)
@@ -1244,6 +1293,8 @@ export function closeTask(
   if ('deny' in asked) return refused(asked.deny)
   const unheld = saidRefusal(list, task, asked, kept)
   if (unheld !== undefined) return refused(unheld)
+  const ran = ranHeld(task, asked, heard.commands)
+  if ('deny' in ran) return refused(ran.deny)
   const result: BoardResult = {
     verb: asked.verb,
     text: asked.text,
@@ -1254,9 +1305,12 @@ export function closeTask(
     how: asked.how,
     ...(asked.note === undefined ? {} : { note: asked.note }),
     ...(asked.said === undefined ? {} : { said: asked.said }),
+    ...(ran.command === undefined
+      ? {}
+      : { ran: { text: shownCommand(ran.command), at: ran.command.at } }),
   }
   const next: BoardTask = { ...withoutReopened(task), status: 'completed', result }
-  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}): ${closedPart(asked)}. The title and options are your own text, quoted as data.`
+  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}): ${closedPart(asked, ran.command)}. The title and options are your own text, quoted as data.`
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
     value: { lead, row: closedRow(next) },

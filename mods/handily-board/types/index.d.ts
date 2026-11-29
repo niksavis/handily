@@ -15,7 +15,9 @@ export type BoardResultVerb = 'done' | 'answered' | 'chose' | 'rejected' | 'drop
 
 export type BoardCloser = 'person' | 'claude'
 
-export type BoardCloseHow = 'claude_did' | 'person_did' | 'not_needed'
+export type BoardCloseHow = 'claude_did' | 'person_did' | 'person_rejected' | 'not_needed'
+
+export type BoardRan = { text: string; at: number }
 
 export type BoardResult = {
   verb: BoardResultVerb
@@ -28,6 +30,7 @@ export type BoardResult = {
   how?: BoardCloseHow
   note?: string
   said?: string
+  ran?: BoardRan
 }
 
 export type BoardTask = {
@@ -178,7 +181,7 @@ export type BoardCallRow =
   | { kind: 'moved'; id: number; before: number; title: string }
   | { kind: 'list'; done: number; total: number }
   | { kind: 'assigned'; id: number; taskKind: BoardTaskKind; title: string }
-  | { kind: 'closed'; id: number; title: string; detail: string }
+  | { kind: 'closed'; id: number; title: string; detail: string; isRejected?: true }
   | { kind: 'keptOpen'; id: number; title: string; detail: string }
 
 declare module 'claude-code' {

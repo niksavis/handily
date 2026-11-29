@@ -17,6 +17,8 @@ const FINAL_PERIOD = /\.$/u
 
 export type KeptPrompt = { text: string; after: number; at: number; seq: number }
 
+export type KeptCommand = KeptPrompt
+
 export type ChatMark = { said: string; option: number; at: number; seq: number }
 
 export type TaskHoldBy = 'person' | 'claude'
@@ -31,6 +33,8 @@ export type PersonWords = {
   marks: Map<number, ChatMark>
   keptOpen: Map<number, number>
   holds: Map<number, TaskHold>
+  commands: KeptCommand[]
+  ranOpen: Map<number, number>
 }
 
 export type PromptsView = {
@@ -39,10 +43,16 @@ export type PromptsView = {
   asks: ReadonlyMap<number, number>
 }
 
-export type ChatView = PromptsView & {
-  marks: ReadonlyMap<number, ChatMark>
-  holds: ReadonlyMap<number, TaskHold>
+export type RanView = {
+  commands: readonly KeptCommand[]
+  ranOpen: ReadonlyMap<number, number>
 }
+
+export type ChatView = PromptsView &
+  RanView & {
+    marks: ReadonlyMap<number, ChatMark>
+    holds: ReadonlyMap<number, TaskHold>
+  }
 
 export type PromptsSince = { count: number; last: KeptPrompt }
 
@@ -55,6 +65,8 @@ export function newPersonWords(): PersonWords {
     marks: new Map(),
     keptOpen: new Map(),
     holds: new Map(),
+    commands: [],
+    ranOpen: new Map(),
   }
 }
 
@@ -173,6 +185,8 @@ export function forgetPersonWords(words: PersonWords): void {
   words.marks.clear()
   words.keptOpen.clear()
   words.holds.clear()
+  words.commands = []
+  words.ranOpen.clear()
 }
 
 function titleWords(title: string): string[] {

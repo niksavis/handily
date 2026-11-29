@@ -10,6 +10,7 @@ import { logTime } from './log'
 import type { PaneElements, RowLayout } from './pane'
 import { SIGNALS, type SignalLooks } from './signals'
 import { controlsEscaped, escaped, isForPerson } from './tasks'
+import { ranMark, shownCommand } from './ran'
 import { displayWidth, fitted } from './width'
 
 export const FOR_YOU_GROUP = 'group:for-you'
@@ -38,6 +39,9 @@ const SINCE_FROM = 41
 const CLOSED_MARK = '▸'
 const OPENED_MARK = '▾'
 const CLOSE_WITH_PROMPT = 'close with this prompt'
+const CLOSE_AS_DONE = 'close as done'
+const KEEP_OPEN = 'keep open'
+const RAN_HEAD = 'ran in chat? you ran'
 
 export type ForYouPress = {
   done: (id: number) => void
@@ -47,6 +51,7 @@ export type ForYouPress = {
   undo: (id: number) => void
   reopen: (id: number) => void
   keepOpen: (id: number) => void
+  keepRan: (id: number) => void
   unneeded: (id: number) => void
   said: (id: number) => void
   copy: (text: string, surface: RenderSurface) => Promise<void>
@@ -520,10 +525,14 @@ function claudePhrase(result: BoardResult): string {
   switch (result.how) {
     case 'not_needed':
       return 'Claude: not needed'
+    case 'person_rejected':
+      return 'Claude: you rejected'
     case 'person_did':
       if (result.verb === 'answered') return 'Claude: you answered'
       if (result.verb === 'chose') return 'Claude: you chose'
-      return 'Claude: you did it'
+      return result.said === undefined && result.ran !== undefined
+        ? 'Claude: you ran it'
+        : 'Claude: you did it'
     case 'claude_did':
     case undefined:
       return 'Claude did it'
@@ -541,14 +550,18 @@ function valueText(result: BoardResult): string | undefined {
   return `"${escaped(result.text)}"`
 }
 
-function remarkText(result: BoardResult): string | undefined {
-  if (result.by !== 'claude') {
-    return result.said === undefined ? undefined : `you said: "${escaped(result.said)}"`
-  }
-  if (result.how === 'person_did') {
-    return result.said === undefined ? undefined : `you said: "${escaped(result.said)}"`
-  }
-  return result.note === undefined ? undefined : escaped(result.note)
+function heardTexts(result: BoardResult): string[] {
+  const { said, ran } = result
+  return [
+    ...(said === undefined ? [] : [`you said: "${escaped(said)}"`]),
+    ...(ran === undefined ? [] : [`you ran: ${escaped(ran.text)} at ${logTime(ran.at, false)}`]),
+  ]
+}
+
+function remarkTexts(result: BoardResult): string[] {
+  if (result.by !== 'claude') return heardTexts(result)
+  if (result.how === 'person_did' || result.how === 'person_rejected') return heardTexts(result)
+  return result.note === undefined ? [] : [escaped(result.note)]
 }
 
 function actionButton(
@@ -626,12 +639,13 @@ function closedLines(
 ): RenderElement[] {
   const room = elements.bodyColumns - UNDER_INDENT
   const value = valueText(result)
-  const remark = remarkText(result)
   const valueStyle: TextStyle = result.verb === 'rejected' ? {} : { bold: true }
   return [
     whoLine(elements, task, result, view),
     ...(value === undefined ? [] : wrappedLines(elements, value, room, valueStyle)),
-    ...(remark === undefined ? [] : wrappedLines(elements, remark, room, { dimColor: true })),
+    ...remarkTexts(result).flatMap((remark) =>
+      wrappedLines(elements, remark, room, { dimColor: true }),
+    ),
   ]
 }
 
@@ -803,6 +817,37 @@ function chatLines(elements: PaneElements, task: BoardTask, view: ForYouView): R
   ])
 }
 
+function ranLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const ran = ranMark(view.chat, task)
+  if (ran === undefined || view.layout.expanded.has(rejectKey(task.id))) return []
+  const id = String(task.id)
+  const close = elements.Button({
+    key: `for-ran-close:${id}`,
+    label: CLOSE_AS_DONE,
+    onPress: () => {
+      view.press.done(task.id)
+    },
+  })
+  const keep = elements.Button({
+    key: `for-ran-open:${id}`,
+    label: KEEP_OPEN,
+    onPress: () => {
+      view.press.keepRan(task.id)
+    },
+  })
+  const room = elements.bodyColumns - UNDER_INDENT
+  const note = view.notes.get(task.id)
+  const text = `"${escaped(shownCommand(ran))}" at ${logTime(ran.at, false)}`
+  return [
+    ...wrappedLines(elements, RAN_HEAD, room, { dimColor: true }),
+    ...besideButtons(elements, `ran:${id}`, text, [
+      { button: close, label: CLOSE_AS_DONE },
+      { button: keep, label: KEEP_OPEN },
+    ]),
+    ...(note === undefined ? [] : [noteLine(elements, task.id, note)]),
+  ]
+}
+
 function staleLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
   const open = staleFor(task, view.now, view.chat.kept)
   if (open === undefined) return []
@@ -819,8 +864,10 @@ function staleLines(elements: PaneElements, task: BoardTask, view: ForYouView): 
   return besideButtons(elements, `stale:${id}`, text, [{ button, label }])
 }
 
-function hintCommands(task: BoardTask, hasPrompt: boolean): readonly [string, string] {
+function hintCommands(task: BoardTask, view: ForYouView): readonly [string, string] {
   const id = String(task.id)
+  const hasPrompt = promptsSince(view.chat, task) !== undefined
+  if (ranMark(view.chat, task) !== undefined) return [`/board done ${id}`, `/board keep ${id}`]
   const reject = `/board reject ${id}`
   const said = `/board said ${id}`
   switch (task.kind) {
@@ -883,7 +930,7 @@ function promptLines(elements: PaneElements, task: BoardTask, view: ForYouView):
 }
 
 function hintLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
-  const [first, second] = hintCommands(task, promptsSince(view.chat, task) !== undefined)
+  const [first, second] = hintCommands(task, view)
   const room = elements.bodyColumns - UNDER_INDENT
   const style: TextStyle = { dimColor: true }
   if (elements.bodyColumns < HINT_BOTH_FROM) return wrappedLines(elements, first, room, style)
@@ -923,6 +970,7 @@ function drawTask(
 ): RenderElement {
   const { Box, Text } = elements
   const line = rowLine(elements, task, idWidth, view)
+  const ran = task.result === undefined ? ranLines(elements, task, view) : []
   const under =
     task.isWithdrawn === true
       ? [Text({ dimColor: true, children: withdrawnText(task) })]
@@ -933,7 +981,7 @@ function drawTask(
             ...promptLines(elements, task, view),
             ...chatLines(elements, task, view),
             ...staleLines(elements, task, view),
-            ...openActions(elements, task, view, hotkey),
+            ...(ran.length > 0 ? ran : openActions(elements, task, view, hotkey)),
             ...hintLines(elements, task, view),
           ]
   return Box({

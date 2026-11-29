@@ -242,7 +242,7 @@ fix this. The cause is in Claude Code, not in the board or in herdr.
 | `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
 | `task_move`      | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
 | `task_assign`    | `kind`: `do`, `answer` or `decide`, `title`, and `options` and `why`                     | Assigns a task to you                                   |
-| `task_close`     | `id`, `how`, and `note`, `said`, `answer` or `option`                                    | Closes a task for you, and names who did it             |
+| `task_close`     | `id`, `how`, and `note`, `said`, `ran`, `answer` or `option`                             | Closes a task for you, and names who did it             |
 | `task_keep_open` | `id` and `reason`: one line                                                              | Keeps a task for you open until your next prompt        |
 | `task_list`      | none                                                                                     | Returns the list                                        |
 | `finding_add`    | `text`: one line                                                                         | Lists a finding for you                                 |
@@ -517,20 +517,26 @@ For you  ◆ 3 open
 - An empty answer, an answer of more than 1000 characters and an answer with a line break or a
   bidi control character are refused on the row, by name. Nothing is sent.
 - Claude closes a task for you with `task_close`: when it did the task itself (`claude_did`,
-  only for `do`), when you say in the chat that you did, answered or decided it (`person_did`),
-  or when the task is no longer needed (`not_needed`). It never closes an answer or decide task
+  only for `do`), when you say in the chat that you did, answered or decided it, or ran its
+  command (`person_did`), when you say that you reject it (`person_rejected`), or when the task
+  is no longer needed (`not_needed`). It never closes an answer or decide task
   by its own choice. `task_update` refuses a task for you and names `task_close` with
   `not_needed`, so a withdraw has one path. A new title for a task for you is refused by name:
   Claude closes the task with `not_needed` and assigns the new text with `task_assign`, so you
   see the old task closed and the new one. `task_move`, `/board edit` and `/board mv` leave the
   task in place. `task_add` and `task_move` refuse a task for you as `before`.
-- A `person_did` close copies your words into `said`. The mod checks them literally against
-  your last prompts: at most 20, typed by you, kept in memory only, since the oldest open task for
-  you. A close with words that you did not type is refused.
+- A `person_did` or `person_rejected` close copies your words into `said`, or the command that
+  you ran into `ran`. The mod checks `said` literally against your last prompts: at most 20,
+  typed by you, kept in memory only, since the oldest open task for you. It checks `ran` against
+  the commands that you ran, in the same way: it must equal a kept command after trimming, with a
+  leading `!` and its space dropped. A close with words that you did not type, or with a command
+  that you did not run, is refused by name. `ran` is only for a `do` task, and a
+  `person_rejected` close shows `Claude: you rejected`.
 - A task for you is due when Claude asked it before your last prompt, and nobody kept it open
   since that prompt. A prompt counts when you send it from the prompt box or from Remote Control
-  (origin `composer` or `bridge`). A prompt that a hook drops, a command such as `/board keep`
-  and a prompt that the board sends do not count. The board keeps the due state in memory only,
+  (origin `composer` or `bridge`). A command that the board keeps (see below) counts here as a
+  prompt. A prompt that a hook drops, a `/board` command such as `/board keep` and a prompt that
+  the board sends do not count. The board keeps the due state in memory only,
   and the pane draws no due mark.
 - While a task is due, the next tool result of the main loop carries one note for Claude, at
   most once in 20 tool calls. The note names the tasks and the two ways out, and ends with
@@ -600,9 +606,10 @@ For you  ◆ 3 open
 - A `task_keep_open` call draws one transcript row, with the reason below it:
   `Task 1 ◆ kept open by Claude  Run the cleanup script`.
 - The line under a closed task says who closed it: `you: done · to send`, `you answered`,
-  `Claude did it`, `Claude: you did it`, `Claude: you answered`, `Claude: you chose` or
-  `Claude: not needed`. Then the answer or the option, in bold, and the note of Claude or
-  `you said: "…"`, dim. Nothing on these lines is cut. Docked at 41 columns:
+  `Claude did it`, `Claude: you did it`, `Claude: you ran it`, `Claude: you answered`,
+  `Claude: you chose`, `Claude: you rejected` or `Claude: not needed`. Then the answer or the
+  option, in bold, and the note of Claude, `you said: "…"` or `you ran: … at 12:10`, dim.
+  Nothing on these lines is cut. Docked at 41 columns:
 
   ```text
   ✓ 3 decide  Which cache store for now?
@@ -640,6 +647,37 @@ For you  ◆ 3 open
   A prompt that holds two options of one task asks nothing. An `answer` or
   `do` task never gets the question. The question is kept in memory only, and `/clear`
   removes it.
+- The board keeps the commands that you run, next to your prompts, in memory only: at most 20,
+  since the oldest open task for you. It keeps a slash command that you send from the prompt box
+  or from Remote Control (origin `composer` or `bridge`), and a `!` line, from its
+  `<bash-input>` row. Claude Code 2.1.332 stamps that row with the origin `unclassified`
+  (probe P3 of handily-bx84cu). The board never keeps a `/board` command, a command that a
+  plugin runs, a row of a subagent, or a Bash call of Claude.
+- A kept command matches an open `do` task when it equals a command line of the task after
+  trimming, with a leading `!` and its space dropped. A slash command also matches when its
+  name, such as `/reload-plugins`, stands in the title or the why of the task as a whole word.
+  In that name a letter, a digit, `_`, `-`, `:` and `/` count as parts of the word, so
+  `/reload` does not match `/reload-plugins`.
+- On a match the task asks `ran in chat?`. The line quotes the command, with credentials
+  masked, and the time when you ran it. Docked at 41 columns:
+
+  ```text
+  ◆ 9 do      Run the cleanup script
+      ran in chat? you ran
+      "! sh cleanup.sh" at 12:14
+      [ close as done ] [ keep open ]
+      /board done 9 · /board keep 9
+  ```
+
+- `[ close as done ]` closes the task as you, with the result `done` and `[ undo ]`, as
+  `[ done ]` does. `[ keep open ]` removes the question until you run a matching command again,
+  and keeps the task open by you until your next prompt, as `/board keep` does. While the
+  question shows, it takes the place of `[ done ] [ reject ]`. `/board reject <n>` still works.
+- A kept command makes a task due, as a prompt does. The prompt count and the opened prompt show
+  only your prompts.
+- The line for Claude on your next prompt names the commands that match, such as
+  `The person ran "/reload-plugins" at 12:10 and "! sh cleanup.sh" at 12:14.`, so Claude can
+  close the task with `ran`.
 - A task for you that is open for 2 hours or more draws dim and says how long it is open and
   `still needed?`, unless a prompt that you typed since Claude asked it names it. A prompt names
   a task by its number, or by a word of 4 or more letters from its title. `[ not needed ]`

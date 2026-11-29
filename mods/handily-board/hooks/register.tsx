@@ -6,6 +6,7 @@ import type {
   PromptOrigin,
   PromptSubmitInput,
   PromptSubmitResult,
+  SessionAppendInput,
   Register,
   RenderSurface,
   SessionEndReason,
@@ -208,7 +209,7 @@ import {
   hasNewsForClaude,
   isNothingTaken,
   isPromptFilled,
-  keptPrompts,
+  keptSinceAsked,
   openTasksLine,
   type PersonTaskChange,
   personOnlyRefusal,
@@ -227,6 +228,7 @@ import {
   noteChatMarks,
 } from './chat'
 import { personSaid } from './said'
+import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, refusedParts } from './replies'
 import {
   DUE_NOTE_CALLS,
@@ -393,6 +395,8 @@ const PERSON_ORIGINS: ReadonlySet<PromptOrigin['kind']> = new Set<PromptOrigin['
   'composer',
   'bridge',
 ])
+const BOARD_COMMAND = 'board'
+const BASH_ORIGINS: ReadonlySet<string> = new Set<string>([...PERSON_ORIGINS, 'unclassified'])
 const SESSION_ORIGINS: ReadonlySet<PromptOrigin['kind']> = new Set<PromptOrigin['kind']>([
   'peer',
   'coordinator',
@@ -520,8 +524,8 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
   {
     name: 'task_close',
     description: [
-      'Close one task that you assigned to the person. how claude_did: you did it yourself, with a note that says what you did; only for the kind do. how person_did: the person said in the chat that they did, answered or decided it; copy their words exactly into said, and add the answer for the kind answer or the option number for the kind decide. how not_needed: the task is no longer needed, with a note that says why.',
-      'Never close an answer or decide task by your own choice. The board checks said against the recent prompts of the person and shows the person who closed the task. Only the main loop can close a task. Returns the whole list.',
+      'Close one task that you assigned to the person. how claude_did: you did it yourself, with a note that says what you did; only for the kind do. how person_did: the person said in the chat that they did, answered or decided it, or ran the command of a do task; copy their words exactly into said, or the command into ran, and add the answer for the kind answer or the option number for the kind decide. how person_rejected: the person said in the chat that they reject the task, or ran a command that rejects a do task; copy their words into said, or the command into ran. how not_needed: the task is no longer needed, with a note that says why.',
+      'Never close an answer or decide task by your own choice. The board checks said against the recent prompts of the person and ran against the commands that the person ran, and shows the person who closed the task. Only the main loop can close a task. Returns the whole list.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -539,7 +543,12 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
         said: {
           type: 'string',
           description:
-            'The words of the person, copied exactly from their prompt, as one line of at most 200 characters. Required for person_did.',
+            'The words of the person, copied exactly from their prompt, as one line of at most 200 characters. For person_did and person_rejected, give said or ran.',
+        },
+        ran: {
+          type: 'string',
+          description:
+            'For the kind do with person_did or person_rejected: the command that the person ran in the chat, a slash command or a ! line, copied exactly, as one line of at most 400 characters.',
         },
         answer: {
           type: 'string',
@@ -1782,10 +1791,18 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       asks: words.asks,
       marks: words.marks,
       holds: currentHolds(words),
+      commands: words.commands,
+      ranOpen: words.ranOpen,
     }),
     keepChatOpen: async (id, now) => {
       keepChatOpen(words, id)
       holdByPerson(words, await readList(hostOf($)), id, now)
+      $.ui.invalidate('ui.render')
+    },
+    keepRanOpen: async (id, now) => {
+      const list = await readList(hostOf($))
+      keepRanOpen(words, list, id)
+      holdByPerson(words, list, id, now)
       $.ui.invalidate('ui.render')
     },
     countParts: () => countParts($, parts),
@@ -2119,7 +2136,9 @@ async function modelClose(
   now: number,
 ): Promise<ModelAnswer> {
   if (agentId !== undefined) return { deny: CLOSE_MAIN_LOOP_ONLY }
-  const closed = await host.edit((list) => closeTask(list, input, words.kept, now))
+  const closed = await host.edit((list) =>
+    closeTask(list, input, { kept: words.kept, commands: words.commands }, now),
+  )
   if ('deny' in closed) return closed
   return { result: await listResult(host, closed.lead), row: closed.row }
 }
@@ -2223,9 +2242,39 @@ async function keepPersonWords($: EngineInterface, words: PersonWords, text: str
     const said = { text, at: await $.clock.now(), seq: words.seq }
     const list = await readList(hostOf($))
     countPrompt(words, list)
-    words.kept = keptPrompts(words.kept, said, list)
+    words.kept = keptSinceAsked(words.kept, said, list)
   } catch (error) {
     $.ui.log(`handily-board: the prompt was not kept for task_close: ${String(error)}`, {
+      to: 'debug',
+    })
+  }
+}
+
+function personSlashLine(command: string, args: string, origin: PromptOrigin): string | undefined {
+  if (!PERSON_ORIGINS.has(origin.kind) || command === BOARD_COMMAND) return undefined
+  return slashLine(command, args)
+}
+
+function personBashLine(e: SessionAppendInput): string | undefined {
+  if (e.agentId !== undefined || !BASH_ORIGINS.has(e.origin.kind)) return undefined
+  const text = e.message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
+  return bashLine(text)
+}
+
+async function keepPersonCommand(
+  $: EngineInterface,
+  words: PersonWords,
+  text: string | undefined,
+): Promise<void> {
+  if (text === undefined) return
+  try {
+    const list = await readList(hostOf($))
+    words.seq += 1
+    const ran = { text, at: await $.clock.now(), seq: words.seq }
+    words.commands = keptSinceAsked(words.commands, ran, list)
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`handily-board: the command was not kept for task_close: ${String(error)}`, {
       to: 'debug',
     })
   }
@@ -2588,7 +2637,9 @@ export const register: Register = (on, options) => {
       const list = await readList(hostOf($))
       const changes = isTold ? personNote(taken, list, answers) : undefined
       const reopened = answered.reopened.map(reopenedText)
-      const open = isPersonPrompt(e) ? openTasksLine(list, e.text) : undefined
+      const open = isPersonPrompt(e)
+        ? openTasksLine(list, e.text, ranCommands(words, list))
+        : undefined
       const notes = [resumed, changes, ...reopened, open, plan?.text].filter(
         (text) => text !== undefined,
       )
@@ -2771,6 +2822,7 @@ export const register: Register = (on, options) => {
       how: e.how,
       note: e.note,
       said: e.said,
+      ran: e.ran,
       answer: e.answer,
       option: e.option,
     }
@@ -2795,7 +2847,18 @@ export const register: Register = (on, options) => {
     answerWithRow($, e.tool_use_id, await modelList(modelHostOf($, e.agentId))),
   ).catch(($, e, next) => toolFailed($, e.tool, next.error))
 
-  on('command.run', { command: 'board' }, async ($, e) => {
+  on('command.run', async ($, e, next) => {
+    await keepPersonCommand($, words, personSlashLine(e.command, e.args, e.origin))
+    return next(e)
+  })
+
+  on('session.append', { door: 'command' }, async ($, e, next) => {
+    const stored = await next(e)
+    await keepPersonCommand($, words, personBashLine(e))
+    return stored
+  })
+
+  on('command.run', { command: BOARD_COMMAND }, async ($, e) => {
     await keepShownFailures($, failures)
     await keepFoundPlans($, foundPlans)
     const host = hostOf($)

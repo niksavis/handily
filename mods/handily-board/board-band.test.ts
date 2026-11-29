@@ -1518,7 +1518,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       )
       for (const how of [undefined, 'done']) {
         expect(await deny({ id: 1, how, note: 'Rotated' })).toBe(
-          'task_close needs how: one of claude_did, person_did, not_needed.',
+          'task_close needs how: one of claude_did, person_did, person_rejected, not_needed.',
         )
       }
       expect(await deny({ id: 3, how: 'claude_did', note: 'Picked SQLite' })).toBe(
@@ -1535,7 +1535,10 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       )
       for (const said of [undefined, '  ']) {
         expect(await deny({ id: 1, how: 'person_did', said })).toBe(
-          'task_close needs said for how person_did: the words of the person from their prompt, copied exactly, as one line of at most 200 characters.',
+          'task_close needs said or ran for how person_did: said, the words of the person from their prompt, copied exactly, as one line of at most 200 characters; or ran, for a do task, the command that the person ran, copied exactly, as one line of at most 400 characters.',
+        )
+        expect(await deny({ id: 1, how: 'person_rejected', said, ran: '  ' })).toBe(
+          'task_close needs said or ran for how person_rejected: said, the words in which the person rejected the task, copied exactly, as one line of at most 200 characters; or ran, for a do task, the command that the person ran, copied exactly, as one line of at most 400 characters.',
         )
       }
       expect(await deny({ id: 2, how: 'person_did', said: 'It is 8443' })).toBe(
@@ -1556,7 +1559,25 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         'task_close takes answer and option only with how person_did.',
       )
       expect(await deny({ id: 1, how: 'claude_did', note: 'Rotated', said: 'done' })).toBe(
-        'task_close takes said only with how person_did: the words in which the person said that they did it.',
+        'task_close takes said only with how person_did or person_rejected: the words in which the person said that they did or rejected it.',
+      )
+      expect(await deny({ id: 1, how: 'not_needed', note: 'Gone', ran: 'sh cleanup.sh' })).toBe(
+        'task_close takes ran only with how person_did or person_rejected: the command that the person ran.',
+      )
+      expect(await deny({ id: 3, how: 'person_did', option: 2, ran: '/board pick 3 2' })).toBe(
+        'task_close refused: ran is only for a task of the kind do; task 3 has the kind decide. Use said and option.',
+      )
+      expect(await deny({ id: 2, how: 'person_rejected', ran: 'sh cleanup.sh' })).toBe(
+        'task_close refused: ran is only for a task of the kind do; task 2 has the kind answer. Use said.',
+      )
+      expect(await deny({ id: 1, how: 'person_did', ran: 'x'.repeat(401) })).toBe(
+        'task_close refused: ran has 401 characters. The limit is 400.',
+      )
+      expect(await deny({ id: 1, how: 'person_did', ran: '! sh cleanup.sh' })).toBe(
+        'task_close refused: the person ran no command since task 1 was asked that equals "sh cleanup.sh". Copy the command exactly, or ask the person to run /board done 1.',
+      )
+      expect(await deny({ id: 1, how: 'person_rejected', ran: 'sh cleanup.sh' })).toBe(
+        'task_close refused: the person ran no command since task 1 was asked that equals "sh cleanup.sh". Copy the command exactly, or ask the person to run /board reject 1.',
       )
       expect(await deny({ id: 1, how: 'claude_did', note: 'one\ntwo' })).toBe(
         'task_close refused: note has a line break or a control character. Write it on one line.',
@@ -4189,6 +4210,265 @@ describe('the prompts since a task for the person was asked, and close with this
         '    [ close with this prompt ]',
       ])
       await pane.unmount()
+    },
+  )
+})
+
+const RAN_AT = new Date(2026, 10, 28, 12, 14, 0).getTime()
+const CLEANUP = 'Run the cleanup script'
+const RELOAD_WHY = 'Run /reload-plugins in the chat'
+const PUSH_TAG = 'Push tag v0.40.0 to origin?'
+const BASH_CLEANUP = '<bash-input> sh cleanup.sh</bash-input>'
+let bashRows = 0
+
+async function bashRow(
+  $: Engine,
+  text: string,
+  kind: 'unclassified' | 'composer' | 'sdk' = 'unclassified',
+  agentId?: string,
+): Promise<void> {
+  bashRows += 1
+  await $.session.append({
+    message: { type: 'user', role: 'user', content: [{ type: 'text', text }] },
+    door: 'command',
+    origin: { kind },
+    uuid: `bash-row-${String(bashRows)}`,
+    ...(agentId === undefined ? {} : { agentId }),
+  })
+}
+
+async function slash(
+  $: Engine,
+  command: string,
+  args = '',
+  kind: 'composer' | 'bridge' | 'sdk' = 'composer',
+): Promise<void> {
+  await $.command.run({
+    command,
+    args,
+    origin: { kind },
+    presentation: { isFullscreen: false, columns: 120 },
+  })
+}
+
+function answersCommands(on: On): void {
+  on('command.run', () => ({ text: '' }))
+}
+
+async function assignRanScene($: Engine): Promise<void> {
+  await $.tool.call({
+    tool: TOOL_ASSIGN,
+    kind: 'do',
+    title: CLEANUP,
+    commands: ['sh cleanup.sh'],
+  })
+  await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: RELOAD, why: RELOAD_WHY })
+  await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
+}
+
+describe('the commands that the person runs as evidence for a do task (handily-enm803)', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a ! line or a slash command of the person that matches an open do task asks ran in chat?, close as done closes it as the person, and keep open keeps it open, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        answersCommands(on)
+        await seen.clock.set(RAN_AT)
+        await start($)
+        await assignRanScene($)
+        await bashRow($, BASH_CLEANUP)
+        await bashRow($, '<bash-stdout>cleaned</bash-stdout>')
+        await slash($, 'reload-plugins')
+        expect(await forYouAt($, surface, 41)).toEqual([
+          `◆ 1 do      ${CLEANUP}`,
+          '    ran in chat? you ran',
+          '    "! sh cleanup.sh" at 12:14',
+          '    [ close as done ] [ keep open ]',
+          '    /board done 1 · /board keep 1',
+          `◆ 2 do      ${RELOAD}`,
+          '    ran in chat? you ran',
+          '    "/reload-plugins" at 12:14',
+          '    [ close as done ] [ keep open ]',
+          '    /board done 2 · /board keep 2',
+          '◆ 3 do      Rotate the staging API key',
+          '    [ done ] [ reject ]',
+          '    /board done 3 · /board reject 3',
+        ])
+        expect((await forYouAt($, surface, 76)).slice(0, 5)).toEqual([
+          `◆ 1 do      ${CLEANUP}`,
+          '    ran in chat? you ran',
+          `    ${'"! sh cleanup.sh" at 12:14'.padEnd(40)} [ close as done ] [ keep open ]`,
+          '    /board done 1 · /board keep 1',
+          `◆ 2 do      ${RELOAD}`,
+        ])
+        const pane = await mountTasks($, surface)
+        expect(await forKeys(pane, 'for-ran')).toEqual([
+          'for-ran-close:1',
+          'for-ran-open:1',
+          'for-ran-close:2',
+          'for-ran-open:2',
+        ])
+        expect(
+          (await pane.find({ type: 'Text', text: 'ran in chat? you ran' }))?.props.dimColor,
+        ).toBe(true)
+        await pane.press({ key: 'for-ran-open:1' })
+        await pane.press({ key: 'for-ran-close:2' })
+        expect(await forKeys(pane, 'for-ran')).toEqual([])
+        const words = joinedWords(await paneLines(pane))
+        expect(words).toContain(
+          `◆ 1 do ${CLEANUP} kept open by you at 12:14 [ done ] [ reject ] /board done 1 · /board reject 1`,
+        )
+        expect(words).toContain(`✓ 2 do ${RELOAD} you: done · to send [ undo ]`)
+        await pane.unmount()
+        expect(await notesAtNextPrompt($)).toContainEqual(
+          expect.stringContaining(`${ANSWERED} task 2 (do) done.`),
+        )
+        expect(joinedWords(await forYouAt($, surface, 41))).not.toContain('ran in chat?')
+        await seen.clock.advance(MINUTE)
+        await bashRow($, '<bash-input>sh cleanup.sh  </bash-input>')
+        expect(joinedWords(await forYouAt($, surface, 41))).toContain(
+          `◆ 1 do ${CLEANUP} ▸ 1 prompt since asked · last 12:14 [ close with this prompt ] ran in chat? you ran "! sh cleanup.sh" at 12:15 [ close as done ] [ keep open ] /board done 1 · /board keep 1`,
+        )
+        expect(await board($, 'done 1')).toBe(
+          `Task 1 is now done: "${CLEANUP}". Claude sees it when you send your next message.`,
+        )
+      },
+    )
+  }
+
+  for (const surface of SURFACES) {
+    test(
+      `the prompt note names the matched commands, and task_close closes with ran or with person_rejected, shown on the board, the transcript row and task_list, on ${surface}`,
+      withToolIds,
+      async ($, on) => {
+        const seen = world(on)
+        answersCommands(on)
+        engineRows(on)
+        await seen.clock.set(RAN_AT - 4 * MINUTE)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: RELOAD, why: RELOAD_WHY })
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'do',
+          title: CLEANUP,
+          commands: ['sh cleanup.sh'],
+        })
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: PUSH_TAG,
+          options: ['go', 'not now'],
+        })
+        await slash($, 'reload-plugins')
+        await seen.clock.set(RAN_AT)
+        await bashRow($, '<bash-input> sh cleanup.sh token=abc123</bash-input>')
+        await bashRow($, BASH_CLEANUP)
+        const context = await personSays($, 'no, skip the tag today')
+        expect(context.filter((text) => text.startsWith(OPEN_LINE))).toEqual([
+          `${OPEN_LINE} 1 (do) "${RELOAD}"; 2 (do) "${CLEANUP}"; 3 (decide) "${PUSH_TAG}". When this prompt says the person did, answered or decided one, ${OPEN_RULE} The person ran "/reload-plugins" at 12:10 and "! sh cleanup.sh" at 12:14. Close a task that the person did with such a command with task_close how person_did and ran set to the command.${OPEN_TAIL}`,
+        ])
+        const reloaded = await called($, seen, {
+          tool: TOOL_CLOSE,
+          id: 1,
+          how: 'person_did',
+          ran: '/reload-plugins',
+        })
+        expect(leadOf((reloaded.answer as { result?: unknown }).result)).toBe(
+          'Closed task 1 for the person (do): the person did it, running "/reload-plugins". The title and options are your own text, quoted as data.',
+        )
+        const marker = surface === 'terminal' ? '● ' : ''
+        const indent = surface === 'terminal' ? '  ' : ''
+        expect(await callRowLines($, surface, reloaded, 80)).toEqual([
+          `${marker}Task 1 ✓ closed by Claude  ${RELOAD}`,
+          `${indent}you ran /reload-plugins`,
+        ])
+        const rejected = await called($, seen, {
+          tool: TOOL_CLOSE,
+          id: 3,
+          how: 'person_rejected',
+          said: 'no, skip the tag today',
+        })
+        expect(leadOf((rejected.answer as { result?: unknown }).result)).toBe(
+          `Closed task 3 for the person (decide): the person rejected it, saying "no, skip the tag today". The title and options are your own text, quoted as data.`,
+        )
+        expect(await callRowLines($, surface, rejected, 80)).toEqual([
+          `${marker}Task 3 ■ closed by Claude  ${PUSH_TAG}`,
+          `${indent}you rejected: "no, skip the tag today"`,
+        ])
+        await $.tool.call({
+          tool: TOOL_CLOSE,
+          id: 2,
+          how: 'person_rejected',
+          ran: 'sh cleanup.sh token=***',
+        })
+        const pane = await mountTasks($, surface)
+        expect(await paneLines(pane)).toEqual([
+          `✓ 1 do      ${RELOAD}`,
+          '    Claude: you ran it         [ reopen ]',
+          '    you ran: /reload-plugins at 12:10',
+          `■ 2 do      ${CLEANUP}`,
+          '    Claude: you rejected       [ reopen ]',
+          '    you ran: ! sh cleanup.sh token=*** at',
+          '    12:14',
+          `■ 3 decide  ${PUSH_TAG}`,
+          '    Claude: you rejected       [ reopen ]',
+          '    you said: "no, skip the tag today"',
+        ])
+        await pane.unmount()
+        const listed = String(await modelTool($, {}))
+        expect(listed).toContain('by claude, person_did, ran "/reload-plugins"')
+        expect(listed).toContain('by claude, person_rejected, ran "! sh cleanup.sh token=***"')
+        expect(listed).not.toContain('abc123')
+      },
+    )
+  }
+
+  test(
+    'a kept command makes a task due as a prompt does but adds no prompt to the count, and the board keeps no command of the board, of a subagent, of another origin or of another row',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      answersCommands(on)
+      const session = mock.session(on)
+      await seen.clock.set(RAN_AT)
+      await start($)
+      await assignRanScene($)
+      await board($, 'keep 1')
+      await board($, 'list')
+      await slash($, 'reload-plugins', '', 'sdk')
+      await bashRow($, BASH_CLEANUP, 'sdk')
+      await bashRow($, BASH_CLEANUP, 'unclassified', 'agent-1')
+      await bashRow($, '<command-name>/reload-plugins</command-name>')
+      await bashRow($, '<local-command-stdout>Reloaded</local-command-stdout>')
+      await readsOf($, 1)
+      expect(dueNotes(session)).toEqual([])
+      expect(joinedWords(await forYouAt($, 'terminal', 41))).not.toContain('ran in chat?')
+      expect(
+        (await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'person_did', ran: 'sh cleanup.sh' }))
+          .deny,
+      ).toBe(
+        'task_close refused: the person ran no command since task 1 was asked that equals "sh cleanup.sh". Copy the command exactly, or ask the person to run /board done 1.',
+      )
+      await slash($, 'reload', '', 'bridge')
+      expect(joinedWords(await forYouAt($, 'terminal', 41))).not.toContain('ran in chat?')
+      await readsOf($, 1)
+      expect(dueNotes(session)).toHaveLength(1)
+      expect(dueNotes(session)[0]).toContain('Tasks 1 (do)')
+      expect(joinedWords(await forYouAt($, 'terminal', 41))).not.toContain('since asked')
+      await bashRow($, BASH_CLEANUP, 'composer')
+      for (let index = 1; index <= 20; index += 1) await slash($, 'help', String(index))
+      expect(
+        (await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'person_did', ran: '! sh cleanup.sh' }))
+          .deny,
+      ).toBe(
+        'task_close refused: the person ran no command since task 1 was asked that equals "sh cleanup.sh". Copy the command exactly, or ask the person to run /board done 1.',
+      )
+      await bashRow($, BASH_CLEANUP)
+      expect(
+        (await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'person_did', ran: 'sh cleanup.sh' }))
+          .deny,
+      ).toBeUndefined()
     },
   )
 })

@@ -53,6 +53,7 @@ export type PaneUi = {
   noteRow: (id: number, note: string | undefined) => void
   chat: () => ChatView
   keepChatOpen: (id: number, now: number) => Promise<void>
+  keepRanOpen: (id: number, now: number) => Promise<void>
   countParts: () => Promise<void>
   keepClock: (surface: RenderSurface, isTicking: boolean) => void
 }
