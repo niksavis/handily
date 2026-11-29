@@ -2860,6 +2860,10 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           '    git push origin main --follow-t… copy',
         ])
         await undone.unmount()
+        const notes = (await notesAtNextPrompt($)).join('\n')
+        expect(notes).toContain('[handily-board]')
+        expect(notes).not.toContain('copied')
+        expect(notes).not.toContain('opened')
       },
     )
 
