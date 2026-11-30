@@ -2403,7 +2403,7 @@ basicly-7kxnrfj in the basicly tracker, not in handily.
 | handily-eq3pqp | closed 2026-11-28 after its live check | C2c matches `ran` to its lines |
 | handily-8gg9ro | closed 2026-11-28; `task_list` doubles a backslash | the file writes raw lines |
 | handily-dr5989 | open, not built | folds into C6b, with the hotkey check |
-| handily-h4zh9h | open, not built | stays; its history reads the ended board files |
+| handily-h4zh9h | open, not built | keeps its own file, handily-board/history ("The task history") |
 | handily-tzqb8p | open, not built | folds into C6b (`[ c: copy ]` on the opened task) |
 | handily-bxfx7w | open, not built | folds into C6b, with the fold order of 25.10 |
 | handily-eh6mbu | open, deferred | folds into C7a: the live check of the Usage block |
@@ -2461,6 +2461,720 @@ One line, version 1, one JSON object, with the keys in this order:
 ```
 
 A new key keeps version 1. A changed or removed key raises `v`.
+
+#### The task history (handily-h4zh9h, proposed 2026-11-30)
+
+Proposed for the record handily-h4zh9h. The owner has not approved it. The idea is credited to
+ponytail PR #1138, which keeps one CSV row for each finished task in each project. The terminal pane
+comes first. The desktop gets no history in version 1.
+
+Acceptance criteria of the record:
+
+1. When a board task is completed, the board keeps one row in a local file outside the repository.
+   The row holds the project, the task title, the cost, the agent minutes, the tokens and the test
+   counts.
+2. When the person runs `/board history`, the board shows the kept rows of all projects, newest
+   first.
+3. When the board writes the file, it drops kept rows older than the age limit.
+
+Two conflicts with this document:
+
+- **The Records row of handily-bx84cu (line 2406)** says "its history reads the ended board files".
+  The board file of C1 is not built. Its designed last write is short: the goal, the counts and the
+  tasks for the person ("Retention"). It also drops done tasks past the newest 50 ("Size"). So it
+  holds no cost, tokens or test counts for a finished task. The history keeps its own file. The
+  Records row becomes: `| handily-h4zh9h | open, not built | keeps its own file,
+  handily-board/history ("The task history") |`.
+- **Two folder rules.** The built decisions file uses `HANDILY_DECISIONS_DIR`, then
+  `handily-board/decisions` under the state folder (`hooks/decisions.ts:4`, `:62-84`). The board
+  file of C1 is designed with `HANDILY_STATE_DIR` and `handily/boards`, but it is not built. The
+  history follows the built rule (decision B1). C1 should take the same rule when it is built.
+
+##### The person and the task
+
+The person is the owner. He runs several sessions and lanes over several projects. He wants to see
+what the finished work cost, how long it took and whether its tests passed, across all projects. He
+also wants to compare a task of today with one of last week. He looks first at the newest finished
+task: its time, its project and its cost.
+
+##### A. Where each value comes from
+
+The board keeps its own task list in `$.state` and draws from memory. Today it keeps no value per
+finished task except the task clock.
+
+| Value | Source today | Evidence | What the build adds |
+| --- | --- | --- | --- |
+| Completion time | none. A task clock gets `endedAt` when the task leaves `in_progress`. A task that goes from pending straight to done gets no clock | `hooks/activity.ts:110-116` (`clockOf`), `:123-133` (`withClocks`); every list edit runs `keepClocks` (`hooks/register.tsx:678-686`, `:738-741`) | In `hostOf(...).edit`, compare the list before and after each edit. A task that is `completed` after the edit and was not before gets one row. `at` is `$.clock.now()` of that edit |
+| Session | `$.session.id()`, and the last folder of the session path as its name | `hooks/register.tsx:708-709` (`decisionHost`), `hooks/names.ts:9` (`lastSegment`) | `sessionId` and `session`, as in the decisions file |
+| Project | none. `lastSegment(cwd)` names the lane in a worktree, such as `board-history` | `hooks/names.ts:9`, `hooks/register.tsx:708` | Open question H8: the main repository folder, read from the `.git` entry with `$.fs` |
+| Task title, id, author | the list | `types/index.d.ts` (`BoardTask`), `hooks/tasks.ts:263` (`setStatus`) | Masked with `maskedCredentials` (`hooks/credentials.ts`) before the write. Escaped before each draw |
+| Agent minutes | the clock of the task: `took` is `endedAt - startedAt`, as the pane draws it | `types/index.d.ts:86` (`BoardTaskClock`), `hooks/pane.tsx:436` | `took_ms` uses the same rule, so the history and the pane show the same number. Subagent time is open (H4): `BoardAgent` has `startedAt` and `endedAt` (`types/index.d.ts:147`), but nothing links an agent to a task |
+| Tool calls | `endCalls - startCalls` of the clock | `hooks/activity.ts:110-116` | `calls`, shown only on an opened row |
+| Cost | only the session total, `vitals.usd`, from `session.measure` and `$.session.usage()` | `hooks/vitals.ts:26-27`, `:71`, `:92`; `hooks/register.tsx:2472-2485`, `:1716` | An accumulator for each task in the activity state. Each cost reading adds its rise since the previous reading to the tasks in progress at that moment, split equally. A drop (a reset) adds nothing and starts again from the new value. The engine says the figure is an estimate (`SessionCost`, engine types `index.d.ts:15440-15465`), so the pane labels it `est.` |
+| Tokens | none. `vitals.tokens` is the size of the context window, not the tokens used. `turn.complete` carries `usage`, but the board never reads it | `hooks/vitals.ts:21`, `:67`; `hooks/register.tsx:2544-2570`; `TurnStepResult.usage` (engine types `index.d.ts:19909`); the board reads step usage only for agent rows (`hooks/agents.ts:520-528`) | Each `turn.step` result with `usage`, of the main loop (`hooks/register.tsx:2518-2535`) and of each subagent (`noteStep`, `:1389`), adds its four counts to the tasks in progress, split equally |
+| Test counts | not on the board. `handily-tests` keeps its last 20 runs in its own state, `{ plugin: 'handily-tests', key: 'runs' }`, each with `endedAt` and `passed`, `failed`, `total` | `mods/handily-tests/types/index.d.ts:29`, `mods/handily-tests/hooks/runs.ts:6`, `:296`, `mods/handily-tests/hooks/register.ts:54` | The last run whose `endedAt` falls inside the window of the task. This waits for probe P-H1: the board reads `handily-workitems` state (`hooks/register.tsx:744`), but it lists that mod under `dependencies` in `.claude-plugin/plugin.json`. It does not list `handily-tests` there (H7) |
+| A model for the file | the decisions file: one JSONL file per session; read whole and written whole, because `$.fs` has no append; one writer per file; writes in a queue | `hooks/decisions.ts:4`, `:62-88`, `:172-189`, `:191-206` | The same pattern, with a shared folder function |
+
+`$.fs` has `read`, `write`, `list`, `exists`, `stat` and `ancestors`, but no append, rename or
+delete ("The write" above). `$.fs.list` returns `mtimeMs` for each entry (engine types
+`index.d.ts:4348`), and the store reader already sorts files by it (`hooks/store.ts:383-391`).
+
+##### B. The file
+
+Decisions, each the recommended answer of its open question:
+
+- **B1, folder.** `HANDILY_HISTORY_DIR` when it is set and absolute. Else
+  `%LOCALAPPDATA%\handily-board\history` on Windows, else `$XDG_STATE_HOME/handily-board/history`
+  when that is absolute, else `$HOME/.local/state/handily-board/history`. A relative
+  `HANDILY_HISTORY_DIR` is refused by name: nothing is written or read, and the pane says so. A
+  relative `XDG_STATE_HOME` falls through to `HOME`, as in `decisionsFolder`. One function holds the
+  rule for both files: `decisionsFolder` becomes a rule that takes the variable name and the
+  subfolder. "Keep each rule in one place."
+- **B2, file layout.** One file for each session, `<folder>/<sessionId>.jsonl`. The session id must
+  match `^[A-Za-z0-9_-]{1,128}$`, as in `decisionsFile`. The board writes only its own file, through
+  a queue (`decisionKeep`). With one writer per file, no row is lost. A shared file with two writers
+  can lose a row, because `$.fs` has no append and no compare-and-set (H1).
+- **B3, format.** JSON Lines, version 1, keys in a fixed order. A new key keeps `v` 1, and a changed
+  or removed key raises it. This matches the decisions file. There is no CSV in version 1 (H3).
+- **B4, age limit.** 30 days, counted from `at`. It is a constant in version 1, not a setting (H2).
+- **B5, when rows drop.** Each write of the own file drops its rows older than 30 days. Readers skip
+  rows older than 30 days. They also skip a file whose `mtimeMs` is older than 30 days, because no
+  row in it can be newer than its last write. A file of an ended session is never written again, so
+  its old rows stay on disk until the person prunes them. The README gives the prune line: `find
+  <folder> -name '*.jsonl' -mtime +30 -delete`. No board deletes a file, as "Retention" says (H1
+  names this gap in criterion 3).
+- **B6, one row for each task.** The key is `sessionId`, the task id and `started_at`, or `at` for a
+  task that never started. Task ids restart after a resume, so the id alone is not unique. A task
+  that is reopened and done again replaces its row. Its clock keeps `startedAt`, so `took` covers
+  both runs, as on the pane. The cost and tokens add up across both runs, with no double count.
+- **B7, which tasks.** Only tasks of the main list of the session. Tasks for the person (`for:
+  'person'`) are not included: the decisions file keeps decide tasks. The plan lists of subagents
+  are not included either (H9). `/board clear`, `/clear` and a resume never remove a kept row. A
+  task in progress at `/clear` or a resume never completes, so it gets no row.
+- **B8, caps.** The own file holds at most 1000 rows (the newest are kept) and at most 512 KiB. A
+  reader reads the newest 200 files by `mtimeMs`, each at most 512 KiB, and counts the rest by name.
+  The pane first draws the newest 20 rows.
+- **B9, reads.** The pane reads when it opens, then every 60 seconds while it is shown, as the this
+  machine tab reads only while shown. The rows of this session come from memory, so they show at
+  once and also when the write fails.
+- **B10, the write.** One `$.fs.write` of the whole text, in place. A reader that meets a line that
+  does not parse skips it and counts it, and the next read tries again. A cut last line never
+  parses.
+
+One row, version 1:
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `v` | number | `1` |
+| `at` | string | UTC time of the completion, ISO 8601 with milliseconds |
+| `project` | string | H8 |
+| `session` | string | last folder of the session path, as in the decisions file |
+| `sessionId` | string | the session id, also the file name |
+| `task` | object | `id` number, `title` string (masked), `by` `model`, `person` or `tracker`, `item` string or null |
+| `started_at` | string or null | UTC time of the first start; null when the task never was in progress |
+| `took_ms` | number or null | `endedAt - startedAt` of the clock |
+| `calls` | number or null | tool calls inside the clock |
+| `cost` | object or null | `usd`, `split` (a reading was shared with another task), `unknown_price` |
+| `tokens` | object or null | `input`, `output`, `cache_read`, `cache_write`, `split` |
+| `tests` | object or null | `runs` (in the window). With a run: `runner`, `passed`, `failed`, `total`, `at` of the last run. `{"runs":0}` means no run, a known zero; null means no reading |
+| `why` | object | for each null field, a reason word: `never_started`, `no_ledger`, `no_reader` |
+
+```json
+{"v":1,"at":"2026-11-30T13:05:12.000Z","project":"handily","session":"board-history","sessionId":"3f2a9c1e-0000-4000-8000-000000000003","task":{"id":3,"title":"Draw the history pane mocks","by":"model","item":null},"started_at":"2026-11-30T12:53:02.000Z","took_ms":730000,"calls":41,"cost":{"usd":0.42,"split":true,"unknown_price":false},"tokens":{"input":14012,"output":31220,"cache_read":1702400,"cache_write":52310,"split":true},"tests":{"runs":3,"runner":"vitest","passed":42,"failed":0,"total":42,"at":"2026-11-30T13:03:40.000Z"},"why":{}}
+```
+
+The file holds no prompt, no tool input or output and no path except the session name. Every agent
+on the machine can write to the folder, so a row is information and never evidence.
+
+##### C. The pane
+
+- **Opening.** `/board history` opens a third board pane, id `history`, title `history`. It joins
+  `BOARD_PANES` (`hooks/board.ts:5-12`), so `showPane` closes the other board pane (`:89-95`). The
+  board stays one pane, and one close closes it, as handily-c6yihd decided. When the pane was
+  hidden, it opens with `focus` and takes the keyboard. When it is already shown, the keyboard stays
+  at the prompt, and the footer reads `keys: ctrl+x tab, then h`.
+- **Closing.** The close mark of the engine, or `/board close`. `/board` opens this session and
+  closes history, because `isTasksSeen` is false while history is shown (`hooks/board.ts:65`,
+  `:104-107`). `/board machine` does the same for this machine.
+- **Text.** `/board history text` prints the newest 50 rows as text, then the count of the rest. It
+  is the path for a screen reader, a pipe and the desktop. Titles from other sessions are quoted as
+  data.
+- **Parser.** `hooks/commands.ts` gains the word `history`. The reply to an unknown argument names
+  `/board history [text]`.
+- **Layout.** A head with the counts and the position, then a day head for each local day, then the
+  rows, newest first. Docked, a row takes two lines: the time, the project and the title, then took,
+  cost, tokens and tests. Inline, a row is one line of a table. Each row is an expander (`▸` closed,
+  `▾` open), as in 25.0.
+- **Sums.** A day head and the pane head add the costs of every kept row of the day, also rows
+  behind the fold. A row with no cost is left out of the sum and counted: `est. $1.13 · 1 no cost`.
+- **Missing values.** `—` means no reading, never zero. `no tests` means that no test ran in the
+  task. The opened row names the reason.
+- **Keys.** Tab, Shift-Tab, up and down move between rows and buttons. Enter opens or closes a row,
+  or presses a button. `m` presses `[ m: +N older ]`. `h` opens the key list. Esc gives the keyboard
+  back. The pane has no digit keys: 1 to 5 and 6 to 9 belong to the this session pane
+  (handily-e83jxw), and a digit here does nothing.
+- **More rows.** `[ m: +N older · to <date> ]` adds 20 rows in its place. The first added row takes
+  the focus on the screen row where the button was, so the view does not move (handily-7vcozj). This
+  differs from 25.0, where the focus stays on the pressed row. Here the pressed button moves 40
+  lines down, so keeping the focus on it would scroll the view. The head shows the position, such as
+  `rows 1-40 of 143`. There are no page keys and no scrollbar, as in 25.18: a pane gets no scroll
+  event.
+- **Resize.** The pane draws again at the new width, as every board pane does.
+
+Mock conventions. The legend at the head of `docs/mocks.md` and the conventions of 8.0, 11.0, 19.0
+and 25.0 apply. A note right of a frame explains a row; the mod does not draw it. Widths: docked
+body 41 (fullscreen from 110 columns, so also a 120-column fullscreen terminal), docked body 30,
+inline body 76 (80 columns) and inline body 116. Body 116 is new to this repository. It is my
+reading of a 120-column terminal that is not fullscreen, where the pane stands inline above the
+prompt at full width. A script measured every framed line with `unicodedata.east_asian_width`,
+counting W and F as 2 and every other character as 1. It read 250 framed lines in 21 blocks: each is
+45 columns at body 41, 34 at body 30, 80 at body 76 and 120 at body 116. Each line of the text reply
+is at most 113 columns. No wide character is used. The ambiguous characters `· — … ─ │ ╭ ╮ ╯ ╰ ■ ◆ Ⓑ
+Ⓒ Ⓧ` count as one column, as in the rest of the file.
+
+Colours for every block: the `History` head and each day head in bold. Times, `tok`, `read 4s ago`,
+the column names, the rule and the footer are dim, with each key in bold. `✓ … passed` is in
+`success`. `■ … failed` and `■` read failures are in `error`. `◆` lines are in `warning`. `no tests`
+and `—` are in `inactive`. Each mark has a word beside it.
+
+###### 26.1 Docked, body 41: a few rows from 2 projects
+
+The scene: Monday 2026-11-30, 14:20. Five tasks finished in two projects since yesterday.
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · 30 days   │  all projects, newest first
+│ est. $2.86 · read 4s ago                  │  cost is the /cost estimate
+│ ───────────────────────────────────────── │
+│ Today  3 tasks · est. $1.29               │  a day head: local date, bold
+│ ▸ 14:05 handily   Draw the history pane…  │  focus here after /board history
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │  took · cost · tokens · tests
+│ ▸ 13:40 api       Fix the login redirect  │
+│     31m · $0.71 · 4.2M tok · ■ 2 failed   │  a mark and a word: never colour alone
+│ ▸ 11:58 handily   Pin the board release   │
+│     4m · $0.16 · 610k tok · no tests      │  no test run in the task: a known zero
+│ Yesterday  2 tasks · est. $1.57           │
+│ ▸ 17:22 api       Add a rate limit to th… │  a cut title ends with …; Enter opens it
+│     48m · $1.02 · 6.9M tok · ✓ 118 passed │
+│ ▸ 16:03 handily   Write the decisions fi… │
+│     22m · $0.55 · 2.7M tok · ✓ 40 passed  │
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │  footer of the focused pane
+╰───────────────────────────────────────────╯
+```
+
+The same pane, shown while the keyboard stays at the prompt:
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · 30 days   │  shown, but the keyboard is at the prompt
+│ est. $2.86 · read 4s ago                  │
+│ ───────────────────────────────────────── │
+│ keys: ctrl+x tab, then h                  │  the footer of 25.2
+╰───────────────────────────────────────────╯
+```
+
+The rows between the head and the footer are those of the first block.
+
+###### 26.2 Docked, body 41: empty and loading
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  nothing in the last 30 days      │  dim
+│ A row is kept when a board task is done:  │
+│ the project, the task, the time, the      │
+│ cost, the tokens and the tests. Rows      │
+│ older than 30 days drop.                  │
+│ ───────────────────────────────────────── │
+│ h: keys · Esc: leave                      │  nothing to open, so no Enter
+╰───────────────────────────────────────────╯
+```
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  reading 14 files…                │  the first read after /board history
+│ this session first, from memory           │  dim
+│ ───────────────────────────────────────── │
+│ Today  1 task · est. $0.42                │
+│ ▸ 14:05 handily   Draw the history pane…  │  focus
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │
+╰───────────────────────────────────────────╯
+```
+
+###### 26.3 Docked, body 41: many rows
+
+The top of the pane. The pane is taller than the view; Tab or down moves the view, as in 25.10.
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  143 tasks · 3 projects · 30 days │
+│ rows 1-20 of 143 · est. $61.40 · 4s       │  the position: rows drawn of all kept
+│ ───────────────────────────────────────── │
+│ Today  6 tasks · est. $2.63               │
+│ ▸ 14:05 handily   Draw the history pane…  │  focus; the pane is taller than the view
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │
+│ ▸ 13:40 api       Fix the login redirect  │
+│     31m · $0.71 · 4.2M tok · ■ 2 failed   │
+│ ▸ 13:02 paym…vice Retry the refund webho… │  a long project: first 4 … last 4
+│     9m · $0.23 · 1.1M tok · ✓ 311 passed  │
+│ ▸ 11:58 handily   Pin the board release   │
+│     4m · $0.16 · 610k tok · no tests      │
+│ ▸ 10:47 api       Split the session table │
+│     26m · $0.63 · 3.5M tok · ✓ 97 passed  │
+│ ▸ 09:15 handily   Read the test runs of…  │
+│     19m · $0.48 · 2.4M tok · ✓ 40 passed  │
+│ Yesterday  9 tasks · est. $4.10           │  Tab or down moves on; the view follows
+╰───────────────────────────────────────────╯
+```
+
+The end of the 20 drawn rows, after Tab reached the button:
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ Thu 2026-11-26  3 tasks · est. $0.89      │  counts every kept row of the day
+│ ▸ 15:31 api       Log the slow queries    │
+│     14m · $0.37 · 1.9M tok · ✓ 97 passed  │
+│ ▸ 10:12 handily   Fix the fold of the ba… │
+│     18m · $0.40 · 2.2M tok · ✓ 39 passed  │
+│ [ m: +123 older · to 2026-11-01 ]         │  focus; 09:40 is behind the fold
+│ ───────────────────────────────────────── │
+│ Enter: press · m: more · h: keys · Esc    │
+╰───────────────────────────────────────────╯
+```
+
+After `m` or Enter. The head now reads `rows 1-40 of 143`, and the button stands after the 40th row
+as `[ m: +103 older · to 2026-11-01 ]`.
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ Thu 2026-11-26  3 tasks · est. $0.89      │  after m or Enter: the view does not move
+│ ▸ 15:31 api       Log the slow queries    │
+│     14m · $0.37 · 1.9M tok · ✓ 97 passed  │
+│ ▸ 10:12 handily   Fix the fold of the ba… │
+│     18m · $0.40 · 2.2M tok · ✓ 39 passed  │
+│ ▸ 09:40 api       Add the health route    │  focus: the first added row, on the
+│     7m · $0.12 · 820k tok · ✓ 95 passed   │  screen row where the button was
+│ Wed 2026-11-25  5 tasks · est. $2.20      │
+│ ▸ 18:02 paym…vice Add the refund report   │
+│     33m · $0.88 · 4.6M tok · ■ 1 failed   │
+╰───────────────────────────────────────────╯
+```
+
+###### 26.4 Docked, body 41: a row pressed open, and rows with missing values
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · 30 days   │
+│ est. $2.70 · 1 no cost · read 4s ago      │  a sum skips a row with no cost, and says so
+│ ───────────────────────────────────────── │
+│ Today  3 tasks · est. $1.13 · 1 no cost   │
+│ ▾ 14:05 handily   Draw the history pane   │  pressed open: the whole title wraps
+│   mocks of the board for handily-h4zh9h   │
+│     task 3 · session board-history        │  the lane name is the session
+│     by claude · started 13:53 · 41 tools  │
+│     took 12m · est. $0.42                 │
+│     part of the cost split with task 4    │  two tasks ran at once
+│     tokens 1.8M: in 14k · out 31k         │  the four counts of the engine
+│       cache read 1.7M · cache write 52k   │
+│     tests ✓ 42 of 42 passed               │
+│       vitest · the last run, 14:03        │  the last run inside the task
+│ ▸ 13:40 api       Fix the login redirect  │
+│     31m · $0.71 · 4.2M tok · ■ 2 failed   │
+│ ▸ 11:58 handily   Rename the band setting │  a row with missing values
+│     not timed · cost — · tok — · tests —  │  — means no reading, never zero
+│ ───────────────────────────────────────── │
+│ Enter: close · h: keys · Esc: leave       │  the footer names the action of the focus
+╰───────────────────────────────────────────╯
+```
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ ▾ 11:58 handily   Rename the band setting │  the row of the block above, pressed open
+│     task 7 · session handily · by you     │
+│     not timed · cost — · tok — · tests —  │
+│     all four: never in progress           │  done from pending: no clock, nothing accrued
+│ ▾ 10:20 api       Bump the lint rules     │  a second row, pressed open
+│     task 2 · session api · by claude      │
+│     took 6m · cost — · 240k tok · tests — │
+│     cost —: this host keeps no cost       │  SessionCost absent
+│     tests —: handily-tests not read       │  not installed, or the probe failed
+╰───────────────────────────────────────────╯
+```
+
+###### 26.5 Docked, body 41: files that cannot be read
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  2 tasks · 1 project · 30 days    │  the rows that were read
+│ est. $0.58 · read 4s ago                  │
+│ ■ 1 file not read: 9c1e….jsonl is         │  error: a file over the size limit
+│   over 512 KiB                            │
+│ ◆ 3 lines not read in 2 files: not        │  warning: lines that do not parse
+│   JSON or not version 1                   │
+│ ◆ rows of this session not kept: EACCES   │  warning: its own write failed
+│   they show here until the session ends   │  they stay in memory
+│ ───────────────────────────────────────── │
+│ Today  2 tasks · est. $0.58               │
+│ ▸ 14:05 handily   Draw the history pane…  │
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │
+│ ▸ 11:58 handily   Pin the board release   │
+│     4m · $0.16 · 610k tok · no tests      │
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │
+╰───────────────────────────────────────────╯
+```
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  ■ the folder was not read        │  error: EACCES, or not a folder
+│   EACCES: ~/.local/state/handily-board/   │
+│   history                                 │
+│   this session shows from memory          │
+│ ───────────────────────────────────────── │
+│ Today  1 task · est. $0.42                │
+│ ▸ 14:05 handily   Draw the history pane…  │
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │
+╰───────────────────────────────────────────╯
+```
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  ◆ the folder is refused:         │  a relative HANDILY_HISTORY_DIR
+│   HANDILY_HISTORY_DIR is not absolute.    │
+│   Nothing is kept or read. Set an         │
+│   absolute path, or unset it.             │
+│ ───────────────────────────────────────── │
+│ Today  1 task · est. $0.42                │  this session, from memory
+│ ▸ 14:05 handily   Draw the history pane…  │
+│     12m · $0.42 · 1.8M tok · ✓ 42 passed  │
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │
+╰───────────────────────────────────────────╯
+```
+
+###### 26.6 Inline, 120 columns (body 116)
+
+A few rows from 2 projects:
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · last 30 days · est. $2.86 · read 4s ago                                              │  all projects, newest first
+│   time   project    task                                                        took     cost  tokens  tests         │  dim column names
+│ Today  3 tasks · est. $1.29                                                                                          │
+│ ▸ 14:05  handily    Draw the history pane mocks                                  12m    $0.42    1.8M  ✓ 42 passed   │  focus
+│ ▸ 13:40  api        Fix the login redirect                                       31m    $0.71    4.2M  ■ 2 failed    │
+│ ▸ 11:58  handily    Pin the board release                                         4m    $0.16    610k  no tests      │
+│ Yesterday  2 tasks · est. $1.57                                                                                      │
+│ ▸ 17:22  api        Add a rate limit to the login route                          48m    $1.02    6.9M  ✓ 118 passed  │
+│ ▸ 16:03  handily    Write the decisions file                                     22m    $0.55    2.7M  ✓ 40 passed   │
+│ Enter: open · h: keys · Esc: leave · /board: this session                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+Many rows, files not read, a row pressed open and a row with missing values:
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  143 tasks · 3 projects · last 30 days · rows 1-20 of 143 · est. $61.40 · 2 no cost · read 4s ago            │  many rows
+│ ■ 1 file not read: 9c1e….jsonl is over 512 KiB · ◆ 3 lines not read in 2 files: not JSON or not version 1            │  errors stay on one row
+│   time   project    task                                                        took     cost  tokens  tests         │
+│ Today  4 tasks · est. $1.36 · 1 no cost                                                                              │
+│ ▾ 14:05  handily    Draw the history pane mocks of the board for handily-h4zh…   12m    $0.42    1.8M  ✓ 42 passed   │  pressed open
+│       Draw the history pane mocks of the board for handily-h4zh9h                                                    │
+│       task 3 · session board-history · by claude · started 13:53 · 41 tools · part of the cost split with task 4     │
+│       tokens in 14k · out 31k · cache read 1.7M · cache write 52k · tests ✓ 42 of 42 passed, vitest, last run 14:03  │
+│ ▸ 13:40  api        Fix the login redirect                                       31m    $0.71    4.2M  ■ 2 failed    │
+│ ▸ 13:02  paym…vice  Retry the refund webhook                                      9m    $0.23    1.1M  ✓ 311 passed  │
+│ ▸ 11:58  handily    Rename the band setting                                        —        —       —  —             │  missing values: — is no reading
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ ▸ 10:12  handily    Fix the fold of the band                                     18m    $0.40    2.2M  ✓ 39 passed   │  the end of the drawn rows
+│ [ m: +123 older · to 2026-11-01 ]                                                                                    │  focus; a press adds 20 rows in its place
+│ Enter: press · m: more · h: keys · Esc: leave · /board: this session                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+Empty, loading and the folder errors:
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  nothing in the last 30 days · a row is kept when a board task is done · rows older than 30 days drop        │  empty
+│ h: keys · Esc: leave                                                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  reading 14 files… · this session first, from memory                                                         │  loading
+│   time   project    task                                                        took     cost  tokens  tests         │
+│ Today  1 task · est. $0.42                                                                                           │
+│ ▸ 14:05  handily    Draw the history pane mocks                                  12m    $0.42    1.8M  ✓ 42 passed   │  focus
+│ Enter: open · h: keys · Esc: leave · /board: this session                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+```text
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  ■ the folder was not read: EACCES: ~/.local/state/handily-board/history · this session shows from memory    │  not read
+│ ◆ rows of this session not kept: EACCES · they show here until the session ends                                      │  own write failed
+│ History  ◆ the folder is refused: HANDILY_HISTORY_DIR is not absolute. Nothing is kept or read.                      │  refused
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+###### 26.7 Inline, 80 columns (body 76)
+
+```text
+╭────────────────────────────────────────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · 30 days · est. $2.86 · 4s                    │
+│   time  project   task                          took   cost   tok tests      │
+│ Today  3 tasks · est. $1.29                                                  │
+│ ▸ 14:05 handily   Draw the history pane mocks    12m  $0.42  1.8M ✓ 42/42    │  passed of total
+│ ▸ 13:40 api       Fix the login redirect         31m  $0.71  4.2M ■ 2 failed │
+│ ▸ 11:58 handily   Pin the board release           4m  $0.16  610k no tests   │
+│ Yesterday  2 tasks · est. $1.57                                              │
+│ ▸ 17:22 api       Add a rate limit to the logi…  48m  $1.02  6.9M ✓ 118/118  │  a cut title: Enter opens it
+│ ▸ 16:03 handily   Write the decisions file       22m  $0.55  2.7M ✓ 40/40    │
+│ Enter: open · h: keys · Esc: leave                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+###### 26.8 Docked, body 30
+
+```text
+╭──────────────────────────────✕─╮
+│ History  5 tasks · 2 projects  │
+│ 30 days · est. $2.86 · 4s      │
+│ ────────────────────────────── │
+│ Today  3 · est. $1.29          │  "tasks" drops
+│ ▸ 14:05 handily   Draw the hi… │
+│     12m · $0.42 · ✓ 42 passed  │  tokens drop; open the row for them
+│ ▸ 13:40 api       Fix the log… │
+│     31m · $0.71 · ■ 2 failed   │
+│ ▸ 11:58 handily   Pin the boa… │
+│     4m · $0.16 · no tests      │
+│ Yesterday  2 · est. $1.57      │
+│ ▸ 17:22 api       Add a rate…  │
+│     48m · $1.02 · ✓ 118 passed │
+│ ────────────────────────────── │
+│ Enter · h: keys · Esc          │  labels drop, keys stay
+╰────────────────────────────────╯
+```
+
+The cut order below body 41: the word `tasks` in a day head, then the tokens and the word `tok` (an
+opened row keeps them), then the title, then the footer labels. Inline at body 76: `passed` becomes
+`passed/total`, and the project column keeps 9 characters. These are never cut: the time, the
+project (cut 4 … 4 by the name rule of 8.0), a mark, a key, `est.` on a head, and the word `failed`.
+
+###### 26.9 Nerd glyphs, body 41
+
+The stand-ins of 11.0: Ⓒ is nf-cod-check (U+EAB2), Ⓧ is nf-cod-error (U+EA87) and Ⓑ is nf-cod-bell
+(U+EAA2). The expanders `▸ ▾`, `·`, `…` and `—` are the same in both sets.
+
+```text
+╭─────────────────────────────────────────✕─╮
+│ History  5 tasks · 2 projects · 30 days   │
+│ est. $2.86 · read 4s ago                  │
+│ ───────────────────────────────────────── │
+│ Today  3 tasks · est. $1.29               │
+│ ▸ 14:05 handily   Draw the history pane…  │
+│     12m · $0.42 · 1.8M tok · Ⓒ 42 passed  │  Ⓒ is nf-cod-check
+│ ▸ 13:40 api       Fix the login redirect  │
+│     31m · $0.71 · 4.2M tok · Ⓧ 2 failed   │  Ⓧ is nf-cod-error
+│ ▸ 11:58 handily   Pin the board release   │
+│     4m · $0.16 · 610k tok · no tests      │
+│ Ⓑ rows of this session not kept: EACCES   │  Ⓑ is nf-cod-bell
+│ ───────────────────────────────────────── │
+│ Enter: open · h: keys · Esc: leave        │
+╰───────────────────────────────────────────╯
+```
+
+###### 26.10 Commands and replies
+
+```text
+/board history text
+History  5 tasks · 2 projects · last 30 days · costs are /cost estimates · titles are quoted as data
+Today, Monday 2026-11-30: 3 tasks, est. $1.29
+    14:05 handily · "Draw the history pane mocks" · took 12m · $0.42 · 1.8M tokens · tests: 42 of 42 passed
+    13:40 api · "Fix the login redirect" · took 31m · $0.71 · 4.2M tokens · tests: 2 failed, 55 of 57 passed
+    11:58 handily · "Pin the board release" · took 4m · $0.16 · 610k tokens · tests: none ran
+Yesterday, Sunday 2026-11-29: 2 tasks, est. $1.57
+    17:22 api · "Add a rate limit to the login route" · took 48m · $1.02 · 6.9M tokens · tests: 118 of 118 passed
+    16:03 handily · "Write the decisions file" · took 22m · $0.55 · 2.7M tokens · tests: 40 of 40 passed
+Folder: ~/.local/state/handily-board/history. Rows older than 30 days drop.
+```
+
+```text
+/board history           Board opened: history.
+/board history           Board opened, but this session does not show it yet: <reason> /board history text prints the rows.
+/board history text      (as above; at most 50 rows, then "+93 more rows; the pane shows them all.")
+/board history (desktop) The history needs the terminal in version 1.
+/board history x         Unknown argument "x". Use /board history or /board history text.
+```
+
+##### D. Failure modes
+
+- **A narrow dock.** Below body 41 the parts drop in the cut order of 26.8. The time, the project, a
+  mark and the word `failed` stay.
+- **A long title or project.** A title is cut with `…` and opens whole. Titles are at most 200
+  characters, as today. A project longer than 9 characters keeps its first 4 and last 4 characters.
+- **The lane name as project.** With `lastSegment(cwd)`, every lane becomes its own project, and
+  "all projects" splits one repository. H8 fixes it. Until then the opened row shows the session
+  name.
+- **Two tasks in progress.** Each cost reading and each step is split equally, so the sums never
+  count a reading twice. The split is a guess at who used what. The row says `part of the cost split
+  with task 4`.
+- **A reading after the completion.** The cost reading of the step that marks a task done can arrive
+  after the completion edit. That rise then goes to the next task in progress, or to none. The order
+  is not measured (P-H2).
+- **No cost ledger, an unknown price or a subscription.** `cost —` with the reason, and the sum
+  names `1 no cost`. On a subscription the figure is not a charge. The head says `est.`, and the
+  reply says `costs are /cost estimates`.
+- **A task done from pending.** It has no clock, so took, cost, tokens and tests are `—`. The opened
+  row says `never in progress`.
+- **No handily-tests, or the probe fails.** `tests —` with `handily-tests not read`. `no tests`
+  appears only when the reader worked and no run fell in the window.
+- **More than 20 test runs in one task.** handily-tests keeps 20 runs. The last run is always kept,
+  and the history needs only the last run in the window, so the counts stay right. `runs` can then
+  count low.
+- **A half-written file.** The write is in place, with no rename. A cut last line does not parse.
+  The reader skips and counts it, and the next read tries again.
+- **A file over the size limit, or too many files.** A file over 512 KiB is named as not read, and
+  the other files still show. Past 200 files, the oldest are counted, not read.
+- **The folder grows.** One file per session, about 12 a day. Readers skip files older than 30 days
+  by `mtimeMs`. The README gives the prune line. No board deletes a file.
+- **A clock jump.** A row more than 1 day in the future is counted as not read, so it cannot stay at
+  the top. A sleep changes nothing, because rows are written only at completion.
+- **Secrets in a title.** The title passes `maskedCredentials` before the write. A secret in a shape
+  that the mask does not know can still land in the file. The file gets the mode of the umask,
+  because `$.fs.write` takes no mode.
+- **Text from other sessions.** It is escaped before each draw. The text reply quotes each title as
+  data.
+- **A forged row.** Any local process can write to the folder. The history is information, never
+  evidence of work done.
+- **Colour blindness and light themes.** `✓ passed`, `■ failed`, `◆` with words, and `—` with a
+  reason when opened. No meaning rests on colour.
+- **A screen reader or a pipe.** `/board history text` prints every fact in words, with `tests: none
+  ran` and `cost: no reading`, never a bare `—`.
+- **A dropped mouse press.** The host drops a press whose release lands one cell away
+  (handily-kkzm06). Every press has a key and a command.
+- **The desktop.** It writes no rows and shows no pane in version 1. Tasks finished there are
+  missing from the history. The reply says so.
+- **A mod reload in a task.** The accumulators live in the activity state, with the clocks, so a
+  reload keeps them. A `/clear` resets the list, and its tasks in progress get no row.
+
+Open questions, each with a recommended answer:
+
+- **H1, one file for each session or one shared file.** Recommended: one for each session (B2). A
+  shared file can lose a row when two sessions write at once, and nothing can lock it. The cost:
+  criterion 3 holds only for the file the board writes. An ended session never writes its file
+  again, so its old rows stay on disk until the prune line removes them. Readers never show them.
+  The owner should accept this reading of criterion 3, or ask for the shared file and accept a rare
+  lost row.
+- **H2, the age limit.** Recommended: 30 days, fixed. Seven days, the reader limit of the board
+  file, is too short to compare weeks. A setting can come later.
+- **H3, the format.** Recommended: JSON Lines, as the decisions file. CSV breaks on a comma or a
+  line break in a title and has no version. A `/board history csv` export can come later.
+- **H4, the meaning of "agent minutes".** Recommended: the wall time of the task, `took`, as the
+  pane draws it. Subagent time needs agents linked to tasks, which cut C4b of handily-bx84cu adds.
+  Then an `agent_ms` key can follow, with no version change.
+- **H5, which tokens.** Recommended: the pane shows the sum of the four counts, and the file keeps
+  each count. The alternative is output tokens alone, which are smaller and easier to compare but
+  hide the context cost.
+- **H6, two tasks in progress.** Recommended: split each reading equally (A, cost and tokens). The
+  alternative, start and end snapshots, counts the overlap twice.
+- **H7, the source of the test counts.** Recommended: read the `runs` state of handily-tests with no
+  dependency entry, after probe P-H1 shows that `$.state.get` reads a plugin that is not listed
+  under `dependencies`. If it does not, tests stay `—` in version 1 and the key stays in the format.
+  A dependency entry is not recommended: it would make handily-tests required, and each mod stands
+  alone.
+- **H8, the project name.** Recommended: walk up from the session folder with `$.fs.exists` and
+  `$.fs.read`. A `.git` file holds `gitdir: <main>/.git/worktrees/<lane>`, and the project is the
+  last folder of `<main>`. A `.git` folder gives the name of the folder that holds it. With neither,
+  `lastSegment(cwd)`. Read once at session start. No child process runs. `session` keeps the rule of
+  the decisions file.
+- **H9, which tasks.** Recommended: only the main list (B7). Tasks for the person are not work of
+  the agent, and the decisions file already keeps decide tasks. Subagent plans would show each step
+  twice.
+- **H10, the board file.** Recommended: the history stays apart from the board file of C1, and the
+  Records row changes as above. C1 then takes the folder rule of B1.
+- **H11, the desktop.** Recommended: not in version 1, as for the board file. `$.fs` on the desktop
+  is not measured (8.17).
+- **H12, a project filter.** Recommended: not in version 1. The pane is newest first across all
+  projects, as criterion 2 says. `/board history <project>` can come later.
+- **H13, when to read.** Recommended: on open, every 60 seconds while shown, and at once after its
+  own write. The this machine tab reads every 15 seconds, but finished tasks change more slowly.
+- **H14, the help key.** Recommended: `h`, as in 25.0, not `?`. This is the same deviation as in
+  25.18. `h` comes with handily-dr5989, which is open. Until then the footer is the help.
+
+Probes before the build:
+
+- **P-H1.** Does `$.state.get({ plugin: 'handily-tests', key: 'runs' })` work when the board does
+  not list handily-tests under `dependencies`, and what does it return when that mod is not
+  installed?
+- **P-H2.** Within one step, does the `session.measure` cost reading arrive before or after the
+  `task_update` that completes a task?
+- **P-H3.** Does the `m` hotkey work for a button scrolled out of view? This is the open check of
+  handily-dr5989.
+- **P-H4.** Does `$.ui.focus` on the key of the first added row take hold after the draw? It has the
+  same open live check as `up` and `down`.
+
+##### Commands and keyboard access
+
+| Action | Key | Command |
+| --- | --- | --- |
+| Open the history | - | `/board history` |
+| Focus the pane | ctrl+x tab (engine) | `/board history` when it is hidden |
+| Leave the pane | Esc | - |
+| Move between rows and buttons | up, down, Tab, Shift-Tab | - |
+| Open or close a row | Enter | `/board history text` |
+| `[ m: +N older ]` | m, or Enter on it | `/board history text` |
+| The key list, `h: keys` | h (handily-dr5989) | - |
+| Print the rows as text | - | `/board history text` |
+| Back to this session | - | `/board` |
+| This machine | - | `/board machine` |
+| Close the board | close mark (engine) | `/board close` |
+
+- Ctrl-C in a focused pane is not measured (wch3o5 F12), as in 25.16.
+- Mouse capture: Shift selects text in most terminals, Option in iTerm2 and Fn in Terminal.app. Each
+  hit target is the whole label with its brackets. The mouse is optional.
+- A digit typed in this pane presses nothing.
+
+##### Migration
+
+- Nothing moves or goes. The history is a third board pane, opened by a new command.
+- One pane at a time stays true: `/board history` closes this session or this machine, and `/board`
+  brings this session back.
+- While history is shown, the band and the status line work as when this machine is shown. They
+  depend on `isTasksSeen`, which is false (`hooks/register.tsx:1056-1066`, `:1439`, `:3090-3097`).
+- The decisions file keeps its folder. The history folder sits beside it: `handily-board/decisions`
+  and `handily-board/history`.
+- The plan in handily-bx84cu to read the ended board files is dropped (H10).
+- The README of handily-board gets: the command, the pane, the format field by field, the folder
+  rule, the age limit and the prune line.
+
+##### Terminal checklist
+
+| Check | Result | State that shows it |
+| --- | --- | --- |
+| Keyboard | pass | Commands table: every press has a key and a command |
+| Keyboard, digits | pass | 26.1: no digit keys on this pane |
+| Focus | pass, 1 deviation | 26.1 focus on the first row; 26.3 focus moves to the first added row, not the pressed button (P-H4) |
+| Ctrl-C | not measured | wch3o5 F12, as 25.16 |
+| Scrolling | pass, 1 deviation | 26.3: a press never scrolls; `rows 1-40 of 143`; no page keys and no scrollbar, as 25.18 |
+| Mouse | pass | Commands table: optional; the whole label; the selection keys |
+| Colour | pass | 26.1, 26.9: each mark has a word; `—` has a reason when opened |
+| NO_COLOR, TERM=dumb | not measured | as 25.18; a pipe and a reader get `/board history text` (26.10) |
+| Shortcuts | pass | the 26.1 footer; the unfocused footer `keys: ctrl+x tab, then h`; 26.8 keeps the keys |
+| Width | pass | 26.1 to 26.9: 250 framed lines measured at bodies 41, 30, 76 and 116 |
+| Resize | pass | the pane draws again at the new width |
+| Help key | deviation | `h`, not `?` (H14) |
 
 ### 4.10 reply-view: tables, code and diagrams (handily-5zzxk)
 
