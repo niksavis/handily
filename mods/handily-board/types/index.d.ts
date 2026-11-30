@@ -100,6 +100,19 @@ export type BoardActivity = {
   noteAt: number | null
   clocks: Readonly<Partial<Record<string, BoardTaskClock>>>
   doneAt?: number | null
+  spend?: Readonly<Partial<Record<string, BoardTaskSpend>>>
+  spendUsd?: number | null
+}
+
+export type BoardTaskSpend = {
+  usd: number
+  isUsdSplit: boolean
+  hasUnknownPrice: boolean
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+  isTokensSplit: boolean
 }
 
 export type BoardAgentStatus =

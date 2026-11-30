@@ -3,7 +3,11 @@ import {
   TEST_HISTORY_DIR,
   TOOL_ADD,
   TOOL_UPDATE,
+  measure,
   start,
+  step,
+  stepWorld,
+  stepped,
   withWorkitems,
   world,
 } from './fixtures/board-kit'
@@ -18,6 +22,7 @@ import {
   historyText,
   noteHistory,
 } from './hooks/history'
+import { withCost, withTokens } from './hooks/spend'
 import type { BoardActivity, BoardList, BoardStatus, BoardTask } from './types'
 
 const NOW = Date.UTC(2026, 10, 30, 13, 5, 12)
@@ -97,9 +102,9 @@ describe('history file', () => {
         took_ms: 12 * MINUTE,
         calls: 41,
         cost: null,
-        tokens: null,
+        tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0, split: false },
         tests: null,
-        why: { cost: 'no_reader', tokens: 'no_reader', tests: 'no_reader' },
+        why: { cost: 'no_ledger', tests: 'no_reader' },
       },
     ])
   })
@@ -117,7 +122,14 @@ describe('history file', () => {
       started_at: null,
       took_ms: null,
       calls: null,
-      why: { took_ms: 'never_started', calls: 'never_started' },
+      cost: null,
+      tokens: null,
+      why: {
+        took_ms: 'never_started',
+        calls: 'never_started',
+        cost: 'never_started',
+        tokens: 'never_started',
+      },
     })
   })
 
@@ -194,21 +206,61 @@ describe('history file', () => {
   })
 
   test(
-    'task_update to completed keeps one row in the history file of the session',
+    'task_update to completed keeps one row with the cost and the tokens spent while the task ran',
     withWorkitems,
     async ($, on) => {
       const seen = world(on)
+      const steps = stepWorld(on)
       on('session.id', () => ({ value: SESSION.id }))
       await start($)
+      await measure($, { usd: 0.1 })
       await $.tool.call({ tool: TOOL_ADD, title: 'Draw the history pane mocks' })
       await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'in_progress' })
+      await step(
+        $,
+        steps,
+        undefined,
+        stepped('turn-1', { fresh: 1000, written: 200, read: 5000, output: 300 }, null),
+      )
+      await measure($, { usd: 0.52 })
       await seen.clock.advance(12 * MINUTE)
       await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed' })
       await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed' })
       const rows = rowsOf(seen.files.get(`${TEST_HISTORY_DIR}/${SESSION.id}.jsonl`) ?? '')
-      expect(rows.map((row) => [row.task.title, row.took_ms])).toEqual([
-        ['Draw the history pane mocks', 12 * MINUTE],
+      expect(rows.map((row) => [row.task.title, row.took_ms, row.cost, row.tokens])).toEqual([
+        [
+          'Draw the history pane mocks',
+          12 * MINUTE,
+          { usd: 0.42, split: false, unknown_price: false },
+          { input: 1000, output: 300, cache_read: 5000, cache_write: 200, split: false },
+        ],
       ])
     },
   )
+
+  test('a cost reading and a step are split equally between the tasks in progress, and a drop starts again', () => {
+    const list = listOf(task(1, 'in_progress'), task(2, 'in_progress'), task(3, 'pending'))
+    const usage = {
+      input_tokens: 100,
+      output_tokens: 40,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 10,
+    }
+    let activity = withCost(activityWith({}), list, 1, false)
+    activity = withCost(activity, list, 1.5, true)
+    activity = withCost(activity, list, 0.2, false)
+    activity = withCost(activity, list, 0.4, false)
+    activity = withTokens(activity, list, usage)
+    expect(activity.spend?.['1']).toEqual({
+      usd: 0.35,
+      isUsdSplit: true,
+      hasUnknownPrice: true,
+      input: 50,
+      output: 20,
+      cacheRead: 0,
+      cacheWrite: 5,
+      isTokensSplit: true,
+    })
+    expect(activity.spend?.['3']).toBeUndefined()
+  })
 })

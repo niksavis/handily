@@ -1,4 +1,4 @@
-import type { BoardActivity, BoardList, BoardTask, BoardTaskClock } from '../types'
+import type { BoardActivity, BoardList, BoardTask } from '../types'
 import { maskedCredentials } from './credentials'
 import {
   type StateEnvHost,
@@ -21,7 +21,7 @@ export type HistoryVariable = 'HANDILY_HISTORY_DIR'
 
 export type HistorySession = { name: string; id: string; project: string }
 
-type MissingReason = 'never_started' | 'no_reader'
+type MissingReason = 'never_started' | 'no_ledger' | 'no_reader'
 
 export type HistoryRow = {
   v: typeof HISTORY_VERSION
@@ -33,8 +33,14 @@ export type HistoryRow = {
   started_at: string | null
   took_ms: number | null
   calls: number | null
-  cost: null
-  tokens: null
+  cost: { usd: number; split: boolean; unknown_price: boolean } | null
+  tokens: {
+    input: number
+    output: number
+    cache_read: number
+    cache_write: number
+    split: boolean
+  } | null
   tests: null
   why: Partial<Record<'took_ms' | 'calls' | 'cost' | 'tokens' | 'tests', MissingReason>>
 }
@@ -69,14 +75,43 @@ function iso(at: number): string {
 
 export function historyRow(
   task: BoardTask,
-  clock: BoardTaskClock | undefined,
+  activity: BoardActivity,
   session: HistorySession,
   now: number,
 ): HistoryRow {
+  const clock = activity.clocks[String(task.id)]
+  const spend = activity.spend?.[String(task.id)]
   const tookMs = clock?.endedAt == null ? null : clock.endedAt - clock.startedAt
   const calls = clock?.endCalls == null ? null : clock.endCalls - clock.startCalls
-  const timed: HistoryRow['why'] =
-    clock === undefined ? { took_ms: 'never_started', calls: 'never_started' } : {}
+  const hasLedger = activity.spendUsd !== undefined && activity.spendUsd !== null
+  const cost =
+    clock === undefined || !hasLedger
+      ? null
+      : {
+          usd: Math.round((spend?.usd ?? 0) * 10_000) / 10_000,
+          split: spend?.isUsdSplit ?? false,
+          unknown_price: spend?.hasUnknownPrice ?? false,
+        }
+  const tokens =
+    clock === undefined
+      ? null
+      : {
+          input: Math.round(spend?.input ?? 0),
+          output: Math.round(spend?.output ?? 0),
+          cache_read: Math.round(spend?.cacheRead ?? 0),
+          cache_write: Math.round(spend?.cacheWrite ?? 0),
+          split: spend?.isTokensSplit ?? false,
+        }
+  const why: HistoryRow['why'] =
+    clock === undefined
+      ? {
+          took_ms: 'never_started',
+          calls: 'never_started',
+          cost: 'never_started',
+          tokens: 'never_started',
+          tests: 'no_reader',
+        }
+      : { ...(hasLedger ? {} : { cost: 'no_ledger' as const }), tests: 'no_reader' }
   return {
     v: HISTORY_VERSION,
     at: iso(now),
@@ -87,10 +122,10 @@ export function historyRow(
     started_at: clock === undefined ? null : iso(clock.startedAt),
     took_ms: tookMs,
     calls,
-    cost: null,
-    tokens: null,
+    cost,
+    tokens,
     tests: null,
-    why: { ...timed, cost: 'no_reader', tokens: 'no_reader', tests: 'no_reader' },
+    why,
   }
 }
 
@@ -139,9 +174,7 @@ export function historyRows(
   session: HistorySession,
   now: number,
 ): HistoryRow[] {
-  return finishedTasks(before, after).map((task) =>
-    historyRow(task, activity.clocks[String(task.id)], session, now),
-  )
+  return finishedTasks(before, after).map((task) => historyRow(task, activity, session, now))
 }
 
 async function writeHistory(

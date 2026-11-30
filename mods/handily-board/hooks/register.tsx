@@ -31,6 +31,7 @@ import {
   statusLineSetting,
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
+import { type StepTokens, withCost, withTokens } from './spend'
 import {
   type HistoryHost,
   type HistoryVariable,
@@ -266,6 +267,7 @@ import {
   showGlyphToast,
 } from './toasting'
 import type {
+  BoardActivity,
   BoardCallRow,
   BoardChecks,
   BoardList,
@@ -680,6 +682,23 @@ function listEditor(write: ListWrite): TaskHost['edit'] {
     if (!outcome) throw new Error('handily-board: the state update never ran the change')
     return outcome.value
   }
+}
+
+async function noteSpend(
+  $: EngineInterface,
+  change: (activity: BoardActivity, list: BoardList) => BoardActivity,
+): Promise<void> {
+  try {
+    const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
+    await update($, ACTIVITY, (current = EMPTY_ACTIVITY) => change(current, list))
+  } catch (error) {
+    $.ui.log(`handily-board: the task spend was not updated: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+async function noteStepTokens($: EngineInterface, usage: StepTokens | null): Promise<void> {
+  if (usage === null) return
+  await noteSpend($, (activity, list) => withTokens(activity, list, usage))
 }
 
 async function keepClocks($: EngineInterface): Promise<void> {
@@ -2522,6 +2541,12 @@ export const register: Register = (on, options) => {
       withSnapshot(withMeasure(current, e, now), snapshots.windows),
     )
     if (isCarried) await warnFromVitals($, warnings, vitals.current)
+    const { cost } = e
+    if (e.changed.includes('cost') && cost !== undefined) {
+      await noteSpend($, (activity, list) =>
+        withCost(activity, list, cost.usd, cost.hasUnknownPrice === true),
+      )
+    }
     const { tokens } = e.context
     if (e.changed.includes('context') && tokens !== undefined) {
       await noteTrend($, trend, (current) => trendMeasured(current, tokens))
@@ -2577,12 +2602,14 @@ export const register: Register = (on, options) => {
       }
       const result = await stream.result
       await noteScriptSteps($, result.toolUses)
+      await noteStepTokens($, result.usage)
       return result
     }
     heard(pulses, agentId, await $.clock.now())
     const stepped = yield* next(e)
     heard(pulses, agentId, await $.clock.now())
     noteStep($, steps, agentId, stepped)
+    await noteStepTokens($, stepped.usage)
     return stepped
   })
 
