@@ -1518,7 +1518,7 @@ const { join } = require('node:path')
 appendFileSync(join(__dirname, 'calls.jsonl'), JSON.stringify({ args: process.argv.slice(2) }) + '\n')`)
 }
 
-function runScopedGate(repo, task, { pushRefs } = {}) {
+function runScopedGate(repo, task, { pushRefs, paths = [], isChanged = true } = {}) {
   const bin = makeRecordingClaude()
   const env = { ...environmentWithoutGit, PATH: `${bin}${delimiter}${process.env.PATH}` }
   delete env.GITHUB_ACTIONS
@@ -1527,7 +1527,7 @@ function runScopedGate(repo, task, { pushRefs } = {}) {
   if (pushRefs !== undefined) env.BASICLY_PUSH_REFS = pushRefs
   const result = spawnSync(
     process.execPath,
-    [join(repo.root, 'scripts', 'mods.mjs'), task, '--changed'],
+    [join(repo.root, 'scripts', 'mods.mjs'), task, ...(isChanged ? ['--changed'] : []), ...paths],
     { cwd: repo.root, encoding: 'utf8', env },
   )
   const validated = readCalls(bin).map(
@@ -1766,6 +1766,52 @@ test('format --changed formats only the staged files and leaves an unformatted f
     'export const extra = 1\n',
   )
   assert.equal(readFileSync(join(repo.root, 'mods/broken/hooks/register.ts'), 'utf8'), broken)
+})
+
+test('format --changed with file paths formats only those paths, as the kit fix step passes them', () => {
+  const repo = makeScopedRepo()
+  const broken = readFileSync(join(repo.root, 'mods/broken/hooks/register.ts'), 'utf8')
+  stageScoped(repo, {
+    'mods/clean/hooks/extra.ts': 'export const extra  =  1\n',
+    'mods/clean/hooks/other.ts': 'export const other  =  2\n',
+  })
+  const { result, output } = runScopedGate(repo, 'format', {
+    paths: ['mods/clean/hooks/extra.ts', 'docs/notes.md'],
+  })
+  assert.equal(result.status, 0, output)
+  assert.ok(
+    outputLines(result).includes(
+      'format: --changed formats 1 file(s) for 2 given path(s); npm run format formats every file',
+    ),
+    output,
+  )
+  assert.equal(
+    readFileSync(join(repo.root, 'mods/clean/hooks/extra.ts'), 'utf8'),
+    'export const extra = 1\n',
+  )
+  assert.equal(
+    readFileSync(join(repo.root, 'mods/clean/hooks/other.ts'), 'utf8'),
+    'export const other  =  2\n',
+  )
+  assert.equal(readFileSync(join(repo.root, 'mods/broken/hooks/register.ts'), 'utf8'), broken)
+})
+
+test('format and format-check refuse file paths without --changed and name the command', () => {
+  const repo = makeScopedRepo()
+  for (const task of ['format', 'format-check']) {
+    const { result, output } = runScopedGate(repo, task, {
+      paths: ['mods/clean/hooks/register.ts'],
+      isChanged: false,
+    })
+    assert.equal(result.status, 2, output)
+    assert.match(
+      output,
+      new RegExp(
+        `^${task}: file paths go with --changed; run node scripts/mods.mjs ${task} --changed <path>\\.\\.\\.$`,
+        'm',
+      ),
+    )
+  }
 })
 
 test('format --changed runs no prettier when only documentation files outside the code folders are staged', () => {

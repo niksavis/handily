@@ -1605,9 +1605,10 @@ function reportChanged(task, scope, count, summary) {
   }
 }
 
-function taskScope(task, mods, { values = {} } = {}) {
+function taskScope(task, mods, { values = {}, positionals = [] } = {}) {
   if (values.changed !== true) return { all: true, reached: mods, paths: [] }
-  const { kind, paths } = readChangedPaths(task)
+  const { kind, paths } =
+    positionals.length > 0 ? { kind: 'given', paths: positionals } : readChangedPaths(task)
   if (paths === undefined) return undefined
   if (paths.length === 0) {
     console.log(
@@ -1741,21 +1742,31 @@ const taskArguments = {
     changed: { type: 'boolean' },
   },
 }
-const usage = `usage: node scripts/mods.mjs <${Object.keys(tasks).join('|')}>, or node scripts/mods.mjs marketplace [--pin <mod>]... [--dry-run], node scripts/mods.mjs <validate|typecheck|lint|format-check|format> [--changed], node scripts/mods.mjs test [--shard <index>/<count> | --file <test file>... | --changed], or ${testTimesCommand}`
+const pathTasks = new Set(['format-check', 'format'])
+const usage = `usage: node scripts/mods.mjs <${Object.keys(tasks).join('|')}>, or node scripts/mods.mjs marketplace [--pin <mod>]... [--dry-run], node scripts/mods.mjs <validate|typecheck|lint|format-check|format> [--changed], node scripts/mods.mjs <format-check|format> --changed [<path>...], node scripts/mods.mjs test [--shard <index>/<count> | --file <test file>... | --changed], or ${testTimesCommand}`
 
 function readTaskArguments(name, args) {
+  let parsed
   try {
-    return parseArgs({
+    parsed = parseArgs({
       args,
       options: taskArguments[name] ?? {},
       strict: true,
-      allowPositionals: name === 'test-times',
+      allowPositionals: name === 'test-times' || pathTasks.has(name),
     })
   } catch (error) {
     console.error(`${name}: ${error.message}`)
     console.error(usage)
     process.exit(2)
   }
+  if (pathTasks.has(name) && parsed.positionals.length > 0 && parsed.values.changed !== true) {
+    console.error(
+      `${name}: file paths go with --changed; run node scripts/mods.mjs ${name} --changed <path>...`,
+    )
+    console.error(usage)
+    process.exit(2)
+  }
+  return parsed
 }
 
 const taskName = process.argv[2]
