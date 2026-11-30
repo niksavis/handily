@@ -3,7 +3,7 @@ import {
   type DecisionHost,
   type DecisionSession,
   decisionKeep,
-  decisionsFile,
+  sessionFile,
   decisionsFolder,
   newDecisionLines,
   noteDecisions,
@@ -153,6 +153,6 @@ describe('decisions file', () => {
     ).toEqual({
       folder: 'C:\\Users\\me\\AppData\\Local/handily-board/decisions',
     })
-    expect(decisionsFile(FOLDER, '../x')).toBeUndefined()
+    expect(sessionFile(FOLDER, '../x')).toBeUndefined()
   })
 })

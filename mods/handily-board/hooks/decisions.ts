@@ -59,31 +59,54 @@ function under(base: string, rest: string): string {
   return `${base.replace(/[\\/]+$/u, '')}/${rest}`
 }
 
-export function decisionsFolder(env: DecisionEnv): { folder: string } | { refusal: string } {
+export type StateRule = { variable: string; folder: string }
+
+export type StateEnv = {
+  own?: string | undefined
+  stateHome?: string | undefined
+  home?: string | undefined
+  localAppData?: string | undefined
+  isWindows?: boolean
+}
+
+export const DECISIONS_RULE: StateRule = {
+  variable: 'HANDILY_DECISIONS_DIR',
+  folder: DECISIONS_FOLDER,
+}
+
+export function stateFolder(
+  env: StateEnv,
+  rule: StateRule,
+): { folder: string } | { refusal: string } {
   const isWindows = env.isWindows === true
-  const own = given(env.decisionsDir)
+  const own = given(env.own)
   if (own !== undefined) {
     return isAbsolutePath(own, isWindows)
       ? { folder: own.replace(/(?<=.)[\\/]+$/u, '') }
-      : { refusal: 'HANDILY_DECISIONS_DIR is not an absolute path' }
+      : { refusal: `${rule.variable} is not an absolute path` }
   }
   if (isWindows) {
     const localAppData = given(env.localAppData)
     return localAppData !== undefined && isAbsolutePath(localAppData, isWindows)
-      ? { folder: under(localAppData, DECISIONS_FOLDER) }
+      ? { folder: under(localAppData, rule.folder) }
       : { refusal: 'LOCALAPPDATA is not an absolute path' }
   }
   const stateHome = given(env.stateHome)
   if (stateHome !== undefined && isAbsolutePath(stateHome, isWindows)) {
-    return { folder: under(stateHome, DECISIONS_FOLDER) }
+    return { folder: under(stateHome, rule.folder) }
   }
   const home = given(env.home)
   return home !== undefined && isAbsolutePath(home, isWindows)
-    ? { folder: under(home, `${XDG_FALLBACK}/${DECISIONS_FOLDER}`) }
+    ? { folder: under(home, `${XDG_FALLBACK}/${rule.folder}`) }
     : { refusal: 'no absolute XDG_STATE_HOME and no absolute HOME' }
 }
 
-export function decisionsFile(folder: string, sessionId: string): string | undefined {
+export function decisionsFolder(env: DecisionEnv): { folder: string } | { refusal: string } {
+  const { decisionsDir, ...rest } = env
+  return stateFolder({ ...rest, own: decisionsDir }, DECISIONS_RULE)
+}
+
+export function sessionFile(folder: string, sessionId: string): string | undefined {
   return /^[A-Za-z0-9_-]{1,128}$/u.test(sessionId) ? under(folder, `${sessionId}.jsonl`) : undefined
 }
 
@@ -159,9 +182,17 @@ export function hasFinalChoice(list: BoardList): boolean {
   return list.tasks.some(isFinalChoice)
 }
 
-async function envOf(host: DecisionHost): Promise<DecisionEnv> {
-  const decisionsDir = await host.variable('HANDILY_DECISIONS_DIR')
-  if (given(decisionsDir) !== undefined) return { decisionsDir }
+export type StateEnvHost<V extends string> = {
+  variable: (name: V | 'XDG_STATE_HOME' | 'HOME' | 'LOCALAPPDATA') => Promise<string | undefined>
+  isWindows: () => Promise<boolean>
+}
+
+export async function stateEnvOf<V extends string>(
+  host: StateEnvHost<V>,
+  ownVariable: V,
+): Promise<StateEnv> {
+  const own = await host.variable(ownVariable)
+  if (given(own) !== undefined) return { own }
   const isWindows = await host.isWindows()
   if (isWindows) return { isWindows, localAppData: await host.variable('LOCALAPPDATA') }
   const stateHome = await host.variable('XDG_STATE_HOME')
@@ -171,13 +202,13 @@ async function envOf(host: DecisionHost): Promise<DecisionEnv> {
 
 async function writeDecisions(host: DecisionHost, list: BoardList): Promise<void> {
   if (!hasFinalChoice(list)) return
-  const rule = decisionsFolder(await envOf(host))
+  const rule = stateFolder(await stateEnvOf(host, 'HANDILY_DECISIONS_DIR'), DECISIONS_RULE)
   if ('refusal' in rule) {
     host.log(`handily-board: no decisions file: ${rule.refusal}`)
     return
   }
   const session = await host.session()
-  const path = decisionsFile(rule.folder, session.id)
+  const path = sessionFile(rule.folder, session.id)
   if (path === undefined) {
     host.log('handily-board: no decisions file: the session id is not a plain name')
     return

@@ -32,6 +32,13 @@ import {
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import {
+  type HistoryHost,
+  type HistoryVariable,
+  historyKeep,
+  historyRows,
+  noteHistory,
+} from './history'
+import {
   EMPTY_ACTIVITY,
   elapsedText,
   isNoteDue,
@@ -686,11 +693,47 @@ async function keepClocks($: EngineInterface): Promise<void> {
 }
 
 const decisionsKeep = decisionKeep()
+const historyQueue = historyKeep()
 
-function decisionVariable($: EngineInterface, name: DecisionVariable): Promise<string | undefined> {
+function historyHost($: EngineInterface): HistoryHost {
+  return {
+    variable: (name) => decisionVariable($, name),
+    isWindows: async () => (await $.session.info()).platform === 'windows',
+    session: async () => {
+      const name = lastSegment(await $.session.cwd())
+      return { name, id: await $.session.id(), project: name }
+    },
+    exists: (path) => $.fs.exists(path),
+    read: (path) => $.fs.read(path),
+    write: (path, text) => $.fs.write(path, text),
+    log: (line) => {
+      $.ui.log(line, { to: 'debug' })
+    },
+  }
+}
+
+async function keepHistory($: EngineInterface, before: BoardList): Promise<void> {
+  try {
+    const after = (await $.state.get(LIST)).value ?? EMPTY_LIST
+    const activity = (await $.state.get(ACTIVITY)).value ?? EMPTY_ACTIVITY
+    const now = await $.clock.now()
+    const host = historyHost($)
+    const rows = historyRows(before, after, activity, await host.session(), now)
+    await noteHistory(host, historyQueue, rows, now)
+  } catch (error) {
+    $.ui.log(`handily-board: the history file was not written: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+function decisionVariable(
+  $: EngineInterface,
+  name: DecisionVariable | HistoryVariable,
+): Promise<string | undefined> {
   switch (name) {
     case 'HANDILY_DECISIONS_DIR':
       return $.env.get('HANDILY_DECISIONS_DIR')
+    case 'HANDILY_HISTORY_DIR':
+      return $.env.get('HANDILY_HISTORY_DIR')
     case 'XDG_STATE_HOME':
       return $.env.get('XDG_STATE_HOME')
     case 'HOME':
@@ -736,8 +779,10 @@ function hostOf($: EngineInterface): TaskHost {
       return value
     },
     edit: async (change) => {
+      const before = (await $.state.get(LIST)).value ?? EMPTY_LIST
       const value = await editList(change)
       await keepClocks($)
+      await keepHistory($, before)
       return value
     },
     snapshot: async () => {
