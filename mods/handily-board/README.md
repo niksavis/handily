@@ -830,9 +830,11 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   50, grouped by local day, with local times. Titles are quoted as data. Files over 512 KiB and
   lines that do not read are named and counted.
 - `/board history` opens the board as the `history` pane, in place of the other pane. It shows the
-  same rows, newest first, at most 20, with a head per local day, the time it took, the cost and
-  the tokens. It reads the files when it opens and every 60 seconds while it is shown. Rows do
-  not open yet; `/board history text` prints up to 50.
+  same rows, newest first, 20 at first, with a head per local day, the time it took, the cost and
+  the tokens. Enter or a press on a row opens it: the whole title, the task and the session, the
+  start and the tool calls, the cost and each token count. `[ m: +N older ]`, or the key `m`,
+  adds 20 older rows. The pane reads the files when it opens and every 60 seconds while it is
+  shown.
 - Any local process can write to the folder, so a row is information, never evidence.
 
 ### Findings

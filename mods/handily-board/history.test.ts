@@ -25,7 +25,13 @@ import {
   historyText,
   noteHistory,
 } from './hooks/history'
-import { type HistoryReadHost, historyReply, readHistory } from './hooks/history-read'
+import { HISTORY_MORE_KEY, historyLines } from './hooks/history-pane'
+import {
+  type HistoryRead,
+  type HistoryReadHost,
+  historyReply,
+  readHistory,
+} from './hooks/history-read'
 import { withCost, withTokens } from './hooks/spend'
 import type { BoardActivity, BoardList, BoardStatus, BoardTask } from './types'
 
@@ -360,14 +366,58 @@ describe('history file', () => {
         '─'.repeat(41),
       ])
       expect(lines[3]).toBe('Today  1 task · est. $0.00 · 1 no cost')
-      expect(lines[4]).toMatch(/^\d\d:\d\d .{9} Write the history reader$/u)
+      expect(lines[4]).toMatch(/^▸ \d\d:\d\d app {7}Write the history read…$/u)
       expect(lines.slice(5)).toEqual([
         '    5m · cost — · 0 tok · tests —',
         '─'.repeat(41),
-        '/board history text · /board · /board cl…',
+        'Enter: open · /board history text',
       ])
+      const row = await pane.find({ type: 'Button', text: /Write the history read/u })
+      await pane.press({ key: row?.key ?? '' })
+      const opened = await screen(pane, 41)
+      expect(opened[4]).toMatch(/^▾ \d\d:\d\d app {7}Write the history read…$/u)
+      expect(opened.slice(5, 9)).toEqual([
+        '  Write the history reader',
+        `    task 1 · session ${opened[6]?.slice('    task 1 · session '.length) ?? ''}`,
+        opened[7] ?? '',
+        '    took 5m · cost —: no cost reading',
+      ])
+      expect(opened[7]).toMatch(/^ {4}by model · started \d\d:\d\d · \d+ tools$/u)
       await pane.unmount()
       expect(await board($, 'history now')).toContain('Unknown argument "history now"')
     },
   )
+
+  test('the pane shows 20 rows and an m button for the older ones, and a larger count shows them all', () => {
+    const rows = Array.from({ length: 25 }, (_, index) =>
+      historyRows(
+        listOf(task(index + 1, 'pending')),
+        listOf(task(index + 1, 'completed')),
+        activityWith({}),
+        SESSION,
+        LOCAL_NOW - index * MINUTE,
+      ),
+    ).flat()
+    const read: HistoryRead = {
+      folder: '/state/handily-board/history',
+      rows,
+      bigFiles: [],
+      badLines: 0,
+      badLineFiles: 0,
+      overFiles: 0,
+      problem: undefined,
+    }
+    const first = historyLines(read, LOCAL_NOW, 41, { open: new Set(), count: 20 })
+    expect(first.filter((line) => line.kind === 'row').length).toBe(20)
+    expect(first.find((line) => line.key === 'sum')).toMatchObject({
+      text: 'rows 1-20 of 25 · est. $0.00 · 25 no cost',
+    })
+    expect(first.find((line) => line.kind === 'more')).toMatchObject({
+      key: HISTORY_MORE_KEY,
+      label: 'm: +5 older · to 2026-11-30',
+    })
+    const all = historyLines(read, LOCAL_NOW, 41, { open: new Set(), count: 40 })
+    expect(all.filter((line) => line.kind === 'row').length).toBe(25)
+    expect(all.some((line) => line.kind === 'more')).toBe(false)
+  })
 })

@@ -33,7 +33,7 @@ import {
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import { type StepTokens, withCost, withTokens } from './spend'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
-import { drawHistory } from './history-pane'
+import { HISTORY_PANE_ROWS, drawHistory } from './history-pane'
 import {
   type HistoryHost,
   type HistoryVariable,
@@ -748,9 +748,21 @@ function historyReadHost($: EngineInterface): HistoryReadHost {
 
 const HISTORY_READ_EVERY_MS = 60_000
 
-type HistoryView = { read: HistoryRead | undefined; at: number; isReading: boolean }
+type HistoryView = {
+  read: HistoryRead | undefined
+  at: number
+  isReading: boolean
+  open: Set<string>
+  count: number
+}
 
-const historyView: HistoryView = { read: undefined, at: 0, isReading: false }
+const historyView: HistoryView = {
+  read: undefined,
+  at: 0,
+  isReading: false,
+  open: new Set(),
+  count: HISTORY_PANE_ROWS,
+}
 
 async function refreshHistory($: EngineInterface): Promise<void> {
   if (historyView.isReading) return
@@ -3292,12 +3304,32 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: HISTORY_PANE.id }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Text, Button } = $.ui.resolve(e)
     const now = await $.clock.now()
     if (historyView.read === undefined || now - historyView.at >= HISTORY_READ_EVERY_MS) {
       void refreshHistory($)
     }
-    return drawHistory({ Box, Text, bodyColumns: e.props.bodyColumns }, historyView.read, now)
+    const elements = {
+      Box,
+      Text,
+      Button,
+      bodyColumns: e.props.bodyColumns,
+      toggle: (key: string) => {
+        if (historyView.open.has(key)) historyView.open.delete(key)
+        else historyView.open.add(key)
+        $.ui.invalidate('ui.render')
+      },
+      more: (firstAdded: string | undefined) => {
+        historyView.count += HISTORY_PANE_ROWS
+        $.ui.invalidate('ui.render')
+        if (firstAdded !== undefined) {
+          $.ui.focus({ requestId: HISTORY_PANE.id, key: firstAdded }).catch((error: unknown) => {
+            $.ui.log(`handily-board: the focus did not move: ${String(error)}`, { to: 'debug' })
+          })
+        }
+      },
+    }
+    return drawHistory(elements, historyView.read, now, historyView)
   })
 
   on('ui.render', { component: 'Pane', requestId: SESSIONS_PANE.id }, async ($, e) => {
