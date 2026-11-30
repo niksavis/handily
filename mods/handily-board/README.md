@@ -658,6 +658,9 @@ For you  ◆ 3 open
   name, such as `/reload-plugins`, stands in the title or the why of the task as a whole word.
   In that name a letter, a digit, `_`, `-`, `:` and `/` count as parts of the word, so
   `/reload` does not match `/reload-plugins`.
+- An alias of a slash command does not match. Claude Code gives the board the name that the
+  alias stands for, so `/cost` arrives as `/usage` and does not match a task that names `/cost`.
+  Name the full command in the task, or run `/board done <n>`, which always works.
 - On a match the task asks `ran in chat?`. The line quotes the command, with credentials
   masked, and the time when you ran it. Docked at 41 columns:
 

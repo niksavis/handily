@@ -1721,6 +1721,11 @@ facts, so the facts live in a file, and the pane is their view for a person.
      `command.run`, and the engine stamps the row origin `unclassified`, not `composer`. Only
      the `!` mode of the person writes a `<bash-input>` row.
 
+   An alias does not match (handily-9zki5v). Claude Code 2.1.332 gives `command.run` the
+   resolved name, so `/cost` arrives as `usage`, and `CommandInfo` of `$.command.list()` has no
+   aliases field, so the board cannot map an alias back. The README says so, and
+   `/board done N` always works.
+
    It keeps at most 20 of them, since the oldest open task for the person, in memory, as it keeps
    prompts (`MAX_KEPT_PROMPTS`). A command of the board (`$.command.run`, register.tsx:1706) or a
    Bash call of the model never counts. The owner closed two tasks today by running the command
