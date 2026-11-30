@@ -39,6 +39,7 @@ import {
   HISTORY_TEXT_HINT,
   drawHistory,
 } from './history-pane'
+import { keysReply } from './keys'
 import {
   testRunsOf,
   type HistoryHost,
@@ -763,6 +764,7 @@ type HistoryView = {
   isReading: boolean
   open: Set<string>
   count: number
+  isKeysShown: boolean
 }
 
 const historyView: HistoryView = {
@@ -771,6 +773,7 @@ const historyView: HistoryView = {
   isReading: false,
   open: new Set(),
   count: HISTORY_PANE_ROWS,
+  isKeysShown: false,
 }
 
 async function refreshHistory($: EngineInterface): Promise<void> {
@@ -3089,6 +3092,8 @@ export const register: Register = (on, options) => {
           text: await openBoard(uiOf($, uiKeeps), HISTORY_PANE, HISTORY_TEXT_HINT),
         }
       }
+      case 'keys':
+        return { text: keysReply() }
       case 'stats':
         await countParts($, breakdown)
         return {
@@ -3356,6 +3361,10 @@ export const register: Register = (on, options) => {
             $.ui.log(`handily-board: the focus did not move: ${String(error)}`, { to: 'debug' })
           })
         }
+      },
+      keys: () => {
+        historyView.isKeysShown = !historyView.isKeysShown
+        $.ui.invalidate('ui.render')
       },
     }
     const glyphs = GLYPH_SETS[await keptGlyphs($)]

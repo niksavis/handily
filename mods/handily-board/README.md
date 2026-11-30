@@ -67,7 +67,7 @@ Replies, from the tests:
 /board mv 3 before 1     Task 3 is already before task 1. Nothing changed.
 /board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude sees it when you send your next message.
 /board edit 3            Not changed: the new title is empty. /board edit needs a task number and a title, for example /board edit 2 Write the tests.
-/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent], /board history [text] or /board close.
+/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent], /board history [text], /board keys or /board close.
 /board plan              Added tasks 3-7 from the approved plan. Claude sees it when you send your next message.
 /board keep 7            Task 7 stays open. It is due again after your next prompt.
 /board plan              The approved plan is already tasks 3-7. Nothing changed.
@@ -836,7 +836,9 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   same rows, newest first, 20 at first, with a head per local day, the time it took, the cost and
   the tokens. Enter or a press on a row opens it: the whole title, the task and the session, the
   start and the tool calls, the cost and each token count. `[ m: +N older ]`, or the key `m`, adds
-  20 older rows. From 76 columns each task is one table line under a column head: time, project,
+  20 older rows. The key `h`, or a press on `h: keys` in the footer, shows or hides the keys of the
+  pane. `/board keys` prints the keys of both panes as text. From 76 columns each task is one
+  table line under a column head: time, project,
   task, took, cost, tokens and tests. Below 41 columns the day head drops the word tasks and a row
   drops its tokens; an opened row keeps them. The pane reads the files when it opens and every 60
   seconds while it is shown.
