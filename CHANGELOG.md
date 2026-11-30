@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.44.1 - 2026-11-30
+
+A decide answer that you press on the board reaches the decisions file at once.
+
+### Fixed
+
+- **A decide answer that you press on the board reaches the decisions file at once.** Before, the
+  board wrote the line only at the next prompt that did not come from the board, so a reader
+  of the file saw no line in between. (handily-zzf2ba)
+
 ## handily-board 0.44.0 - 2026-11-30
 
 The README says that a slash command alias does not match a task.
