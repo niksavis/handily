@@ -476,4 +476,55 @@ describe('history file', () => {
       )
     }
   })
+
+  test('below 41 columns the pane drops the word tasks, the tokens and the footer labels', () => {
+    const started = LOCAL_NOW - 12 * MINUTE
+    const activity: BoardActivity = {
+      ...activityWith({
+        '3': { startedAt: started, startCalls: 0, endedAt: LOCAL_NOW, endCalls: 9 },
+      }),
+      spendUsd: 1,
+      spend: {
+        '3': {
+          usd: 0.42,
+          isUsdSplit: false,
+          hasUnknownPrice: false,
+          input: 14_000,
+          output: 31_000,
+          cacheRead: 1_700_000,
+          cacheWrite: 52_000,
+          isTokensSplit: false,
+        },
+      },
+    }
+    const rows = historyRows(
+      listOf(task(3, 'in_progress', { title: 'Draw the history pane mocks' })),
+      listOf(task(3, 'completed', { title: 'Draw the history pane mocks' })),
+      activity,
+      { ...SESSION, project: 'handily' },
+      LOCAL_NOW,
+    )
+    const read: HistoryRead = {
+      folder: '/state/handily-board/history',
+      rows,
+      bigFiles: [],
+      badLines: 0,
+      badLineFiles: 0,
+      overFiles: 0,
+      problem: undefined,
+    }
+    const lines = historyLines(read, LOCAL_NOW, 30, { open: new Set(), count: 20 }).map((line) =>
+      line.kind === 'text' ? line.text : line.label,
+    )
+    expect(lines).toEqual([
+      'History  1 task · 1 project',
+      '30 days · est. $0.42',
+      '─'.repeat(30),
+      'Today  1 · est. $0.42',
+      '▸ 13:05 handily   Draw the hi…',
+      '    12m · $0.42 · tests —',
+      '─'.repeat(30),
+      'Enter · /board history text',
+    ])
+  })
 })

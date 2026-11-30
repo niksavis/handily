@@ -24,6 +24,7 @@ const PROJECT_WIDTH = 9
 const MIN_COLUMNS = 20
 const DETAIL_INDENT = '    '
 const MORE_HOTKEY = 'm'
+export const HISTORY_NARROW_BELOW = 41
 export const HISTORY_TABLE_FROM = 76
 const TOOK_WIDTH = 6
 const COST_WIDTH = 7
@@ -85,12 +86,12 @@ function tokenSum(row: HistoryRow): number | undefined {
     : tokens.input + tokens.output + tokens.cache_read + tokens.cache_write
 }
 
-function spentText(row: HistoryRow): string {
+function spentText(row: HistoryRow, isNarrow: boolean): string {
   const sum = tokenSum(row)
   return [
     row.took_ms === null ? 'not timed' : took(row.took_ms).replace(/^took /u, ''),
     row.cost === null ? 'cost —' : dollars(row.cost.usd),
-    sum === undefined ? 'tok —' : `${tokenCount(sum)} tok`,
+    ...(isNarrow ? [] : [sum === undefined ? 'tok —' : `${tokenCount(sum)} tok`]),
     'tests —',
   ].join(' · ')
 }
@@ -211,7 +212,7 @@ function rowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[
     {
       kind: 'text',
       key: `${key}:spent`,
-      text: fitted(`    ${spentText(row)}`, width),
+      text: fitted(`    ${spentText(row, width < HISTORY_NARROW_BELOW)}`, width),
       dimColor: true,
     },
   ]
@@ -228,6 +229,7 @@ export function historyLines(
   shownState: HistoryShown = { open: new Set(), count: HISTORY_PANE_ROWS },
 ): HistoryLine[] {
   const width = Math.max(columns, MIN_COLUMNS)
+  const isNarrow = width < HISTORY_NARROW_BELOW
   const rule: HistoryLine = { kind: 'text', key: 'rule', text: '─'.repeat(width), dimColor: true }
   if (read === undefined) {
     return [{ kind: 'text', key: 'head', text: 'History  reading the history files…', bold: true }]
@@ -278,7 +280,7 @@ export function historyLines(
       kind: 'text',
       key: 'head',
       text: fitted(
-        `History  ${tasksWord(read.rows.length)} · ${String(projects)} project${projects === 1 ? '' : 's'} · 30 days`,
+        `History  ${tasksWord(read.rows.length)} · ${String(projects)} project${projects === 1 ? '' : 's'}${isNarrow ? '' : ' · 30 days'}`,
         width,
       ),
       bold: true,
@@ -287,7 +289,7 @@ export function historyLines(
       kind: 'text',
       key: 'sum',
       text: fitted(
-        `${read.rows.length > shown.length ? `rows 1-${String(shown.length)} of ${String(read.rows.length)} · ` : ''}${costSum(read.rows)}`,
+        `${isNarrow ? '30 days · ' : ''}${read.rows.length > shown.length ? `rows 1-${String(shown.length)} of ${String(read.rows.length)} · ` : ''}${costSum(read.rows)}`,
         width,
       ),
       dimColor: true,
@@ -305,7 +307,7 @@ export function historyLines(
         kind: 'text',
         key: `day:${day}`,
         text: fitted(
-          `${dayName(day, now)}  ${tasksWord(dayRows.length)} · ${costSum(dayRows)}`,
+          `${dayName(day, now)}  ${isNarrow ? String(dayRows.length) : tasksWord(dayRows.length)} · ${costSum(dayRows)}`,
           width,
         ),
         bold: true,
@@ -331,7 +333,12 @@ export function historyLines(
   lines.push(rule, {
     kind: 'text',
     key: 'footer',
-    text: fitted(`Enter: open${more > 0 ? ' · m: more' : ''} · /board history text`, width),
+    text: fitted(
+      isNarrow
+        ? `Enter${more > 0 ? ' · m' : ''} · /board history text`
+        : `Enter: open${more > 0 ? ' · m: more' : ''} · /board history text`,
+      width,
+    ),
     dimColor: true,
   })
   return lines
