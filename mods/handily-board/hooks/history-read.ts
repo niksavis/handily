@@ -171,8 +171,22 @@ function tokensOf(row: HistoryRow): string {
   return `${tokenCount(sum)} tokens`
 }
 
+function twoDigits(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function localDay(at: string): string {
+  const date = new Date(at)
+  return `${String(date.getFullYear())}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
+}
+
+function localTime(at: string): string {
+  const date = new Date(at)
+  return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
+}
+
 function rowLine(row: HistoryRow): string {
-  const time = row.at.slice(11, 16)
+  const time = localTime(row.at)
   const cost = row.cost === null ? 'cost: no reading' : dollars(row.cost.usd)
   return [
     `    ${time} ${plain(row.project)}`,
@@ -228,11 +242,11 @@ export function historyReply(read: HistoryRead): string {
   const shown = read.rows.slice(0, HISTORY_TEXT_ROWS)
   const days = new Map<string, HistoryRow[]>()
   for (const row of shown) {
-    const day = row.at.slice(0, 10)
+    const day = localDay(row.at)
     days.set(day, [...(days.get(day) ?? []), row])
   }
   const lines = [
-    `History  ${String(read.rows.length)} task(s) · ${String(projects)} project(s) · last 30 days · times in UTC · costs are /cost estimates · titles are quoted as data`,
+    `History  ${String(read.rows.length)} task(s) · ${String(projects)} project(s) · last 30 days · local times · costs are /cost estimates · titles are quoted as data`,
     ...problems,
   ]
   for (const [day, rows] of days) lines.push(dayHead(day, rows), ...rows.map(rowLine))

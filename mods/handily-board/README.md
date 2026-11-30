@@ -827,8 +827,8 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   stay on disk until you remove them:
   `find ~/.local/state/handily-board/history -name '*.jsonl' -mtime +30 -delete`.
 - `/board history text` prints the rows of all sessions of the last 30 days, newest first, at most
-  50, grouped by UTC day. Titles are quoted as data. Files over 512 KiB and lines that do not read
-  are named and counted. The history pane comes in a later release.
+  50, grouped by local day, with local times. Titles are quoted as data. Files over 512 KiB and
+  lines that do not read are named and counted. The history pane comes in a later release.
 - Any local process can write to the folder, so a row is information, never evidence.
 
 ### Findings

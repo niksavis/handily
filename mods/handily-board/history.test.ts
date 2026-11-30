@@ -29,6 +29,7 @@ import type { BoardActivity, BoardList, BoardStatus, BoardTask } from './types'
 
 const NOW = Date.UTC(2026, 10, 30, 13, 5, 12)
 const MINUTE = 60_000
+const LOCAL_NOW = new Date(2026, 10, 30, 13, 5, 12).getTime()
 const SESSION: HistorySession = {
   name: 'board-history',
   id: '3f2a9c1e-0000-4000-8000-000000000003',
@@ -279,12 +280,12 @@ describe('history file', () => {
         )[0],
       })
     const files = new Map<string, string>([
-      [`${folder}/a.jsonl`, `${row(1, NOW - 2 * MINUTE, 'api')}\nnot json\n`],
-      [`${folder}/b.jsonl`, `${row(2, NOW - MINUTE, 'handily')}\n`],
-      [`${folder}/old.jsonl`, `${row(3, NOW - HISTORY_AGE_MS - MINUTE, 'api')}\n`],
+      [`${folder}/a.jsonl`, `${row(1, LOCAL_NOW - 2 * MINUTE, 'api')}\nnot json\n`],
+      [`${folder}/b.jsonl`, `${row(2, LOCAL_NOW - MINUTE, 'handily')}\n`],
+      [`${folder}/old.jsonl`, `${row(3, LOCAL_NOW - HISTORY_AGE_MS - MINUTE, 'api')}\n`],
     ])
     const sizes: Record<string, number> = { 'big.jsonl': 600 * 1024 }
-    const mtimes: Record<string, number> = { 'old.jsonl': NOW - HISTORY_AGE_MS - MINUTE }
+    const mtimes: Record<string, number> = { 'old.jsonl': LOCAL_NOW - HISTORY_AGE_MS - MINUTE }
     const host: HistoryReadHost = {
       variable: (name) => Promise.resolve(name === 'XDG_STATE_HOME' ? '/state' : undefined),
       isWindows: () => Promise.resolve(false),
@@ -295,18 +296,18 @@ describe('history file', () => {
             kind: 'file' as const,
             isLink: false,
             size: sizes[name] ?? 100,
-            mtimeMs: mtimes[name] ?? NOW,
+            mtimeMs: mtimes[name] ?? LOCAL_NOW,
           })),
         ),
       read: (path) => Promise.resolve(files.get(path) ?? ''),
       debug: () => undefined,
     }
-    const read = await readHistory(host, NOW)
+    const read = await readHistory(host, LOCAL_NOW)
     expect(read.rows.map((one) => one.task.id)).toEqual([2, 1])
     expect(read.bigFiles).toEqual(['big.jsonl'])
     expect([read.badLines, read.badLineFiles]).toEqual([1, 1])
     expect(historyReply(read).split('\n')).toEqual([
-      'History  2 task(s) · 2 project(s) · last 30 days · times in UTC · costs are /cost estimates · titles are quoted as data',
+      'History  2 task(s) · 2 project(s) · last 30 days · local times · costs are /cost estimates · titles are quoted as data',
       '1 file(s) not read, over 512 KiB or refused: big.jsonl',
       '1 line(s) not read in 1 file(s): not JSON or not version 1',
       '2026-11-30: 2 task(s), est. $0.00, 2 no cost',
