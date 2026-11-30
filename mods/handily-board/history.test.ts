@@ -26,6 +26,7 @@ import {
   noteHistory,
 } from './hooks/history'
 import { HISTORY_MORE_KEY, historyLines } from './hooks/history-pane'
+import { displayWidth } from './hooks/width'
 import {
   type HistoryRead,
   type HistoryReadHost,
@@ -419,5 +420,60 @@ describe('history file', () => {
     const all = historyLines(read, LOCAL_NOW, 41, { open: new Set(), count: 40 })
     expect(all.filter((line) => line.kind === 'row').length).toBe(25)
     expect(all.some((line) => line.kind === 'more')).toBe(false)
+  })
+
+  test('from 76 columns the pane draws one table line per task under a column head', () => {
+    const started = LOCAL_NOW - 12 * MINUTE
+    const activity: BoardActivity = {
+      ...activityWith({
+        '3': { startedAt: started, startCalls: 0, endedAt: LOCAL_NOW, endCalls: 9 },
+      }),
+      spendUsd: 1,
+      spend: {
+        '3': {
+          usd: 0.42,
+          isUsdSplit: false,
+          hasUnknownPrice: false,
+          input: 14_000,
+          output: 31_000,
+          cacheRead: 1_700_000,
+          cacheWrite: 52_000,
+          isTokensSplit: false,
+        },
+      },
+    }
+    const rows = historyRows(
+      listOf(task(3, 'in_progress', { title: 'Draw the history pane mocks' })),
+      listOf(task(3, 'completed', { title: 'Draw the history pane mocks' })),
+      activity,
+      { ...SESSION, project: 'handily' },
+      LOCAL_NOW,
+    )
+    const read: HistoryRead = {
+      folder: '/state/handily-board/history',
+      rows,
+      bigFiles: [],
+      badLines: 0,
+      badLineFiles: 0,
+      overFiles: 0,
+      problem: undefined,
+    }
+    for (const columns of [76, 116]) {
+      const lines = historyLines(read, LOCAL_NOW, columns, { open: new Set(), count: 20 })
+      for (const line of lines) {
+        const text = line.kind === 'text' ? line.text : line.label
+        expect(displayWidth(text) <= columns, `"${text}" is wider than ${String(columns)}`).toBe(
+          true,
+        )
+      }
+      const head = lines.find((line) => line.key === 'columns')
+      expect(head?.kind === 'text' ? head.text : '').toMatch(
+        /^ {2}time {2}project {3}task +took {4}cost tokens {2}tests {2}$/u,
+      )
+      const row = lines.find((line) => line.kind === 'row')
+      expect(row?.kind === 'row' ? row.label : '').toMatch(
+        /^▸ 13:05 handily {3}Draw the history pane mocks +12m {3}\$0\.42 {3}1\.8M {2}tests —$/u,
+      )
+    }
   })
 })

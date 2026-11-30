@@ -833,8 +833,9 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   same rows, newest first, 20 at first, with a head per local day, the time it took, the cost and
   the tokens. Enter or a press on a row opens it: the whole title, the task and the session, the
   start and the tool calls, the cost and each token count. `[ m: +N older ]`, or the key `m`,
-  adds 20 older rows. The pane reads the files when it opens and every 60 seconds while it is
-  shown.
+  adds 20 older rows. From 76 columns each task is one table line under a column head: time,
+  project, task, took, cost, tokens and tests. The pane reads the files when it opens and every 60
+  seconds while it is shown.
 - Any local process can write to the folder, so a row is information, never evidence.
 
 ### Findings

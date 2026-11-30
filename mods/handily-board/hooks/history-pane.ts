@@ -24,6 +24,11 @@ const PROJECT_WIDTH = 9
 const MIN_COLUMNS = 20
 const DETAIL_INDENT = '    '
 const MORE_HOTKEY = 'm'
+export const HISTORY_TABLE_FROM = 76
+const TOOK_WIDTH = 6
+const COST_WIDTH = 7
+const TOKENS_WIDTH = 6
+const TESTS_CELL = 'tests —'
 
 export type HistoryElements = {
   Box: ElementConstructor<BoxProps>
@@ -132,7 +137,59 @@ function detailTexts(row: HistoryRow, width: number): string[] {
   return facts
 }
 
+function padStartTo(text: string, width: number): string {
+  return ' '.repeat(Math.max(width - displayWidth(text), 0)) + text
+}
+
+function tableRight(row: HistoryRow): string {
+  const sum = tokenSum(row)
+  return [
+    padStartTo(row.took_ms === null ? '—' : took(row.took_ms).replace(/^took /u, ''), TOOK_WIDTH),
+    padStartTo(row.cost === null ? '—' : dollars(row.cost.usd), COST_WIDTH),
+    padStartTo(sum === undefined ? '—' : tokenCount(sum), TOKENS_WIDTH),
+    ` ${TESTS_CELL}`,
+  ].join(' ')
+}
+
+function tableHead(width: number): HistoryLine {
+  const left = `  ${padToWidth('time', 5)} ${padToWidth('project', PROJECT_WIDTH)} `
+  const right = [
+    padStartTo('took', TOOK_WIDTH),
+    padStartTo('cost', COST_WIDTH),
+    padStartTo('tokens', TOKENS_WIDTH),
+    ` ${padToWidth('tests', TESTS_CELL.length)}`,
+  ].join(' ')
+  const task = padToWidth('task', Math.max(width - displayWidth(left) - displayWidth(right) - 1, 1))
+  return {
+    kind: 'text',
+    key: 'columns',
+    text: fitted(`${left}${task} ${right}`, width),
+    dimColor: true,
+  }
+}
+
+function tableRowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[] {
+  const key = historyRowKey(row)
+  const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
+  const left = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
+  const right = tableRight(row)
+  const room = Math.max(width - displayWidth(left) - displayWidth(right) - 1, 1)
+  const title = padToWidth(fitted(plain(row.task.title), room), room)
+  const first: HistoryLine = { kind: 'row', key, label: fitted(`${left}${title} ${right}`, width) }
+  if (!isOpen) return [first]
+  return [
+    first,
+    ...detailTexts(row, width).map((text, index) => ({
+      kind: 'text' as const,
+      key: `${key}:detail:${String(index)}`,
+      text,
+      dimColor: index > 0,
+    })),
+  ]
+}
+
 function rowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[] {
+  if (width >= HISTORY_TABLE_FROM) return tableRowLines(row, width, isOpen)
   const key = historyRowKey(row)
   const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
   const head = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
@@ -237,6 +294,7 @@ export function historyLines(
     },
     ...problems,
     rule,
+    ...(width >= HISTORY_TABLE_FROM ? [tableHead(width)] : []),
   ]
   let lastDay: string | undefined
   for (const row of shown) {
