@@ -5,6 +5,8 @@ import {
   TOOL_UPDATE,
   board,
   measure,
+  mountTab,
+  screen,
   start,
   step,
   stepWorld,
@@ -318,7 +320,7 @@ describe('history file', () => {
   })
 
   test(
-    '/board history text prints the finished task of this session, and /board history names the later pane',
+    '/board history text prints the finished task of this session, and /board history opens the history pane',
     withWorkitems,
     async ($, on) => {
       const seen = world(on)
@@ -349,9 +351,22 @@ describe('history file', () => {
       expect(text).toContain('History  1 task(s) · 1 project(s) · last 30 days')
       expect(text).toContain(' · "Write the history reader" · took 5m · ')
       expect(text).toContain(`Folder: ${TEST_HISTORY_DIR}. Rows older than 30 days drop.`)
-      expect((await board($, 'history')).split('\n')[0]).toBe(
-        'The history pane comes in a later release. /board history text prints this list.',
-      )
+      expect(await board($, 'history')).toBe('Board opened: history.')
+      const pane = await mountTab($, 'terminal', 'history', 'dock', 41)
+      const lines = await screen(pane, 41)
+      expect(lines.slice(0, 3)).toEqual([
+        'History  1 task · 1 project · 30 days',
+        'est. $0.00 · 1 no cost',
+        '─'.repeat(41),
+      ])
+      expect(lines[3]).toBe('Today  1 task · est. $0.00 · 1 no cost')
+      expect(lines[4]).toMatch(/^\d\d:\d\d .{9} Write the history reader$/u)
+      expect(lines.slice(5)).toEqual([
+        '    5m · cost — · 0 tok · tests —',
+        '─'.repeat(41),
+        '/board history text · /board · /board cl…',
+      ])
+      await pane.unmount()
       expect(await board($, 'history now')).toContain('Unknown argument "history now"')
     },
   )

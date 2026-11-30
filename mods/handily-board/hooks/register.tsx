@@ -32,7 +32,8 @@ import {
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import { type StepTokens, withCost, withTokens } from './spend'
-import { type HistoryReadHost, historyReply, readHistory } from './history-read'
+import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
+import { drawHistory } from './history-pane'
 import {
   type HistoryHost,
   type HistoryVariable,
@@ -84,6 +85,7 @@ import {
 } from './agents'
 import {
   BOARD_PANES,
+  HISTORY_PANE,
   SESSIONS_PANE,
   TASKS_PANE,
   type PaneUi,
@@ -742,6 +744,27 @@ function historyReadHost($: EngineInterface): HistoryReadHost {
       $.ui.log(line, { to: 'debug' })
     },
   }
+}
+
+const HISTORY_READ_EVERY_MS = 60_000
+
+type HistoryView = { read: HistoryRead | undefined; at: number; isReading: boolean }
+
+const historyView: HistoryView = { read: undefined, at: 0, isReading: false }
+
+async function refreshHistory($: EngineInterface): Promise<void> {
+  if (historyView.isReading) return
+  historyView.isReading = true
+  try {
+    const now = await $.clock.now()
+    historyView.read = await readHistory(historyReadHost($), now)
+    historyView.at = now
+  } catch (error) {
+    $.ui.log(`handily-board: the history was not read: ${String(error)}`, { to: 'debug' })
+  } finally {
+    historyView.isReading = false
+  }
+  $.ui.invalidate('ui.render')
 }
 
 async function keepHistory($: EngineInterface, before: BoardList): Promise<void> {
@@ -3019,12 +3042,11 @@ export const register: Register = (on, options) => {
       case 'plan':
         return { text: (await addPlanAsTasks(plansOf($), host, undefined)).text }
       case 'history': {
-        const reply = historyReply(await readHistory(historyReadHost($), await $.clock.now()))
-        return {
-          text: command.isText
-            ? reply
-            : `The history pane comes in a later release. /board history text prints this list.\n${reply}`,
+        if (command.isText) {
+          return { text: historyReply(await readHistory(historyReadHost($), await $.clock.now())) }
         }
+        await refreshHistory($)
+        return { text: await openBoard(uiOf($, uiKeeps), HISTORY_PANE) }
       }
       case 'stats':
         await countParts($, breakdown)
@@ -3267,6 +3289,15 @@ export const register: Register = (on, options) => {
     startRedraw($, redraw, attention)
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
     return drawPane(elements, hostOf($), plansOf($), uiOf($, uiKeeps), work, findingsOf($))
+  })
+
+  on('ui.render', { component: 'Pane', requestId: HISTORY_PANE.id }, async ($, e) => {
+    const { Box, Text } = $.ui.resolve(e)
+    const now = await $.clock.now()
+    if (historyView.read === undefined || now - historyView.at >= HISTORY_READ_EVERY_MS) {
+      void refreshHistory($)
+    }
+    return drawHistory({ Box, Text, bodyColumns: e.props.bodyColumns }, historyView.read, now)
   })
 
   on('ui.render', { component: 'Pane', requestId: SESSIONS_PANE.id }, async ($, e) => {

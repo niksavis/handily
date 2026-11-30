@@ -7,9 +7,11 @@ export const TASKS_PANE = { id: 'tasks', title: 'this session' } as const
 
 export const SESSIONS_PANE = { id: 'sessions', title: 'this machine' } as const
 
-export type BoardPane = typeof TASKS_PANE | typeof SESSIONS_PANE
+export const HISTORY_PANE = { id: 'history', title: 'history' } as const
 
-export const BOARD_PANES: readonly BoardPane[] = [TASKS_PANE, SESSIONS_PANE]
+export type BoardPane = typeof TASKS_PANE | typeof SESSIONS_PANE | typeof HISTORY_PANE
+
+export const BOARD_PANES: readonly BoardPane[] = [TASKS_PANE, SESSIONS_PANE, HISTORY_PANE]
 
 export const WAITS_FOR_WIDER_TERMINAL: ToastParts = [
   marked('waitsForYou', 'Board waits for a wider terminal'),

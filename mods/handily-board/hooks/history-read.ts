@@ -138,13 +138,13 @@ function isControl(character: string): boolean {
   return code < 32 || (code >= 127 && code < 160)
 }
 
-function plain(text: string): string {
+export function plain(text: string): string {
   let shown = ''
   for (const character of text) shown += isControl(character) ? ' ' : character
   return shown
 }
 
-function took(ms: number | null): string {
+export function took(ms: number | null): string {
   if (ms === null) return 'not timed'
   const minutes = Math.round(ms / 60_000)
   if (minutes < 1) return 'took under 1m'
@@ -154,11 +154,11 @@ function took(ms: number | null): string {
     : `took ${String(hours)}h ${String(minutes % 60)}m`
 }
 
-function dollars(usd: number): string {
+export function dollars(usd: number): string {
   return `$${usd.toFixed(2)}`
 }
 
-function tokenCount(count: number): string {
+export function tokenCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`
   if (count >= 1_000) return `${String(Math.round(count / 1_000))}k`
   return String(count)
@@ -175,12 +175,12 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-function localDay(at: string): string {
+export function localDay(at: string): string {
   const date = new Date(at)
   return `${String(date.getFullYear())}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 }
 
-function localTime(at: string): string {
+export function localTime(at: string): string {
   const date = new Date(at)
   return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
 }
@@ -206,7 +206,7 @@ function dayHead(day: string, rows: readonly HistoryRow[]): string {
   return `${day}: ${String(rows.length)} task(s), est. ${dollars(sum)}${noCost}`
 }
 
-function problemLines(read: HistoryRead): string[] {
+export function problemLines(read: HistoryRead): string[] {
   const lines: string[] = []
   if (read.problem !== undefined) lines.push(read.problem)
   if (read.bigFiles.length > 0) {
