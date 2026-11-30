@@ -2,7 +2,7 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:0051e06918298a9e6d1535794b0fc6a715ee7537aa3dc81c543a7a22a6596739",
+      "hash": "sha256:5222c740a87150a38298db600c2a46ffc16dde18532bd21463d35afeec7ac952",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",
@@ -24,13 +24,13 @@
       ]
     },
     ".claude/rules/mod-authoring.md": {
-      "hash": "sha256:2a0c7da98cd2a913caf1dfaf97cc82188e591b0ab72cc2a7b6d4f4b66b525447",
+      "hash": "sha256:c03f4e577fb671fe3da7844d8006d5f5bd9fd83918d79f449e3c0025e1c6c184",
       "source_fragments": [
         "mod-authoring"
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:d4fca1f0ca450dad6487e85186e135fa13c72dacfe9a365aa63fd6f544773003",
+      "hash": "sha256:fcbf2b7c401bc341642736a25c8424deba2310bc8faf8058fe89a958da784ebb",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",
@@ -53,7 +53,7 @@
       ]
     },
     ".github/copilot-instructions.md": {
-      "hash": "sha256:0051e06918298a9e6d1535794b0fc6a715ee7537aa3dc81c543a7a22a6596739",
+      "hash": "sha256:5222c740a87150a38298db600c2a46ffc16dde18532bd21463d35afeec7ac952",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",

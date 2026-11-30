@@ -35,22 +35,38 @@ _PYTEST_VALUE_FLAGS = frozenset({
     "--confcutdir",
     "--dist",
 })
+HELD_STATUSES = ("open", "in_progress")
 _RUNNERS = frozenset({"uv", "uvx", "python", "python3", "env", "timeout", "nice"})
 _NPM = frozenset({"npm", "pnpm", "yarn"})
 _ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 _REDIRECT = re.compile(r"^(?:\d+|&)?(?:>>?|<|>&|<&)(?P<target>.*)$")
 
 
+def _taskset(tokens: list[str]) -> list[str]:
+    rest, given = tokens[1:], False
+    while rest and rest[0].startswith("-"):
+        given = rest.pop(0).startswith("--cpu-list=") or given
+    return rest if given else rest[1:]
+
+
+def _runner(tokens: list[str]) -> list[str]:
+    tokens = tokens[1:]
+    while tokens and (tokens[0] in {"run", "-m", "--"} or tokens[0].startswith("-")):
+        skip = 2 if tokens[0] in {"--with", "--from", "--python", "-k", "-s"} else 1
+        tokens = tokens[skip:]
+    return tokens[1:] if tokens and tokens[0].isdigit() else tokens
+
+
 def _strip(tokens: list[str]) -> list[str]:
-    while tokens and _ASSIGN.match(tokens[0]):
-        tokens = tokens[1:]
-    while tokens and Path(tokens[0]).name in _RUNNERS:
-        tokens = tokens[1:]
-        while tokens and (tokens[0] in {"run", "-m", "--"} or tokens[0].startswith("-")):
-            skip = 2 if tokens[0] in {"--with", "--from", "--python", "-k", "-s"} else 1
-            tokens = tokens[skip:]
-        if tokens and tokens[0].isdigit():
+    while tokens:
+        if _ASSIGN.match(tokens[0]):
             tokens = tokens[1:]
+        elif Path(tokens[0]).name == "taskset":
+            tokens = _taskset(tokens)
+        elif Path(tokens[0]).name in _RUNNERS:
+            tokens = _runner(tokens)
+        else:
+            break
     return tokens
 
 
@@ -212,17 +228,12 @@ def planned_files(cwd: Path) -> frozenset[str]:
         return frozenset()
     ledger = str(Path(top) / ".basicly" / "ledger")
     tracker = [sys.executable, str(cli)]
-    listed = _json(
-        _run(cwd, [*tracker, "list", ledger, "--status", "in_progress", "--summary"], 20)
-    )
+    statuses = [part for status in HELD_STATUSES for part in ("--status", status)]
+    listed = _json(_run(cwd, [*tracker, "list", ledger, *statuses], 20))
     found: list[str] = []
     records = listed.get("records")
     for record in records if isinstance(records, list) else []:
         fields = record.get("fields") if isinstance(record, dict) else None
-        if not isinstance(fields, dict) or fields.get("assignee") != holder:
-            continue
-        shown = _json(_run(cwd, [*tracker, "show", ledger, str(record.get("record"))], 20))
-        held = shown.get("fields")
-        if isinstance(held, dict):
-            found += _planned_commands(held.get("process_review"))
+        if isinstance(fields, dict) and fields.get("assignee") == holder:
+            found += _planned_commands(fields.get("process_review"))
     return frozenset(_relative(top, cwd, found))
