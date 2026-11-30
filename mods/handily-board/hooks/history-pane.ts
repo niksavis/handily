@@ -18,6 +18,7 @@ import {
   tokenCount,
   took,
 } from './history-read'
+import { GLYPH_SETS } from './glyphs'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
 
 export const HISTORY_PANE_ROWS = 20
@@ -45,7 +46,10 @@ export type HistoryMarks = { done: string; blocked: string }
 
 export type HistoryShown = { open: ReadonlySet<string>; count: number; marks?: HistoryMarks }
 
-const PLAIN_MARKS: HistoryMarks = { done: '✓', blocked: '■' }
+const PLAIN_MARKS: HistoryMarks = {
+  done: GLYPH_SETS.plain.done,
+  blocked: GLYPH_SETS.plain.blocked,
+}
 
 function testsCell(row: HistoryRow, marks: HistoryMarks): string {
   const { tests } = row
