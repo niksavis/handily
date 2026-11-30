@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.47.1 - 2026-11-30
+
+The history pane fits below 41 columns.
+
+### Changed
+
+- **Below 41 columns the history pane drops the word tasks and the tokens.** The day head reads
+  `Today  3 · est. $1.29`, a row keeps the time, the cost and the tests, and an opened row keeps
+  the tokens. (handily-2f4wd2)
+
 ## handily-board 0.47.0 - 2026-11-30
 
 A history row opens, m shows older rows, and the history pane is a table from 76 columns.
