@@ -915,6 +915,24 @@ describe('When the person runs /board, the plugin opens the this session pane al
       expect(await board($, '')).toBe(
         'Board opened, but this session does not show it yet: the terminal is 90 columns wide. /board list prints the tasks.',
       )
+      expect(await board($, 'history')).toBe(
+        'Board opened, but this session does not show it yet: the terminal is 90 columns wide. /board history text prints the rows.',
+      )
+    },
+  )
+
+  test(
+    'on a session with no terminal /board history says it needs the terminal and names /board history text',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on, { surfaces: ['desktop'] })
+      await start($)
+      const opens = seen.opens.length
+      expect(await board($, 'history')).toBe(
+        'The history needs the terminal in version 1. /board history text prints the rows.',
+      )
+      expect(seen.opens.length).toBe(opens)
+      expect(await board($, 'history text')).toContain('History  ')
     },
   )
 })

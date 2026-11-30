@@ -33,7 +33,12 @@ import {
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import { type StepTokens, withCost, withTokens } from './spend'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
-import { HISTORY_PANE_ROWS, drawHistory } from './history-pane'
+import {
+  HISTORY_NEEDS_TERMINAL,
+  HISTORY_PANE_ROWS,
+  HISTORY_TEXT_HINT,
+  drawHistory,
+} from './history-pane'
 import {
   testRunsOf,
   type HistoryHost,
@@ -3076,8 +3081,13 @@ export const register: Register = (on, options) => {
         if (command.isText) {
           return { text: historyReply(await readHistory(historyReadHost($), await $.clock.now())) }
         }
+        if (!(await $.session.surfaces()).includes('terminal')) {
+          return { text: HISTORY_NEEDS_TERMINAL }
+        }
         await refreshHistory($)
-        return { text: await openBoard(uiOf($, uiKeeps), HISTORY_PANE) }
+        return {
+          text: await openBoard(uiOf($, uiKeeps), HISTORY_PANE, HISTORY_TEXT_HINT),
+        }
       }
       case 'stats':
         await countParts($, breakdown)

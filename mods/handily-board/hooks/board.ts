@@ -90,10 +90,14 @@ export async function showPane(ui: PaneUi, asked: BoardPane): Promise<PaneOpened
   return opened
 }
 
-export async function openBoard(ui: PaneUi, asked: BoardPane): Promise<string> {
+export async function openBoard(
+  ui: PaneUi,
+  asked: BoardPane,
+  fallback = '/board list prints the tasks.',
+): Promise<string> {
   const opened = await showPane(ui, asked)
   if (opened.isPlaced) return `Board opened: ${asked.title}.`
-  return `Board opened, but this session does not show it yet: ${opened.reason} /board list prints the tasks.`
+  return `Board opened, but this session does not show it yet: ${opened.reason} ${fallback}`
 }
 
 export async function closeBoard(ui: PaneUi): Promise<string> {
