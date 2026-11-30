@@ -6,6 +6,15 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.45.1 - 2026-11-30
+
+/board history text prints local times.
+
+### Changed
+
+- **`/board history text` prints local times and groups the tasks by local day.** It printed
+  UTC times in 0.45.0. (handily-ckg9nf)
+
 ## handily-board 0.45.0 - 2026-11-30
 
 The board keeps a history of finished tasks, and /board history text prints it.
