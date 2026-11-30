@@ -3092,6 +3092,8 @@ describe(SEND_CRITERION, () => {
       async ($, on) => {
         const seen = world(on, { hasOwnPromptHook: true })
         const entered = enteredPrompts(on)
+        on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+        on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
         await start($)
         await assignFour($)
         const pane = await mountTasks($, surface)
@@ -3100,6 +3102,12 @@ describe(SEND_CRITERION, () => {
         expect(entered).toMatchObject([
           { text: SENT_ANSWER, origin: OWN_PROMPT, context: [] },
           { text: SENT_CHOICE, origin: OWN_PROMPT, context: [] },
+        ])
+        const decided = [...seen.files].filter(([path]) =>
+          path.startsWith(`${TEST_DECISIONS_DIR}/`),
+        )
+        expect(decided.map(([, text]) => JSON.parse(text.trimEnd()) as unknown)).toMatchObject([
+          { task: { id: 3 }, chose: { number: 2, text: 'SQLite' }, via: 'board' },
         ])
         const lines = await screen(pane, 41)
         expect(lines).toEqual(

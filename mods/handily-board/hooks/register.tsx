@@ -783,6 +783,7 @@ async function submitPrompt($: EngineInterface, log: LogKeep, text: string): Pro
     const entered = await $.prompt.submit({ text, asUser: true })
     if (entered.drop === undefined) {
       await notePromptText($, log, text)
+      await keepDecisions($)
       return { isSent: true }
     }
     return {
