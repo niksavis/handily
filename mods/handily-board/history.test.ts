@@ -3,6 +3,7 @@ import {
   TEST_HISTORY_DIR,
   TOOL_ADD,
   TOOL_UPDATE,
+  board,
   measure,
   start,
   step,
@@ -22,6 +23,7 @@ import {
   historyText,
   noteHistory,
 } from './hooks/history'
+import { type HistoryReadHost, historyReply, readHistory } from './hooks/history-read'
 import { withCost, withTokens } from './hooks/spend'
 import type { BoardActivity, BoardList, BoardStatus, BoardTask } from './types'
 
@@ -263,4 +265,93 @@ describe('history file', () => {
     })
     expect(activity.spend?.['3']).toBeUndefined()
   })
+
+  test('the reader reads the fresh files newest first, names a big file, counts bad lines and skips old files', async () => {
+    const folder = '/state/handily-board/history'
+    const row = (id: number, at: number, project: string): string =>
+      JSON.stringify({
+        ...historyRows(
+          listOf(task(id, 'pending')),
+          listOf(task(id, 'completed', { title: `Task ${String(id)}` })),
+          activityWith({}),
+          { ...SESSION, project },
+          at,
+        )[0],
+      })
+    const files = new Map<string, string>([
+      [`${folder}/a.jsonl`, `${row(1, NOW - 2 * MINUTE, 'api')}\nnot json\n`],
+      [`${folder}/b.jsonl`, `${row(2, NOW - MINUTE, 'handily')}\n`],
+      [`${folder}/old.jsonl`, `${row(3, NOW - HISTORY_AGE_MS - MINUTE, 'api')}\n`],
+    ])
+    const sizes: Record<string, number> = { 'big.jsonl': 600 * 1024 }
+    const mtimes: Record<string, number> = { 'old.jsonl': NOW - HISTORY_AGE_MS - MINUTE }
+    const host: HistoryReadHost = {
+      variable: (name) => Promise.resolve(name === 'XDG_STATE_HOME' ? '/state' : undefined),
+      isWindows: () => Promise.resolve(false),
+      list: () =>
+        Promise.resolve(
+          ['a.jsonl', 'b.jsonl', 'old.jsonl', 'big.jsonl', 'notes.txt'].map((name) => ({
+            name,
+            kind: 'file' as const,
+            isLink: false,
+            size: sizes[name] ?? 100,
+            mtimeMs: mtimes[name] ?? NOW,
+          })),
+        ),
+      read: (path) => Promise.resolve(files.get(path) ?? ''),
+      debug: () => undefined,
+    }
+    const read = await readHistory(host, NOW)
+    expect(read.rows.map((one) => one.task.id)).toEqual([2, 1])
+    expect(read.bigFiles).toEqual(['big.jsonl'])
+    expect([read.badLines, read.badLineFiles]).toEqual([1, 1])
+    expect(historyReply(read).split('\n')).toEqual([
+      'History  2 task(s) · 2 project(s) · last 30 days · times in UTC · costs are /cost estimates · titles are quoted as data',
+      '1 file(s) not read, over 512 KiB or refused: big.jsonl',
+      '1 line(s) not read in 1 file(s): not JSON or not version 1',
+      '2026-11-30: 2 task(s), est. $0.00, 2 no cost',
+      '    13:04 handily · "Task 2" · not timed · cost: no reading · tokens: no reading · tests: no reading',
+      '    13:03 api · "Task 1" · not timed · cost: no reading · tokens: no reading · tests: no reading',
+      'Folder: /state/handily-board/history. Rows older than 30 days drop.',
+    ])
+  })
+
+  test(
+    '/board history text prints the finished task of this session, and /board history names the later pane',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      on('session.id', () => ({ value: SESSION.id }))
+      on('fs.list', (_$, e, next) => {
+        if (e.path !== TEST_HISTORY_DIR) return next(e)
+        return {
+          value: [...seen.files]
+            .filter(([path]) => path.startsWith(`${TEST_HISTORY_DIR}/`))
+            .map(([path, text]) => ({
+              name: path.slice(TEST_HISTORY_DIR.length + 1),
+              kind: 'file' as const,
+              isLink: false,
+              size: text.length,
+              mtimeMs: Date.parse(rowsOf(text)[0]?.at ?? ''),
+            })),
+        }
+      })
+      await start($)
+      expect((await board($, 'history text')).split('\n')[0]).toBe(
+        'History  nothing in the last 30 days. A row is kept when a board task is done.',
+      )
+      await $.tool.call({ tool: TOOL_ADD, title: 'Write the history reader' })
+      await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'in_progress' })
+      await seen.clock.advance(5 * MINUTE)
+      await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed' })
+      const text = await board($, 'history text')
+      expect(text).toContain('History  1 task(s) · 1 project(s) · last 30 days')
+      expect(text).toContain(' · "Write the history reader" · took 5m · ')
+      expect(text).toContain(`Folder: ${TEST_HISTORY_DIR}. Rows older than 30 days drop.`)
+      expect((await board($, 'history')).split('\n')[0]).toBe(
+        'The history pane comes in a later release. /board history text prints this list.',
+      )
+      expect(await board($, 'history now')).toContain('Unknown argument "history now"')
+    },
+  )
 })

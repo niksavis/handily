@@ -57,6 +57,7 @@ export type BoardCommand =
   | { kind: 'clear' }
   | { kind: 'stats' }
   | { kind: 'plan' }
+  | { kind: 'history'; isText: boolean }
   | { kind: 'add'; text: string }
   | { kind: 'rm'; text: string }
   | { kind: 'mv'; text: string }
@@ -145,6 +146,9 @@ export function parseBoardCommand(args: string): BoardCommand {
     return { kind: word, text }
   }
   if (isStatusWord(word)) return { kind: 'status', word, text }
+  if (word === 'history' && (text === '' || text === 'text')) {
+    return { kind: 'history', isText: text === 'text' }
+  }
   if (text !== '') return { kind: 'unknown', word: trimmed }
   if (
     word === 'machine' ||
@@ -160,7 +164,7 @@ export function parseBoardCommand(args: string): BoardCommand {
 }
 
 export function unknownReply(word: string): string {
-  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.`
+  return `Unknown argument ${JSON.stringify(word)}. Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent], /board history [text] or /board close.`
 }
 
 export async function trackerView(host: TaskHost): Promise<TrackerView> {

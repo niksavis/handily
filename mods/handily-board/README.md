@@ -44,6 +44,8 @@ and `/agent-board` commands are gone. Use `/board` and `/board list`.
 | `/board list`              | Prints the list as text. With no tasks, it lists the open tracker items |
 | `/board stats`             | Prints the session figures and the agents as text                       |
 | `/board log [agent]`       | Prints the kept log as text, or the events of one agent                 |
+| `/board history text`      | Prints the finished tasks of all sessions of the last 30 days as text   |
+| `/board history`           | Prints the same text; the history pane comes in a later release         |
 | `/board close`             | Closes the board                                                        |
 
 Replies, from the tests:
@@ -65,7 +67,7 @@ Replies, from the tests:
 /board mv 3 before 1     Task 3 is already before task 1. Nothing changed.
 /board edit 3 Ship it now  Task 3 is now titled: Ship it now. Claude sees it when you send your next message.
 /board edit 3            Not changed: the new title is empty. /board edit needs a task number and a title, for example /board edit 2 Write the tests.
-/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent] or /board close.
+/board frob              Unknown argument "frob". Use /board, /board machine, /board add <text|id>, /board rm <n>, /board mv <n> before <m>|top|bottom, /board edit <n> <title>, /board done <n>, /board start <n>, /board open <n>, /board answer <n> <text>, /board pick <n> <option>, /board reject <n> [reason], /board undo <n>, /board reopen <n>, /board keep <n>, /board said <n>, /board plan, /board clear, /board list, /board stats, /board log [agent], /board history [text] or /board close.
 /board plan              Added tasks 3-7 from the approved plan. Claude sees it when you send your next message.
 /board keep 7            Task 7 stays open. It is due again after your next prompt.
 /board plan              The approved plan is already tasks 3-7. Nothing changed.
@@ -806,6 +808,28 @@ folder. A line is written when your answer is sent to Claude, so an undone press
 line holds the task id, title and options, the option you chose, your words when Claude closed the
 task from your prompt, the UTC time and the session. `docs/design.md`, "The decisions file", lists
 every field.
+
+### The task history
+
+When a task of your main list is done, the board keeps one JSON line for it in a history file
+outside the repository: `$XDG_STATE_HOME/handily-board/history/<session id>.jsonl`, or
+`~/.local/state/handily-board/history/` when `XDG_STATE_HOME` is not set, and
+`%LOCALAPPDATA%\handily-board\history\` on Windows. `HANDILY_HISTORY_DIR` sets another absolute
+folder, and a relative one is refused by name. Tasks for you and the lists of agents are not kept.
+
+- A row holds the project, the session, the task id and title, the time it was done, the start,
+  the time it took and the tool calls. It also holds the cost and the tokens spent while the task
+  ran: each `/cost` reading adds its rise to the tasks in progress, and each model step adds its
+  four token counts, split equally when two tasks run at once. The cost is an estimate. Test counts
+  stay empty for now.
+- A write drops the rows older than 30 days and keeps at most 1000 rows and 512 KiB. A task done
+  again replaces its row. The file of an ended session is never written again, so its old rows
+  stay on disk until you remove them:
+  `find ~/.local/state/handily-board/history -name '*.jsonl' -mtime +30 -delete`.
+- `/board history text` prints the rows of all sessions of the last 30 days, newest first, at most
+  50, grouped by UTC day. Titles are quoted as data. Files over 512 KiB and lines that do not read
+  are named and counted. The history pane comes in a later release.
+- Any local process can write to the folder, so a row is information, never evidence.
 
 ### Findings
 

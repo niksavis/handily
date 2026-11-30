@@ -32,6 +32,7 @@ import {
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import { type StepTokens, withCost, withTokens } from './spend'
+import { type HistoryReadHost, historyReply, readHistory } from './history-read'
 import {
   type HistoryHost,
   type HistoryVariable,
@@ -726,6 +727,18 @@ function historyHost($: EngineInterface): HistoryHost {
     read: (path) => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
     log: (line) => {
+      $.ui.log(line, { to: 'debug' })
+    },
+  }
+}
+
+function historyReadHost($: EngineInterface): HistoryReadHost {
+  return {
+    variable: (name) => decisionVariable($, name),
+    isWindows: async () => (await $.session.info()).platform === 'windows',
+    list: (path) => $.fs.list(path),
+    read: (path) => $.fs.read(path),
+    debug: (line) => {
       $.ui.log(line, { to: 'debug' })
     },
   }
@@ -3005,6 +3018,14 @@ export const register: Register = (on, options) => {
       }
       case 'plan':
         return { text: (await addPlanAsTasks(plansOf($), host, undefined)).text }
+      case 'history': {
+        const reply = historyReply(await readHistory(historyReadHost($), await $.clock.now()))
+        return {
+          text: command.isText
+            ? reply
+            : `The history pane comes in a later release. /board history text prints this list.\n${reply}`,
+        }
+      }
       case 'stats':
         await countParts($, breakdown)
         return {
