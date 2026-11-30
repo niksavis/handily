@@ -6,6 +6,29 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.45.0 - 2026-11-30
+
+The board keeps a history of finished tasks, and /board history text prints it.
+
+### Added
+
+- **The board keeps one row for each finished task in a history file outside the repository.**
+  The file is `$XDG_STATE_HOME/handily-board/history/<session id>.jsonl`, or
+  `~/.local/state/handily-board/history/` when `XDG_STATE_HOME` is not set, and
+  `%LOCALAPPDATA%\handily-board\history\` on Windows. `HANDILY_HISTORY_DIR` sets another
+  absolute folder. A row holds the project, the session, the task, the start time, the time it
+  took and the tool calls. Test counts stay empty for now. A write
+  drops rows older than 30 days and keeps at most 1000 rows. `/board history text` prints
+  the rows of all sessions of the last 30 days, newest first; the history pane comes in a later
+  release. (handily-h4zh9h)
+
+### Changed
+
+- **A history row holds the cost and the tokens spent while the task ran.** Each `/cost`
+  reading adds its rise to the tasks in progress, and each model step adds its four token
+  counts, split equally when two tasks run at once. The row marks a split share, and a cost
+  with an unknown price. A task done from pending has no cost and no tokens. (handily-h4zh9h)
+
 ## handily-board 0.44.1 - 2026-11-30
 
 A decide answer that you press on the board reaches the decisions file at once.
