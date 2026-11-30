@@ -6,6 +6,22 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.47.0 - 2026-11-30
+
+A history row opens, m shows older rows, and the history pane is a table from 76 columns.
+
+### Added
+
+- **A row of the history pane opens, and `m` shows older rows.** Enter or a press on a row shows
+  the whole title, the task and the session, the start, the tool calls, the cost and each token
+  count. `[ m: +N older ]`, or the key `m`, adds 20 older rows to the 20 the pane shows first.
+  (handily-2f4wd2)
+
+### Changed
+
+- **From 76 columns the history pane is a table.** Each task is one line under a column head:
+  time, project, task, took, cost, tokens and tests. (handily-2f4wd2)
+
 ## handily-board 0.46.0 - 2026-11-30
 
 /board history opens the task history as a board pane.
