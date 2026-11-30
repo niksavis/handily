@@ -26,7 +26,7 @@ import {
   historyText,
   noteHistory,
 } from './hooks/history'
-import { HISTORY_MORE_KEY, historyLines } from './hooks/history-pane'
+import { HISTORY_KEYS_KEY, HISTORY_MORE_KEY, historyLines } from './hooks/history-pane'
 import { displayWidth } from './hooks/width'
 import {
   type HistoryRead,
@@ -411,8 +411,23 @@ describe('history file', () => {
       expect(lines.slice(5)).toEqual([
         '    5m · cost — · 0 tok · tests —',
         '─'.repeat(41),
-        'Enter: open · /board history text',
+        'h: keys · Enter: open · Esc: leave',
       ])
+      await pane.press({ key: HISTORY_KEYS_KEY })
+      const keyed = await screen(pane, 41)
+      expect(keyed.slice(7)).toEqual([
+        'Keys',
+        'up, down, Tab: move between the rows and…',
+        'Enter: opens or closes a row, or presses…',
+        'm: adds 20 older rows',
+        'h: shows or hides these keys',
+        'Esc: gives the keyboard back',
+        'ctrl+x tab: gives the keyboard to the pa…',
+        '/board history text prints the rows.',
+        'h: keys · Enter: open · Esc: leave',
+      ])
+      await pane.press({ key: HISTORY_KEYS_KEY })
+      expect((await screen(pane, 41)).slice(7)).toEqual(['h: keys · Enter: open · Esc: leave'])
       const row = await pane.find({ type: 'Button', text: /Write the history read/u })
       await pane.press({ key: row?.key ?? '' })
       const opened = await screen(pane, 41)
@@ -426,6 +441,13 @@ describe('history file', () => {
       expect(opened[7]).toMatch(/^ {4}by model · started \d\d:\d\d · \d+ tools$/u)
       await pane.unmount()
       expect(await board($, 'history now')).toContain('Unknown argument "history now"')
+      const keys = await board($, 'keys')
+      expect(keys).toContain(
+        'Keys of the history pane:\n  up, down, Tab  move between the rows and the buttons',
+      )
+      expect(keys).toContain(
+        '  6 to 9          presses the recommended button of an open task for you',
+      )
     },
   )
 
@@ -564,7 +586,7 @@ describe('history file', () => {
       '▸ 13:05 handily   Draw the hi…',
       '    12m · $0.42 · tests —',
       '─'.repeat(30),
-      'Enter · /board history text',
+      'keys · Enter · Esc',
     ])
   })
 

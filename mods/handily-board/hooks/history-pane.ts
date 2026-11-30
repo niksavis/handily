@@ -19,6 +19,7 @@ import {
   took,
 } from './history-read'
 import { GLYPH_SETS } from './glyphs'
+import { HISTORY_PANE_KEYS } from './keys'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
 
 export const HISTORY_PANE_ROWS = 20
@@ -26,6 +27,8 @@ const PROJECT_WIDTH = 9
 const MIN_COLUMNS = 20
 const DETAIL_INDENT = '    '
 const MORE_HOTKEY = 'm'
+const KEYS_HOTKEY = 'h'
+const KEYS_PREFIX = `${KEYS_HOTKEY}: `
 export const HISTORY_NARROW_BELOW = 41
 export const HISTORY_TEXT_HINT = '/board history text prints the rows.'
 export const HISTORY_NEEDS_TERMINAL = `The history needs the terminal in version 1. ${HISTORY_TEXT_HINT}`
@@ -42,11 +45,17 @@ export type HistoryElements = {
   bodyColumns: number
   toggle: (key: string) => void
   more: (firstAdded: string | undefined) => void
+  keys: () => void
 }
 
 export type HistoryMarks = { done: string; blocked: string }
 
-export type HistoryShown = { open: ReadonlySet<string>; count: number; marks?: HistoryMarks }
+export type HistoryShown = {
+  open: ReadonlySet<string>
+  count: number
+  marks?: HistoryMarks
+  isKeysShown?: boolean
+}
 
 const PLAIN_MARKS: HistoryMarks = {
   done: GLYPH_SETS.plain.done,
@@ -74,8 +83,10 @@ export type HistoryLine =
     }
   | { kind: 'row'; key: string; label: string }
   | { kind: 'more'; key: string; label: string; firstAdded: string | undefined }
+  | { kind: 'keys'; key: string; label: string }
 
 export const HISTORY_MORE_KEY = 'history:more'
+export const HISTORY_KEYS_KEY = 'history:keys'
 
 export function historyRowKey(row: HistoryRow): string {
   return `history:row:${row.sessionId}:${String(row.task.id)}:${row.started_at ?? row.at}`
@@ -295,12 +306,8 @@ export function historyLines(
         dimColor: true,
       },
       rule,
-      {
-        kind: 'text',
-        key: 'footer',
-        text: fitted('/board history text · /board · /board close', width),
-        dimColor: true,
-      },
+      ...keyLines(width, shownState),
+      footer(width, 'keys · Esc: leave'),
     ]
   }
   const projects = new Set(read.rows.map((row) => row.project)).size
@@ -373,18 +380,39 @@ export function historyLines(
       firstAdded: next === undefined ? undefined : historyRowKey(next),
     })
   }
-  lines.push(rule, {
-    kind: 'text',
-    key: 'footer',
-    text: fitted(
-      isNarrow
-        ? `Enter${more > 0 ? ' · m' : ''} · /board history text`
-        : `Enter: open${more > 0 ? ' · m: more' : ''} · /board history text`,
+  lines.push(
+    rule,
+    ...keyLines(width, shownState),
+    footer(
       width,
+      isNarrow
+        ? `keys · Enter${more > 0 ? ' · m' : ' · Esc'}`
+        : `keys · Enter: open${more > 0 ? ' · m: more' : ' · Esc: leave'}`,
     ),
-    dimColor: true,
-  })
+  )
   return lines
+}
+
+function keyLines(width: number, shownState: HistoryShown): HistoryLine[] {
+  if (shownState.isKeysShown !== true) return []
+  return [
+    { kind: 'text', key: 'keys:head', text: fitted('Keys', width), bold: true },
+    ...HISTORY_PANE_KEYS.map(([key, effect]): HistoryLine => ({
+      kind: 'text',
+      key: `keys:${key}`,
+      text: fitted(`${key}: ${effect}`, width),
+      dimColor: true,
+    })),
+    { kind: 'text', key: 'keys:text', text: fitted(HISTORY_TEXT_HINT, width), dimColor: true },
+  ]
+}
+
+function footer(width: number, label: string): HistoryLine {
+  return {
+    kind: 'keys',
+    key: HISTORY_KEYS_KEY,
+    label: fitted(label, Math.max(width - KEYS_PREFIX.length, 1)),
+  }
 }
 
 export function drawHistory(
@@ -414,6 +442,17 @@ export function drawHistory(
             hotkey: MORE_HOTKEY,
             onPress: () => {
               elements.more(line.firstAdded)
+            },
+          })
+        case 'keys':
+          return Button({
+            key: line.key,
+            label: line.label,
+            hotkey: KEYS_HOTKEY,
+            plain: true,
+            dimColor: true,
+            onPress: () => {
+              elements.keys()
             },
           })
         case 'text':
