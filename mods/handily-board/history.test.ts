@@ -399,7 +399,14 @@ describe('history file', () => {
       expect(text).toContain(' · "Write the history reader" · took 5m · ')
       expect(text).toContain(`Folder: ${TEST_HISTORY_DIR}. Rows older than 30 days drop.`)
       expect(await board($, 'history')).toBe('Board opened: history.')
-      const pane = await mountTab($, 'terminal', 'history', 'dock', 41)
+      const unfocused = await mountTab($, 'terminal', 'history', 'dock', 41)
+      expect((await screen(unfocused, 41)).slice(5)).toEqual([
+        '    5m · cost — · 0 tok · tests —',
+        '─'.repeat(41),
+        'keys: ctrl+x tab, then h',
+      ])
+      await unfocused.unmount()
+      const pane = await mountTab($, 'terminal', 'history', 'dock', 41, true)
       const lines = await screen(pane, 41)
       expect(lines.slice(0, 3)).toEqual([
         'History  1 task · 1 project · 30 days',

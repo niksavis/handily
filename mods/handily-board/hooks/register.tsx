@@ -3370,6 +3370,7 @@ export const register: Register = (on, options) => {
     const glyphs = GLYPH_SETS[await keptGlyphs($)]
     return drawHistory(elements, historyView.read, now, {
       ...historyView,
+      isFocused: e.props.isFocused,
       marks: { done: glyphs.done, blocked: glyphs.blocked },
     })
   })

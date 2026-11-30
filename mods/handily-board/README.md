@@ -837,7 +837,8 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   the tokens. Enter or a press on a row opens it: the whole title, the task and the session, the
   start and the tool calls, the cost and each token count. `[ m: +N older ]`, or the key `m`, adds
   20 older rows. The key `h`, or a press on `h: keys` in the footer, shows or hides the keys of the
-  pane. `/board keys` prints the keys of both panes as text. From 76 columns each task is one
+  pane. While the keyboard stays at the prompt, the footer reads `keys: ctrl+x tab, then h`.
+  `/board keys` prints the keys of both panes as text. From 76 columns each task is one
   table line under a column head: time, project,
   task, took, cost, tokens and tests. Below 41 columns the day head drops the word tasks and a row
   drops its tokens; an opened row keeps them. The pane reads the files when it opens and every 60

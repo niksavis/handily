@@ -3111,7 +3111,8 @@ Open questions, each with a recommended answer:
 - **H13, when to read.** Recommended: on open, every 60 seconds while shown, and at once after its
   own write. The this machine tab reads every 15 seconds, but finished tasks change more slowly.
 - **H14, the help key.** Recommended: `h`, as in 25.0, not `?`. This is the same deviation as in
-  25.18. The history pane footer is the `h: keys` button since handily-board 0.49.0, and
+  25.18. The history pane footer is the `h: keys` button since handily-board 0.49.0, and the
+  footer reads `keys: ctrl+x tab, then h` while the pane does not hold the keyboard.
   `/board keys` prints the keys as text (handily-dr5989). The this session pane gets its key row
   with handily-dr5989.
 

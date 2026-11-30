@@ -29,6 +29,7 @@ const DETAIL_INDENT = '    '
 const MORE_HOTKEY = 'm'
 const KEYS_HOTKEY = 'h'
 const KEYS_PREFIX = `${KEYS_HOTKEY}: `
+export const UNFOCUSED_KEYS = `keys: ctrl+x tab, then ${KEYS_HOTKEY}`
 export const HISTORY_NARROW_BELOW = 41
 export const HISTORY_TEXT_HINT = '/board history text prints the rows.'
 export const HISTORY_NEEDS_TERMINAL = `The history needs the terminal in version 1. ${HISTORY_TEXT_HINT}`
@@ -55,6 +56,7 @@ export type HistoryShown = {
   count: number
   marks?: HistoryMarks
   isKeysShown?: boolean
+  isFocused?: boolean
 }
 
 const PLAIN_MARKS: HistoryMarks = {
@@ -307,7 +309,7 @@ export function historyLines(
       },
       rule,
       ...keyLines(width, shownState),
-      footer(width, 'keys · Esc: leave'),
+      footer(width, 'keys · Esc: leave', shownState),
     ]
   }
   const projects = new Set(read.rows.map((row) => row.project)).size
@@ -388,6 +390,7 @@ export function historyLines(
       isNarrow
         ? `keys · Enter${more > 0 ? ' · m' : ' · Esc'}`
         : `keys · Enter: open${more > 0 ? ' · m: more' : ' · Esc: leave'}`,
+      shownState,
     ),
   )
   return lines
@@ -407,7 +410,15 @@ function keyLines(width: number, shownState: HistoryShown): HistoryLine[] {
   ]
 }
 
-function footer(width: number, label: string): HistoryLine {
+function footer(width: number, label: string, shownState: HistoryShown): HistoryLine {
+  if (shownState.isFocused === false) {
+    return {
+      kind: 'text',
+      key: 'keys:unfocused',
+      text: fitted(UNFOCUSED_KEYS, width),
+      dimColor: true,
+    }
+  }
   return {
     kind: 'keys',
     key: HISTORY_KEYS_KEY,

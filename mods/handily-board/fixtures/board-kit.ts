@@ -818,13 +818,14 @@ export async function mountTab(
   requestId: string,
   placement: Placement,
   columns: number,
+  isFocused = false,
 ) {
   return $.ui.mount({
     plugin: PLUGIN,
     surface,
     component: 'Pane',
     requestId,
-    props: paneProps(placement, columns),
+    props: { ...paneProps(placement, columns), isFocused },
   })
 }
 
