@@ -1720,10 +1720,15 @@ describe('approval on a basicly that runs only its installed package', () => {
         answerBasicly(world)
         reportVersion(world, 'basicly 0.21.2\n')
         world.answer = 'Not now'
-        const snapshot = await startSession($, clock, isInteractive, stateIs('approval-needed'))
+        await startSession($, clock, isInteractive, stateIs('approval-needed'))
         changeKit(world, 40)
         touchLedger(world, 40)
-        await clock.advance(4_000)
+        const snapshot = await pollUntil(
+          $,
+          clock,
+          4_000,
+          asksAndState(world, isInteractive ? 2 : 0, 'approval-needed'),
+        )
         expect(snapshot.state).toBe('approval-needed')
         expect(world.asks.length).toBe(isInteractive ? 2 : 0)
         expect(world.runs).toEqual([])
