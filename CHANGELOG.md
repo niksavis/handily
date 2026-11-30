@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.44.0 - 2026-11-30
+
+The README says that a slash command alias does not match a task.
+
+### Changed
+
+- **The board README says that a slash command alias does not match a task.** Claude Code
+  gives the board the name that an alias stands for, so `/cost` arrives as `/usage` and does not
+  match a task that names `/cost`. Name the full command in the task, or run `/board done <n>`,
+  which always works. (handily-9zki5v)
+
 ## handily-board 0.43.0 - 2026-11-29
 
 Each decide task that you answer adds one JSON line to a decisions file outside the repository.
