@@ -1,6 +1,8 @@
 import type { ConfigRow, ConfigValue, On, RenderSurface, SettingsSource } from 'claude-code'
 import { describe, expect, test, type Engine, type Plugin } from 'claude-code/testing'
 import type { WorkitemsSnapshot } from './.claude-plugin/types/handily-workitems'
+import type { BoardTestsRun } from './.claude-plugin/types/handily-board'
+import type { TestsRuns } from './.claude-plugin/types/handily-tests'
 import { GLYPH_SETS, glyphSettingOf, NERD_NAMES } from './hooks/glyphs'
 import {
   bundledMods,
@@ -1306,5 +1308,13 @@ describe('the engine row check', () => {
     expect(() => {
       expectNoEngineRow({ type: 'engine', ref: 1 })
     }).toThrow()
+  })
+})
+
+describe('the contract between the mods', () => {
+  test('the runs that handily-tests keeps fit the shape that handily-board reads', () => {
+    const kept: TestsRuns = []
+    const read: readonly BoardTestsRun[] = kept
+    expect(read).toEqual([])
   })
 })

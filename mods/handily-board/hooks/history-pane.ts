@@ -14,6 +14,7 @@ import {
   localTime,
   plain,
   problemLines,
+  testsText,
   tokenCount,
   took,
 } from './history-read'
@@ -40,7 +41,21 @@ export type HistoryElements = {
   more: (firstAdded: string | undefined) => void
 }
 
-export type HistoryShown = { open: ReadonlySet<string>; count: number }
+export type HistoryMarks = { done: string; blocked: string }
+
+export type HistoryShown = { open: ReadonlySet<string>; count: number; marks?: HistoryMarks }
+
+const PLAIN_MARKS: HistoryMarks = { done: '✓', blocked: '■' }
+
+function testsCell(row: HistoryRow, marks: HistoryMarks): string {
+  const { tests } = row
+  if (tests === null) return 'tests —'
+  if (tests.total === undefined) return 'no tests'
+  const failed = tests.failed ?? 0
+  return failed > 0
+    ? `${marks.blocked} ${String(failed)} failed`
+    : `${marks.done} ${String(tests.passed ?? 0)} passed`
+}
 
 export type HistoryLine =
   | {
@@ -86,13 +101,13 @@ function tokenSum(row: HistoryRow): number | undefined {
     : tokens.input + tokens.output + tokens.cache_read + tokens.cache_write
 }
 
-function spentText(row: HistoryRow, isNarrow: boolean): string {
+function spentText(row: HistoryRow, isNarrow: boolean, marks: HistoryMarks): string {
   const sum = tokenSum(row)
   return [
     row.took_ms === null ? 'not timed' : took(row.took_ms).replace(/^took /u, ''),
     row.cost === null ? 'cost —' : dollars(row.cost.usd),
     ...(isNarrow ? [] : [sum === undefined ? 'tok —' : `${tokenCount(sum)} tok`]),
-    'tests —',
+    testsCell(row, marks),
   ].join(' · ')
 }
 
@@ -111,6 +126,7 @@ function wrappedLines(text: string, width: number): string[] {
 }
 
 function detailTexts(row: HistoryRow, width: number): string[] {
+  const { tests } = row
   const inner = Math.max(width - DETAIL_INDENT.length, 1)
   const started =
     row.started_at === null ? 'never in progress' : `started ${localTime(row.started_at)}`
@@ -134,7 +150,11 @@ function detailTexts(row: HistoryRow, width: number): string[] {
       `${DETAIL_INDENT}${fitted(`  cache read ${tokenCount(tokens.cache_read)} · cache write ${tokenCount(tokens.cache_write)}`, inner)}`,
     )
   }
-  facts.push(`${DETAIL_INDENT}${fitted('tests —: handily-tests not read', inner)}`)
+  const testsLine =
+    tests === null
+      ? 'tests —: handily-tests not read'
+      : `${testsText(row).replace(/^tests: /u, 'tests ')}${tests.runner === undefined ? '' : ` · ${tests.runner}`}${tests.at === undefined ? '' : ` · the last run, ${localTime(tests.at)}`}`
+  facts.push(`${DETAIL_INDENT}${fitted(testsLine, inner)}`)
   return facts
 }
 
@@ -142,13 +162,13 @@ function padStartTo(text: string, width: number): string {
   return ' '.repeat(Math.max(width - displayWidth(text), 0)) + text
 }
 
-function tableRight(row: HistoryRow): string {
+function tableRight(row: HistoryRow, marks: HistoryMarks): string {
   const sum = tokenSum(row)
   return [
     padStartTo(row.took_ms === null ? '—' : took(row.took_ms).replace(/^took /u, ''), TOOK_WIDTH),
     padStartTo(row.cost === null ? '—' : dollars(row.cost.usd), COST_WIDTH),
     padStartTo(sum === undefined ? '—' : tokenCount(sum), TOKENS_WIDTH),
-    ` ${TESTS_CELL}`,
+    ` ${testsCell(row, marks)}`,
   ].join(' ')
 }
 
@@ -169,11 +189,16 @@ function tableHead(width: number): HistoryLine {
   }
 }
 
-function tableRowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[] {
+function tableRowLines(
+  row: HistoryRow,
+  width: number,
+  isOpen: boolean,
+  marks: HistoryMarks,
+): HistoryLine[] {
   const key = historyRowKey(row)
   const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
   const left = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
-  const right = tableRight(row)
+  const right = tableRight(row, marks)
   const room = Math.max(width - displayWidth(left) - displayWidth(right) - 1, 1)
   const title = padToWidth(fitted(plain(row.task.title), room), room)
   const first: HistoryLine = { kind: 'row', key, label: fitted(`${left}${title} ${right}`, width) }
@@ -189,8 +214,13 @@ function tableRowLines(row: HistoryRow, width: number, isOpen: boolean): History
   ]
 }
 
-function rowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[] {
-  if (width >= HISTORY_TABLE_FROM) return tableRowLines(row, width, isOpen)
+function rowLines(
+  row: HistoryRow,
+  width: number,
+  isOpen: boolean,
+  marks: HistoryMarks,
+): HistoryLine[] {
+  if (width >= HISTORY_TABLE_FROM) return tableRowLines(row, width, isOpen, marks)
   const key = historyRowKey(row)
   const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
   const head = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
@@ -212,7 +242,7 @@ function rowLines(row: HistoryRow, width: number, isOpen: boolean): HistoryLine[
     {
       kind: 'text',
       key: `${key}:spent`,
-      text: fitted(`    ${spentText(row, width < HISTORY_NARROW_BELOW)}`, width),
+      text: fitted(`    ${spentText(row, width < HISTORY_NARROW_BELOW, marks)}`, width),
       dimColor: true,
     },
   ]
@@ -314,7 +344,14 @@ export function historyLines(
       })
       lastDay = day
     }
-    lines.push(...rowLines(row, width, shownState.open.has(historyRowKey(row))))
+    lines.push(
+      ...rowLines(
+        row,
+        width,
+        shownState.open.has(historyRowKey(row)),
+        shownState.marks ?? PLAIN_MARKS,
+      ),
+    )
   }
   const more = read.rows.length - shown.length
   if (more > 0) {

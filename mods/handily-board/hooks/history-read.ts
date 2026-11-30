@@ -185,6 +185,17 @@ export function localTime(at: string): string {
   return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
 }
 
+export function testsText(row: HistoryRow): string {
+  const { tests } = row
+  if (tests === null) return 'tests: no reading'
+  if (tests.total === undefined) return 'tests: none ran'
+  const passed = tests.passed ?? 0
+  const failed = tests.failed ?? 0
+  return failed > 0
+    ? `tests: ${String(failed)} failed, ${String(passed)} of ${String(tests.total)} passed`
+    : `tests: ${String(passed)} of ${String(tests.total)} passed`
+}
+
 function rowLine(row: HistoryRow): string {
   const time = localTime(row.at)
   const cost = row.cost === null ? 'cost: no reading' : dollars(row.cost.usd)
@@ -194,7 +205,7 @@ function rowLine(row: HistoryRow): string {
     took(row.took_ms),
     cost,
     tokensOf(row),
-    'tests: no reading',
+    testsText(row),
   ].join(' · ')
 }
 

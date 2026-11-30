@@ -820,8 +820,9 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
 - A row holds the project, the session, the task id and title, the time it was done, the start,
   the time it took and the tool calls. It also holds the cost and the tokens spent while the task
   ran: each `/cost` reading adds its rise to the tasks in progress, and each model step adds its
-  four token counts, split equally when two tasks run at once. The cost is an estimate. Test counts
-  stay empty for now.
+  four token counts, split equally when two tasks run at once. The cost is an estimate. When
+  handily-tests is installed, the row also keeps the last test run that ended while the task ran:
+  the runner and the passed, failed and total counts. Without it, the tests stay empty.
 - A write drops the rows older than 30 days and keeps at most 1000 rows and 512 KiB. A task done
   again replaces its row. The file of an ended session is never written again, so its old rows
   stay on disk until you remove them:

@@ -1,4 +1,4 @@
-import type { BoardActivity, BoardList, BoardTask } from '../types'
+import type { BoardActivity, BoardList, BoardTask, BoardTestsRun } from '../types'
 import { maskedCredentials } from './credentials'
 import {
   type StateEnvHost,
@@ -41,7 +41,14 @@ export type HistoryRow = {
     cache_write: number
     split: boolean
   } | null
-  tests: null
+  tests: {
+    runs: number
+    runner?: string
+    passed?: number
+    failed?: number
+    total?: number
+    at?: string
+  } | null
   why: Partial<Record<'took_ms' | 'calls' | 'cost' | 'tokens' | 'tests', MissingReason>>
 }
 
@@ -73,11 +80,66 @@ function iso(at: number): string {
   return new Date(at).toISOString()
 }
 
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+export function testRunsOf(value: unknown): readonly BoardTestsRun[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== 'object' || item === null) return []
+    const run = item as { endedAt?: unknown; agent?: unknown; outcome?: unknown }
+    const outcome = run.outcome as { kind?: unknown } | null | undefined
+    if (!isNumber(run.endedAt) || typeof outcome?.kind !== 'string') return []
+    const fields = run.outcome as Record<string, unknown>
+    return [
+      {
+        endedAt: run.endedAt,
+        agent: typeof run.agent === 'string' ? run.agent : null,
+        outcome: {
+          kind: outcome.kind,
+          ...(typeof fields.runner === 'string' ? { runner: fields.runner } : {}),
+          ...(isNumber(fields.passed) ? { passed: fields.passed } : {}),
+          ...(isNumber(fields.failed) ? { failed: fields.failed } : {}),
+          ...(isNumber(fields.total) ? { total: fields.total } : {}),
+        },
+      },
+    ]
+  })
+}
+
+function testsOf(
+  startedAt: number,
+  now: number,
+  runs: readonly BoardTestsRun[],
+): NonNullable<HistoryRow['tests']> {
+  const inside = runs.filter((run) => run.endedAt >= startedAt && run.endedAt <= now)
+  const last = inside
+    .filter(
+      (run) =>
+        run.outcome.kind === 'tests' &&
+        run.outcome.passed !== undefined &&
+        run.outcome.failed !== undefined &&
+        run.outcome.total !== undefined,
+    )
+    .sort((a, b) => b.endedAt - a.endedAt)[0]
+  if (last === undefined) return { runs: inside.length }
+  return {
+    runs: inside.length,
+    ...(typeof last.outcome.runner === 'string' ? { runner: last.outcome.runner } : {}),
+    passed: last.outcome.passed ?? 0,
+    failed: last.outcome.failed ?? 0,
+    total: last.outcome.total ?? 0,
+    at: iso(last.endedAt),
+  }
+}
+
 export function historyRow(
   task: BoardTask,
   activity: BoardActivity,
   session: HistorySession,
   now: number,
+  testRuns?: readonly BoardTestsRun[],
 ): HistoryRow {
   const clock = activity.clocks[String(task.id)]
   const spend = activity.spend?.[String(task.id)]
@@ -109,9 +171,12 @@ export function historyRow(
           calls: 'never_started',
           cost: 'never_started',
           tokens: 'never_started',
-          tests: 'no_reader',
+          tests: 'never_started',
         }
-      : { ...(hasLedger ? {} : { cost: 'no_ledger' as const }), tests: 'no_reader' }
+      : {
+          ...(hasLedger ? {} : { cost: 'no_ledger' as const }),
+          ...(testRuns === undefined ? { tests: 'no_reader' as const } : {}),
+        }
   return {
     v: HISTORY_VERSION,
     at: iso(now),
@@ -124,7 +189,10 @@ export function historyRow(
     calls,
     cost,
     tokens,
-    tests: null,
+    tests:
+      clock === undefined || testRuns === undefined
+        ? null
+        : testsOf(clock.startedAt, now, testRuns),
     why,
   }
 }
@@ -173,8 +241,11 @@ export function historyRows(
   activity: BoardActivity,
   session: HistorySession,
   now: number,
+  testRuns?: readonly BoardTestsRun[],
 ): HistoryRow[] {
-  return finishedTasks(before, after).map((task) => historyRow(task, activity, session, now))
+  return finishedTasks(before, after).map((task) =>
+    historyRow(task, activity, session, now, testRuns),
+  )
 }
 
 async function writeHistory(

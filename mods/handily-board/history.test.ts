@@ -11,6 +11,7 @@ import {
   step,
   stepWorld,
   stepped,
+  fakeWorkitems,
   withWorkitems,
   world,
 } from './fixtures/board-kit'
@@ -32,8 +33,11 @@ import {
   type HistoryReadHost,
   historyReply,
   readHistory,
+  testsText,
 } from './hooks/history-read'
 import { withCost, withTokens } from './hooks/spend'
+import { testRunsOf } from './hooks/history'
+import type { Plugin } from 'claude-code/testing'
 import type { BoardActivity, BoardList, BoardStatus, BoardTask } from './types'
 
 const NOW = Date.UTC(2026, 10, 30, 13, 5, 12)
@@ -85,6 +89,42 @@ function rowsOf(text: string): HistoryRow[] {
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as HistoryRow)
+}
+
+const FAKE_TESTS: Plugin = {
+  name: 'handily-tests',
+  register(on) {
+    on('command.run', { command: 'seed-runs' }, async ($) => {
+      const now = await $.clock.now()
+      const runs = [
+        {
+          id: 'run-1',
+          command: 'npm test',
+          agent: null,
+          endedAt: now,
+          tookMs: 900,
+          outcome: {
+            kind: 'tests',
+            runner: 'vitest',
+            passed: 42,
+            failed: 0,
+            total: 42,
+            failures: [],
+            cutFailures: 0,
+            isCut: false,
+          },
+        },
+      ]
+      await $.state.set(
+        { plugin: 'handily-tests', key: 'runs' } as unknown as {
+          plugin: 'handily-board'
+          key: 'agentIds'
+        },
+        runs as unknown as readonly string[],
+      )
+      return { text: 'seeded' }
+    })
+  },
 }
 
 describe('history file', () => {
@@ -527,4 +567,67 @@ describe('history file', () => {
       'Enter · /board history text',
     ])
   })
+
+  test('a row keeps the last test run inside the task, a task with no run keeps none, and no reader keeps null', () => {
+    const started = NOW - 12 * MINUTE
+    const activity = activityWith({
+      '3': { startedAt: started, startCalls: 0, endedAt: NOW, endCalls: 4 },
+    })
+    const run = (endedAt: number, passed: number, failed: number) => ({
+      endedAt,
+      agent: null,
+      outcome: { kind: 'tests', runner: 'vitest', passed, failed, total: passed + failed },
+    })
+    const rowWith = (runs?: Parameters<typeof historyRows>[5]) =>
+      historyRows(
+        listOf(task(3, 'in_progress')),
+        listOf(task(3, 'completed')),
+        activity,
+        SESSION,
+        NOW,
+        runs,
+      )[0]
+    expect(
+      rowWith([run(started - MINUTE, 1, 0), run(NOW - 5 * MINUTE, 40, 2), run(NOW - MINUTE, 42, 0)])
+        ?.tests,
+    ).toEqual({
+      runs: 2,
+      runner: 'vitest',
+      passed: 42,
+      failed: 0,
+      total: 42,
+      at: new Date(NOW - MINUTE).toISOString(),
+    })
+    expect(rowWith([run(started - MINUTE, 1, 0)])?.tests).toEqual({ runs: 0 })
+    expect(rowWith(undefined)).toMatchObject({ tests: null, why: { tests: 'no_reader' } })
+    expect(
+      testRunsOf([{ endedAt: 'x', outcome: { kind: 'tests' } }, { endedAt: 5, outcome: null }, 7]),
+    ).toEqual([])
+  })
+
+  test(
+    'the board reads the runs that handily-tests keeps and draws the passed count of the task',
+    { plugins: [fakeWorkitems, FAKE_TESTS] },
+    async ($, on) => {
+      const seen = world(on)
+      on('session.id', () => ({ value: SESSION.id }))
+      await start($)
+      await $.tool.call({ tool: TOOL_ADD, title: 'Run the tests' })
+      await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'in_progress' })
+      await seen.clock.advance(2 * MINUTE)
+      await $.command.run({
+        command: 'seed-runs',
+        args: '',
+        origin: { kind: 'sdk' },
+        presentation: { isFullscreen: false, columns: 80 },
+      })
+      await seen.clock.advance(MINUTE)
+      await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed' })
+      const rows = rowsOf(seen.files.get(`${TEST_HISTORY_DIR}/${SESSION.id}.jsonl`) ?? '')
+      expect(rows.map((row) => row.tests)).toMatchObject([
+        { runs: 1, runner: 'vitest', passed: 42, failed: 0, total: 42 },
+      ])
+      expect(rows[0] === undefined ? '' : testsText(rows[0])).toBe('tests: 42 of 42 passed')
+    },
+  )
 })

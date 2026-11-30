@@ -12,7 +12,7 @@ async function glyphsOf($: EngineInterface): Promise<GlyphSetting> {
   return (await $.state.get(GLYPHS)).value ?? DEFAULT_GLYPHS
 }
 
-async function keptGlyphs($: EngineInterface): Promise<GlyphSetting> {
+export async function keptGlyphs($: EngineInterface): Promise<GlyphSetting> {
   try {
     return await glyphsOf($)
   } catch (error) {

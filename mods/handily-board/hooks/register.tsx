@@ -35,6 +35,7 @@ import { type StepTokens, withCost, withTokens } from './spend'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
 import { HISTORY_PANE_ROWS, drawHistory } from './history-pane'
 import {
+  testRunsOf,
   type HistoryHost,
   type HistoryVariable,
   historyKeep,
@@ -265,12 +266,15 @@ import {
   drawnSignals,
   keepChangedGlyphSetting,
   keepGlyphSetting,
+  keptGlyphs,
   PLAIN_SIGNALS,
   sessionSignals,
   showGlyphToast,
 } from './toasting'
+import { GLYPH_SETS } from './glyphs'
 import type {
   BoardActivity,
+  BoardTestsRun,
   BoardCallRow,
   BoardChecks,
   BoardList,
@@ -779,13 +783,28 @@ async function refreshHistory($: EngineInterface): Promise<void> {
   $.ui.invalidate('ui.render')
 }
 
+async function readTestRuns($: EngineInterface): Promise<readonly BoardTestsRun[] | undefined> {
+  try {
+    const read = await $.state.get({
+      plugin: 'handily-tests',
+      key: 'runs',
+    } as unknown as { plugin: 'handily-board'; key: 'agentIds' })
+    const value: unknown = read.value
+    return value === undefined ? undefined : testRunsOf(value)
+  } catch (error) {
+    $.ui.log(`handily-board: the test runs were not read: ${String(error)}`, { to: 'debug' })
+    return undefined
+  }
+}
+
 async function keepHistory($: EngineInterface, before: BoardList): Promise<void> {
   try {
     const after = (await $.state.get(LIST)).value ?? EMPTY_LIST
     const activity = (await $.state.get(ACTIVITY)).value ?? EMPTY_ACTIVITY
     const now = await $.clock.now()
+    const testRuns = await readTestRuns($)
     const host = historyHost($)
-    const rows = historyRows(before, after, activity, await host.session(), now)
+    const rows = historyRows(before, after, activity, await host.session(), now, testRuns)
     await noteHistory(host, historyQueue, rows, now)
   } catch (error) {
     $.ui.log(`handily-board: the history file was not written: ${String(error)}`, { to: 'debug' })
@@ -3329,7 +3348,11 @@ export const register: Register = (on, options) => {
         }
       },
     }
-    return drawHistory(elements, historyView.read, now, historyView)
+    const glyphs = GLYPH_SETS[await keptGlyphs($)]
+    return drawHistory(elements, historyView.read, now, {
+      ...historyView,
+      marks: { done: glyphs.done, blocked: glyphs.blocked },
+    })
   })
 
   on('ui.render', { component: 'Pane', requestId: SESSIONS_PANE.id }, async ($, e) => {

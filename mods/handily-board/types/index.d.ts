@@ -201,6 +201,16 @@ export type BoardCallRow =
   | { kind: 'closed'; id: number; title: string; detail: string; isRejected?: true }
   | { kind: 'keptOpen'; id: number; title: string; detail: string }
 
+export type BoardTestsOutcome = {
+  kind: string
+  runner?: string | null
+  passed?: number
+  failed?: number
+  total?: number
+}
+
+export type BoardTestsRun = { endedAt: number; agent: string | null; outcome: BoardTestsOutcome }
+
 declare module 'claude-code' {
   interface PluginState {
     'handily-board': {
