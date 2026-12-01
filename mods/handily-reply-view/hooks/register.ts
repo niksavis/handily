@@ -27,6 +27,14 @@ import {
 import { writeCapability, type CapabilityHost, type CapabilityVariable } from './capability'
 import { DEFAULT_REPLY_STYLE, isReplyStyle, REPLY_STYLES, type ReplyStyle } from './frame'
 import { foldId, pressFold, type FoldPort } from './fold-press'
+import {
+  LESS_ARGUMENT,
+  MORE_ARGUMENT,
+  newLongReplies,
+  noteLong,
+  runFoldKey,
+  type FoldKeysPort,
+} from './fold-keys'
 import { DIAGRAM_HINT } from './hint'
 import {
   DEFAULT_STREAMING,
@@ -360,6 +368,14 @@ function foldPortOf($: EngineInterface): FoldPort {
   }
 }
 
+function foldKeysPortOf($: EngineInterface): FoldKeysPort {
+  const port = foldPortOf($)
+  return {
+    foldOf: (id) => foldOf($, id),
+    keep: (id, next) => port.keep(id, next),
+  }
+}
+
 function replyActions($: EngineInterface, id: string): ReplyActions {
   return {
     copy: (copy, surface) => {
@@ -679,6 +695,7 @@ export const register: Register = (on, options) => {
   let lastReply: string | undefined
   const railSite: RailSite = { rail: newRail(), version: 0 }
   const messageSite = newMessageSite()
+  const longReplies = newLongReplies()
   const drawnKinds = drawsDiagrams && defaultMode === 'on' ? DRAWN_HEADER_WORDS : []
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -724,6 +741,9 @@ export const register: Register = (on, options) => {
     }
     const [first, second, ...rest] = words
     if (first === undefined) return { text: await toggle($, defaultMode, promptStyle) }
+    if ((first === MORE_ARGUMENT || first === LESS_ARGUMENT) && second === undefined) {
+      return { text: await runFoldKey(longReplies, foldKeysPortOf($), first) }
+    }
     if (first === MESSAGE_ARGUMENT && rest.length === 0) {
       const picked = pickedMessage(messageSite, second)
       if ('text' in picked) return { text: picked.text }
@@ -748,6 +768,7 @@ export const register: Register = (on, options) => {
 
   on('session.end', async ($, e, next) => {
     lastReply = undefined
+    longReplies.ids = []
     messageSite.message = null
     messageSite.kept = []
     try {
@@ -1044,7 +1065,12 @@ export const register: Register = (on, options) => {
             sideBySide,
           },
           await foldOf($, e.requestId),
-          replyActions($, e.requestId),
+          {
+            ...replyActions($, e.requestId),
+            long: (isLong) => {
+              noteLong(longReplies, e.requestId, isLong)
+            },
+          },
         )
       }
     } catch (error) {
