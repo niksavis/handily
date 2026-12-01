@@ -571,7 +571,7 @@ For you  ◆ 3 open
   `Do not reply about this note.`:
 
   ```text
-  [handily-board] Task 1 (do) "Reload the board plugin" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep 1. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.
+  [handily-board] Task 1 (do) "Reload the board plugin" is due: the person sent a prompt after you asked. If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep 1. If a permission check refuses task_close or task_keep_open, do not call it again: ask the person in one line to run /board done 1 or /board keep 1. task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.
   ```
 
 - Two calls of Claude clear a due task: `task_close`, or `task_keep_open` with a reason.
