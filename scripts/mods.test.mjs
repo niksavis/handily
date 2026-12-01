@@ -1956,6 +1956,32 @@ test('test-times writes the mean time of each test file from CI logs and writes 
   assert.deepEqual(readCalls(bin), [])
 })
 
+test('validate refuses a test file of a mod with no stored test time by name and names the command that writes the times', () => {
+  const repo = makeShardedRepo()
+  const bin = makeTimedClaude([quickOutput])
+  const timesLine = (result) =>
+    failLines(result).filter((line) => line.startsWith('FAIL validate: scripts/test-times.json'))
+  assert.deepEqual(timesLine(runShardGate(repo, bin, ['validate'])), [])
+
+  writeStoredTimes(repo, JSON.stringify({ 'timed/timed.test.ts': 5, 'second/second.test.ts': 7 }))
+  const refused = runShardGate(repo, bin, ['validate'])
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr)
+  assert.deepEqual(timesLine(refused), [
+    `FAIL validate: scripts/test-times.json holds no time for the test file(s) timed/hooks/inner.test.ts, timed/other.test.ts, so the CI shards weigh them by bytes; save a test log of each, such as npm test -- --file <test file> > <log>, and write the times with ${testTimesFix}`,
+  ])
+
+  writeStoredTimes(
+    repo,
+    JSON.stringify({
+      'timed/timed.test.ts': 5,
+      'timed/other.test.ts': 3,
+      'timed/hooks/inner.test.ts': 2,
+      'second/second.test.ts': 7,
+    }),
+  )
+  assert.deepEqual(timesLine(runShardGate(repo, bin, ['validate'])), [])
+})
+
 const pinFixtureDate = '2026-01-01T00:00:00Z'
 const pinFixtureConfig = [
   ['user.name', 'Fixture Author'],
