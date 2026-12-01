@@ -16,6 +16,7 @@ import { cpus, loadavg, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { createScratchFolder, removeScratchFolder } from './scratch.mjs'
+import { planShards } from './shards.mjs'
 import { changedMods, changedTests } from './staged.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -1339,20 +1340,6 @@ function sumOf(values) {
   return values.reduce((sum, value) => sum + value, 0)
 }
 
-const concurrentTestFiles = 3
-
-function shardCost(items) {
-  const weightsByMod = new Map()
-  for (const { mod, weight } of items) {
-    weightsByMod.set(mod.name, [...(weightsByMod.get(mod.name) ?? []), weight])
-  }
-  return sumOf(
-    [...weightsByMod.values()].map((weights) =>
-      Math.max(...weights, sumOf(weights) / concurrentTestFiles),
-    ),
-  )
-}
-
 function shardFiles(mods, { index, count }) {
   const stored = readStoredTestTimes('test')
   const items = mods.flatMap((mod) =>
@@ -1371,15 +1358,8 @@ function shardFiles(mods, { index, count }) {
   const timedBytes = sumOf(timed.map((item) => item.bytes))
   const msPerByte = timedBytes > 0 ? sumOf(timed.map((item) => item.ms)) / timedBytes : 1
   for (const item of items) item.weight = item.ms ?? item.bytes * msPerByte
-  items.sort((a, b) => b.weight - a.weight || compareText(a.key, b.key))
-  const shards = Array.from({ length: count }, () => ({ items: [] }))
-  for (const item of items) {
-    const costs = shards.map((shard) => shardCost([...shard.items, item]))
-    const lightest = costs.indexOf(Math.min(...costs))
-    shards[lightest].items.push(item)
-  }
   const files = new Map()
-  for (const { mod, file } of shards[index - 1].items) {
+  for (const { mod, file } of planShards(items, count)[index - 1]) {
     files.set(mod.name, (files.get(mod.name) ?? new Set()).add(file))
   }
   return files
