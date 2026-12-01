@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.37.0 - 2026-12-01
+
+The buttons of the prompts and message tabs show their keys, and the README says how to use the
+reply view from the keyboard.
+
+### Changed
+
+- **The buttons of the prompts and message tabs show their keys.** The labels read `p: prev`,
+  `n: next`, `l: last`, `y: copy prompt` and `c: copy`. Where the three prompts tab buttons
+  do not fit, they draw without the keys. The README says how to select text, what Ctrl-C does in
+  a pane, and that `more` and `less` take a click: `/replies copy reply`, or ctrl+o and then
+  `v`, reads the whole reply from the keyboard. (handily-npe1u7)
+
 ## handily-board 0.51.0 - 2026-12-01
 
 The plan note also comes with a tool result, and the board tells Claude what to do when a
