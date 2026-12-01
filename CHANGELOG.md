@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-filetree 0.16.0 - 2026-12-01
+
+The buttons of the files tab show their keys.
+
+### Changed
+
+- **handily-filetree: each button with a key shows the key before its label.** Claude Code
+  draws no key on these buttons, so the labels now read `r: refresh`, `v: all files`,
+  `i: +/-`, `c: clear`, `l: last turn: 3 edits`, and `b: back`, `p: prev`, `n: next` and
+  `y: copy path` in the step view. Where the keys would add a row of buttons, move the agent
+  filter to its own row, or cut the text beside them, the buttons draw without the keys.
+  (handily-dkpnjn)
+
 ## handily-reply-view 0.37.0 - 2026-12-01
 
 The buttons of the prompts and message tabs show their keys, and the README says how to use the
