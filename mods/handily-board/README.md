@@ -1593,6 +1593,9 @@ No agents yet.
   It does not send it.
 - When the warning holds and you submit a prompt, the mod adds one note for Claude beside the
   prompt, at most once per 20 tool calls.
+- When more than 20 tool calls pass with no plan update and no prompt, the mod adds the same note
+  to the next tool result. The limit of once per 20 tool calls covers the prompt and the tool
+  result together. A note that the tool result refuses waits for the next prompt.
 - A message from another Claude session also gets the note, as in an orchestrated worker
   session. That note says that it is for the session itself and not for the sender, and that
   Claude must not reply about it. The limit of once per 20 tool calls covers both kinds of
