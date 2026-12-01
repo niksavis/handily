@@ -27,8 +27,9 @@ const PLUGIN = 'handily-filetree'
 const PANE = 'files'
 const SURFACES: readonly RenderSurface[] = ['terminal', 'desktop']
 const RULE_41 = '─'.repeat(41)
-const COLUMN_RULE_41 = `${'─'.repeat(33)} [ +/- ]`
+const COLUMN_RULE_41 = `${'─'.repeat(30)} [ i: +/- ]`
 const COLUMN_BUTTON = '[ +/- ]'
+const KEYED_COLUMN_BUTTON = '[ i: +/- ]'
 const CONTROLS = '[ work only ] {agent: all} [ refresh ]'
 const NOW_EMPTY = 'Now  nothing read or edited yet'
 
@@ -763,7 +764,7 @@ describe('the files tab, inline above the prompt', () => {
       const ui = await mountFiles($, surface, 'inline', 76)
       const lines = await screen(ui, 76)
       expect(lines).toEqual([
-        'Files  app · not a git repo{agent: all}  [ +/- ] [ refresh ]',
+        'Files  app · not a git repo{agent: all}  [ i: +/- ] [ r: refresh ]',
         inlineRow('i.md', '◦ main          1s'),
         inlineRow('a.md', '◦ main          9s'),
         inlineRow('b.md', '◦ main          8s'),
@@ -1168,7 +1169,7 @@ describe('git status: letters and counts', () => {
     const seen = gitWorld(on, GIT_APP, { kind: 'ok', stdout: APP_CHANGES })
     const ui = await openFiles($, seen, 'desktop', 'inline', 76)
     expect((await screen(ui, 76))[0]).toBe(
-      'Files  app · main ↑1 · 6 changed{agent: all}  [ +/- ] [ refresh ]',
+      'Files  app · main ↑1 · 6 changed{agent: all}  [ i: +/- ] [ r: refresh ]',
     )
     await ui.unmount()
   })
@@ -1910,8 +1911,8 @@ describe('marks: narrow docks and inline', () => {
       expect(lines).toContain('  M mocks.md           ✎')
       await ui.redraw({ ...paneProps('dock', 24), view: { agentId: SCOUT } })
       expect((await screen(ui, 24)).slice(2, 8)).toEqual([
-        '[ work only ]',
-        '[ refresh ]',
+        '[ v: work only ]',
+        '[ r: refresh ]',
         '{agent: scout}',
         'scout is in view, so',
         'only scout shows',
@@ -1928,7 +1929,9 @@ describe('marks: narrow docks and inline', () => {
       await touched($, seen)
       await ui.redraw(paneProps('inline', 76))
       const lines = await screen(ui, 76)
-      expect(lines[0]).toBe('Files  app · main ↑1 · 6 changed{agent: all}  [ +/- ] [ refresh ]')
+      expect(lines[0]).toBe(
+        'Files  app · main ↑1 · 6 changed{agent: all}  [ i: +/- ] [ r: refresh ]',
+      )
       expect(lines.slice(1)).toEqual([
         inlineRow('M docs/mocks.md', '✎ main +1       1s'),
         inlineRow('M docs/design.md', '◦ scout         3s'),
@@ -3663,7 +3666,7 @@ describe('the work view', () => {
       const ui = await mountSettled($, seen, surface, 'inline', 76)
       const lines = await screen(ui, 76)
       expect(lines).toEqual([
-        'Files  app · main · 8 changed{agent: all}  [ +/- ] [ refresh ]',
+        'Files  app · main · 8 changed{agent: all}  [ i: +/- ] [ r: refresh ]',
         inlineRow('M hooks/pane.tsx', '✎ main          4s'),
         inlineRow('D hooks/old-pane.tsx', '✎ f00dfeed      3m'),
         inlineRow('M docs/design.md', '◦ scout         2s'),
@@ -4193,17 +4196,17 @@ function taskScene(on: On, surface: RenderSurface) {
   return { seen, board, surface }
 }
 
-const TASK_CONTROLS = '{agent: all} [ refresh ]'
+const TASK_CONTROLS = '{agent: all} [ r: refresh ]'
 
 function taskControlsOn(surface: RenderSurface): string {
-  return surface === 'terminal' ? TASK_CONTROLS : `${TASK_CONTROLS} ${COLUMN_BUTTON}`
+  return surface === 'terminal' ? TASK_CONTROLS : `${TASK_CONTROLS} ${KEYED_COLUMN_BUTTON}`
 }
 
 function task2Screen(surface: RenderSurface): string[] {
   return [
     'Files  app · main ↑1 · 7 changed',
     UPSTREAM_LINE,
-    'Task 2  Write the tab mocks  [ clear ]',
+    'Task 2  Write the tab mocks  [ c: clear ]',
     taskControlsOn(surface),
     '✎ 1 edited · ◦ 2 read while task 2 ran',
     ruleOn(surface),
@@ -4283,7 +4286,7 @@ describe(TASK_FILES_CRITERION, () => {
       board.start(3)
       const ui = await taskTab($, seen, surface, 3)
       expect((await headerOf(ui)).slice(2)).toEqual([
-        'Task 3  Review the mocks  [ clear ]',
+        'Task 3  Review the mocks  [ c: clear ]',
         taskControlsOn(surface),
         'No file touched while task 3 ran.',
       ])
@@ -4291,7 +4294,7 @@ describe(TASK_FILES_CRITERION, () => {
       expect(await treeLines(ui)).toEqual([])
       await ui.unmount()
       const unknown = await taskTab($, seen, surface, 9)
-      expect((await headerOf(unknown))[2]).toBe('Task 9  [ clear ]')
+      expect((await headerOf(unknown))[2]).toBe('Task 9  [ c: clear ]')
       await unknown.unmount()
     })
   }
@@ -4590,7 +4593,7 @@ describe('the edits of the last turn: the button and the steps', () => {
         'Files  app · main ↑1 · 6 changed',
         UPSTREAM_LINE,
         ...controlsOn(surface, WORK_CONTROLS),
-        '[ last turn: 3 edits ]',
+        '[ l: last turn: 3 edits ]',
         'Now  2 agents',
       ])
       expect((await ui.find({ key: 'last-turn' }))?.props.hotkey).toBe('l')
@@ -4623,7 +4626,7 @@ describe('the edits of the last turn: the button and the steps', () => {
       await pressHotkey(ui, 'p')
       expect((await stepHead(ui))[0]).toBe('edit 2 of 3 · last turn · 3m')
       await pressHotkey(ui, 'b')
-      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ last turn: 3 edits ]')
+      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ l: last turn: 3 edits ]')
       await ui.unmount()
     })
 
@@ -4656,11 +4659,11 @@ describe('the edits of the last turn: the button and the steps', () => {
       const controls = controlsOn(surface, WORK_CONTROLS)
       expect((await headerOf(ui)).slice(2, 3 + controls.length)).toEqual([
         ...controls,
-        '[ last turn: no edits ]',
+        '[ l: last turn: no edits ]',
       ])
       await ui.press({ key: 'last-turn' })
       expect((await headerOf(ui)).slice(2 + controls.length, 4 + controls.length)).toEqual([
-        '[ last turn: no edits ]',
+        '[ l: last turn: no edits ]',
         BASH_NOTE,
       ])
       expect((await ui.find({ type: 'Text', text: BASH_NOTE }))?.props.dimColor).toBe(true)
@@ -4674,7 +4677,7 @@ describe('the edits of the last turn: the button and the steps', () => {
       await endTurnOf($)
       await write($, 'docs/filetree.md', NEW_FILE, SCOUT)
       await endTurnOf($, SCOUT)
-      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ last turn: 1 edit ]')
+      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ l: last turn: 1 edit ]')
       await ui.press({ key: 'last-turn' })
       expect((await stepHead(ui))[1]).toBe('hooks/pane.tsx  ✎ main · Edit · +2 -1')
       await endTurnOf($)
@@ -4703,7 +4706,7 @@ describe('the edits of the last turn: the button and the steps', () => {
       await ui.unmount()
     })
 
-    test(`in the step view no preview button is drawn, so the hotkey p presses the previous edit button, on the ${surface}`, async ($, on) => {
+    test(`in the step view no preview button is drawn, so the hotkey p presses the previous edit button, and each label shows its key at body 60 and drops it at body 24, on the ${surface}`, async ($, on) => {
       const { seen } = editScene(on)
       const ui = await workFiles($, seen, surface)
       await threeEdits($, seen)
@@ -4718,6 +4721,17 @@ describe('the edits of the last turn: the button and the steps', () => {
       ])
       await pressHotkey(ui, 'p')
       expect((await stepHead(ui))[0]).toBe('edit 1 of 3 · first · last turn · 4m')
+      const labels = async () =>
+        (await ui.findAll({ type: 'Button' })).map((button) => button.props.label)
+      await ui.redraw(paneProps('dock', 60))
+      expect(await labels()).toEqual(['b: back', 'p: prev', 'n: next', 'y: copy path'])
+      expect(await screen(ui, 60)).toContain('[ b: back ] [ p: prev ] [ n: next ] [ y: copy path ]')
+      await ui.redraw(paneProps('dock', 24))
+      expect(await labels()).toEqual(['back', 'prev', 'next', 'copy path'])
+      expect((await screen(ui, 24)).slice(1, 3)).toEqual([
+        '[ back ] [ prev ]',
+        '[ next ] [ copy path ]',
+      ])
       await ui.unmount()
     })
 
@@ -4831,7 +4845,9 @@ describe('the edits of the last turn: one edit', () => {
       await write($, 'docs/big.md', big.join('\n'))
       for (let index = 1; index < 52; index += 1) await edit($, `hooks/a${String(index)}.ts`)
       await endTurnOf($)
-      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ last turn: 52 edits ]')
+      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe(
+        '[ l: last turn: 52 edits ]',
+      )
       await ui.press({ key: 'last-turn' })
       expect((await screen(ui)).slice(2)).toEqual([
         'edit 1 of 50 · first 50 kept · 0s',
@@ -4857,12 +4873,12 @@ describe('the edits of the last turn: widths', () => {
       const { seen } = editScene(on)
       const ui = await workFiles($, seen, surface, 30)
       await threeEdits($, seen)
-      expect((await headerOf(ui, 30)).includes('[ last turn: 3 edits ]')).toBe(true)
+      expect((await headerOf(ui, 30)).includes('[ l: last turn: 3 edits ]')).toBe(true)
       await ui.press({ key: 'last-turn' })
       expect(await screen(ui, 30)).toEqual([
         'Files  app · main ↑1 · 6 chan…',
-        '[ back ] [ prev ] [ next ]',
-        '[ copy path ]',
+        '[ b: back ] [ p: prev ]',
+        '[ n: next ] [ y: copy path ]',
         'edit 1 of 3 · first · 4m',
         'hooks/pane.tsx  ✎ main +2 -1',
         '─'.repeat(30),
@@ -4988,7 +5004,7 @@ describe('the edits of the last turn: review repairs', () => {
       await edit($, 'hooks/pane.tsx')
       await endTurnOf($)
       expect((await stepHead(ui, 30)).slice(0, 4)).toEqual([
-        '[ copy path ]',
+        '[ n: next ] [ y: copy path ]',
         'edit 1 of 3 · first · 4m',
         'a newer turn ended',
         '[ newest ]',
@@ -5865,10 +5881,14 @@ async function buttonText(ui: Found, key: string): Promise<string> {
 
 async function columnTo(ui: Viewed & { findAll: Mounted['findAll'] }, label: string) {
   for (let press = 0; press < 4; press += 1) {
-    if ((await ui.find({ key: 'column' }))?.props.label === label) return
+    if (isColumnLabel((await ui.find({ key: 'column' }))?.props.label, label)) return
     await pressHotkey(ui, 'i')
   }
-  expect((await ui.find({ key: 'column' }))?.props.label).toBe(label)
+  expect(isColumnLabel((await ui.find({ key: 'column' }))?.props.label, label)).toBe(true)
+}
+
+function isColumnLabel(shown: unknown, label: string): boolean {
+  return shown === label || shown === `i: ${label}`
 }
 
 function atEdge(name: string, value: string, columns = 41): string {
@@ -6121,15 +6141,16 @@ describe('parity: the focused row band', () => {
 describe('parity: the right column', () => {
   for (const surface of SURFACES) {
     test(`the column button and i cycle +/-, date, size and lines, the choice lasts for the session, and dates read HH:MM today, MM-DD this year and the year before that, on the ${surface}`, async ($, on) => {
+      const shown = (label: string) => (surface === 'terminal' ? `i: ${label}` : label)
       const seen = parityWorld(on)
       const ui = await openFiles($, seen, surface)
       await ui.press({ key: 'open:docs' })
       const button = await ui.find({ key: 'column' })
-      expect([button?.props.label, button?.props.hotkey]).toEqual(['+/-', 'i'])
+      expect([button?.props.label, button?.props.hotkey]).toEqual([shown('+/-'), 'i'])
       expect(await screen(ui)).toContain(surface === 'terminal' ? COLUMN_RULE_41 : COLUMN_BUTTON)
       await ui.press({ key: 'column' })
       await settledFacts(seen)
-      expect((await ui.find({ key: 'column' }))?.props.label).toBe('date')
+      expect((await ui.find({ key: 'column' }))?.props.label).toBe(shown('date'))
       expect(await treeLines(ui)).toEqual([
         '▸ build/  ignored',
         '▾ docs/  M2',
@@ -6150,7 +6171,7 @@ describe('parity: the right column', () => {
       expect((await propsOf(ui, '13:58')).dimColor).toBe(true)
       await pressHotkey(ui, 'i')
       await settledFacts(seen)
-      expect((await ui.find({ key: 'column' }))?.props.label).toBe('size')
+      expect((await ui.find({ key: 'column' }))?.props.label).toBe(shown('size'))
       const sizes = await treeLines(ui)
       expect(sizes.slice(2, 8)).toEqual([
         atEdge('  M design.md', '84K'),
@@ -6162,11 +6183,11 @@ describe('parity: the right column', () => {
       ])
       await ui.unmount()
       const again = await mountSettled($, seen, surface)
-      expect((await again.find({ key: 'column' }))?.props.label).toBe('size')
+      expect((await again.find({ key: 'column' }))?.props.label).toBe(shown('size'))
       await pressHotkey(again, 'i')
-      expect((await again.find({ key: 'column' }))?.props.label).toBe('lines')
+      expect((await again.find({ key: 'column' }))?.props.label).toBe(shown('lines'))
       await pressHotkey(again, 'i')
-      expect((await again.find({ key: 'column' }))?.props.label).toBe('+/-')
+      expect((await again.find({ key: 'column' }))?.props.label).toBe(shown('+/-'))
       await again.unmount()
     })
 

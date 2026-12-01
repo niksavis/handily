@@ -4654,8 +4654,8 @@ docs/design.md section 4.11.
 ╭─────────────────────────────────────────✕─╮
 │ this session  this machine  [files]       │  (engine tab row)
 │ Files  app · main ↑1 · 6 changed          │
-│ Task 2  Write the tab mocks  [ clear ]    │
-│ {agent: all} [ refresh ]                  │
+│ Task 2  Write the tab mocks  [ c: clear ] │
+│ {agent: all} [ r: refresh ]               │
 │ ✎ 2 edited · ◦ 5 read while task 2 ran    │
 │ ───────────────────────────────────────── │
 │ ▾ docs/  M2               ✎ main       1m │
@@ -4670,10 +4670,10 @@ docs/design.md section 4.11.
 #### 10.9c A task with no file touched, and a subagent task
 
 ```text
-│ Task 3  Review the mocks  [ clear ]       │
+│ Task 3  Review the mocks  [ c: clear ]    │
 │ ~No file touched while task 3 ran.~       │
 │                                           │
-│ Task scout 2  Map the hooks  [ clear ]    │
+│ Task scout 2  Map the hooks  [ c: clear ] │
 │ ◦ 9 read while scout ran task 2           │
 ```
 
@@ -4725,7 +4725,7 @@ Changed in the build, each against the approved text:
 │ this session  this machine  [files]       │  (engine tab row)
 │ Files  app · main ↑1 · 6 changed          │
 │ [ all files ] {agent: all} [ refresh ]    │
-│ [ last turn: 3 edits ]                    │  NEW, hotkey l
+│ [ l: last turn: 3 edits ]                 │  NEW, hotkey l
 │ Now  2 agents                             │
 │ ✎ main      hooks/pane.tsx             4s │
 │ ◦ scout     docs/design.md             2s │
@@ -4823,7 +4823,7 @@ Changed in the build, each against the approved text:
 │ [ all files ] shows the whole tree.       │
 │                                           │
 │ [ all files ] {agent: all} [ refresh ]    │  a turn ended with no Edit or Write
-│ [ last turn: no edits ]                   │
+│ [ l: last turn: no edits ]                │
 │ edits by Bash commands are not listed     │  dim, under the button once pressed
 │ Now  nothing read or edited yet           │
 ╰───────────────────────────────────────────╯
@@ -4835,8 +4835,8 @@ Changed in the build, each against the approved text:
 ╭──────────────────────────────✕─╮
 │ this session  this machi…  [f… │  (engine tab row, cut by the engine)
 │ Files  app · main ↑1 · 6 chan… │
-│ [ back ] [ prev ] [ next ]     │
-│ [ copy path ]                  │
+│ [ b: back ] [ p: prev ]        │
+│ [ n: next ] [ y: copy path ]   │
 │ edit 1 of 3 · first · 4m       │
 │ hooks/pane.tsx  ✎ main +2 -1   │
 │ ────────────────────────────── │
@@ -6845,7 +6845,7 @@ These mocks include the screenshot findings recorded on handily-ntinw:
 │ Now  2 agents                             │
 │ ✎ main      hooks/pane.tsx            now │  "now": a call on it runs
 │ ◦ scout     docs/design.md             2s │
-│ ───────────────────────────────── [ +/- ] │  NEW column button, hotkey i
+│ ────────────────────────────── [ i: +/- ] │  NEW column button, hotkey i
 │ ▾ docs/  M2 ?1     +16 -4                 │  NEW open folder: no mark, no age; name warning
 │   M design.md       +4 -1 ◦ scout      2s │
 │   M mocks.md       +12 -3 ✎ main +1    1m │
@@ -6881,7 +6881,7 @@ Colours:
 │ Now  2 agents                             │
 │ Ⓔ main      hooks/pane.tsx            now │
 │ Ⓡ scout     docs/design.md             2s │
-│ ───────────────────────────────── [ +/- ] │
+│ ────────────────────────────── [ i: +/- ] │
 │ ▾ ⓕ docs/  M2 ?1     +16 -4               │  NEW chevron = open or shut; icon in the folder colour
 │   M Ⓚ design.md     +4 -1 Ⓡ scout      2s │  NEW type icon after the git letter, type colour
 │   M Ⓚ mocks.md     +12 -3 Ⓔ main +1    1m │
@@ -6915,7 +6915,7 @@ Colours:
 │ upstream origin/main                      │
 │ [ work only ] {agent: all} [ refresh ]    │
 │ Now  nothing read or edited yet           │
-│ ──────────────────────────────── [ date ] │  button pressed once: +/- -> date
+│ ───────────────────────────── [ i: date ] │  button pressed once: +/- -> date
 │ ▸ Ⓕ .git/  not listed                     │  name dim (not listed, as today)
 │ ▸ Ⓕ node_modules/  not listed             │
 │ ▸ Ⓕ dist/  ignored                        │  NEW "ignored", dim; a plain folder colour is not drawn on it
@@ -6944,13 +6944,13 @@ Colours:
 
 ```text
 ╭─────────────────────────────────────────✕─╮
-│ ──────────────────────────────── [ size ] │  second press
+│ ───────────────────────────── [ i: size ] │  second press
 │ ▾ ⓕ docs/  M2 ?1                          │
 │   M Ⓚ design.md                       84K │
 │   ? Ⓚ filetree.md                    3.1K │
 │   M Ⓚ mocks.md                       412K │
 │     Ⓘ diagram.png                    1.2M │  size: B, K, M, G, 1 decimal under 10
-│ ─────────────────────────────── [ lines ] │  third press; a fourth goes back to +/-
+│ ──────────────────────────── [ i: lines ] │  third press; a fourth goes back to +/-
 │ ▾ ⓕ docs/  M2 ?1                          │
 │   M Ⓚ design.md                     1,525 │
 │   ? Ⓚ filetree.md                      88 │
@@ -6974,7 +6974,7 @@ Colours: values dim. Folders show no date, size or lines; only `+/-` sums folder
 │ ✎ main      src/gen/very/long/pa…     now │
 │ ◦ scout     docs/a-very-long-name…     2s │
 │ [ +3 more agents ]                        │
-│ ───────────────────────────────── [ +/- ] │
+│ ────────────────────────────── [ i: +/- ] │
 │ ▾ src…/  M999+ ?40 D8 +9.9k -8.1k         │  counts over 9,999 shorten, as F3
 │   M aaaaaaaaaaaaaaa… +999 -12 ✎ main  now │  a name is cut first, never the age
 │   ▸ gen/  ?1,201          ◦ scout      4m │  a closed folder: mark and age
@@ -6992,7 +6992,7 @@ Colours: as K and F3.
 │ git status failed: timed out. [ retry ]   │  as F4/10.5e; letters and colours of git wait
 │ [ all files ] {agent: all} [ refresh ]    │
 │ Now  nothing read or edited yet           │
-│ ──────────────────────────────── [ date ] │
+│ ───────────────────────────── [ i: date ] │
 │ ▾ docs/                                   │
 │     design.md                           ? │  stat failed: "?", dim; opened, the row says why
 │     mocks.md                        10-27 │
@@ -7009,7 +7009,7 @@ If the `--ignored` status fails, nothing dims, the tree stays, and the debug log
 │ Files  app · main · clean                 │
 │ [ all files ] {agent: all} [ refresh ]    │
 │ Now  nothing read or edited yet           │
-│ ───────────────────────────────── [ +/- ] │  shown, so the choice can be made before a change
+│ ────────────────────────────── [ i: +/- ] │  shown, so the choice can be made before a change
 │ No changed or touched files.              │
 │ [ all files ] shows the whole tree.       │
 ╰───────────────────────────────────────────╯
