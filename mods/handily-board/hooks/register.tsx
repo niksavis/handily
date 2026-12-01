@@ -2398,7 +2398,7 @@ async function noteDueTasks($: EngineInterface, cue: PersonCue, words: PersonWor
   if (cue.noteAt !== undefined && cue.calls - cue.noteAt < DUE_NOTE_CALLS) return
   const due = dueTasks(await readList(hostOf($)), words)
   if (due.length === 0) return
-  const deny = await appendNote($, [dueNoteText(due)])
+  const deny = await appendNote($, [dueNoteText(due, words)])
   if (deny !== undefined) {
     $.ui.log(`handily-board: the due note was not sent: ${deny}`, { to: 'debug' })
     return

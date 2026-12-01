@@ -1,5 +1,13 @@
 import type { BoardCallRow, BoardList, BoardTask } from '../types'
-import { type KeptPrompt, type PersonWords, type TaskHold, type TaskHoldBy, andText } from './chat'
+import {
+  type KeptPrompt,
+  type PersonWords,
+  type PromptsView,
+  type TaskHold,
+  type TaskHoldBy,
+  andText,
+  promptsAfterAsk,
+} from './chat'
 import { type TaskHost, readList, taskNumber, isTaskNumber } from './commands'
 import { maskedCredentials } from './credentials'
 import { closeIdRefusal, isClosedByClaude, lineRefusal, openForPerson } from './for-you'
@@ -64,13 +72,19 @@ function kindOf(task: BoardTask): string {
   return task.kind ?? 'do'
 }
 
-function namedTask(task: BoardTask): string {
-  return `${String(task.id)} (${kindOf(task)}) ${quoted(task.title)}`
+function promptCountText(view: PromptsView, task: BoardTask): string {
+  const count = promptsAfterAsk(view, task)
+  if (count === undefined) return ''
+  return `, ${String(count)} ${count === 1 ? 'prompt' : 'prompts'} since you asked`
 }
 
-export function dueNoteText(tasks: readonly BoardTask[]): string {
+function namedTask(view: PromptsView, task: BoardTask): string {
+  return `${String(task.id)} (${kindOf(task)}${promptCountText(view, task)}) ${quoted(task.title)}`
+}
+
+export function dueNoteText(tasks: readonly BoardTask[], view: PromptsView): string {
   const isOne = tasks.length === 1
-  const named = tasks.map(namedTask).join('; ')
+  const named = tasks.map((task) => namedTask(view, task)).join('; ')
   const head = isOne ? `Task ${named} is due` : `Tasks ${named} are due`
   const ids = andText(tasks.map((task) => task.id))
   const close = isOne
