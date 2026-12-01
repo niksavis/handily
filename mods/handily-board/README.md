@@ -181,6 +181,7 @@ You can press every button on both panes with the keyboard alone. A live check o
 | Tab, Shift+Tab             | Moves the focus to the next or the previous button, in reading order                                                        |
 | Enter                      | Presses the button that has the focus                                                                                       |
 | Esc                        | Gives the keyboard back to the prompt. The board stays open                                                                 |
+| Ctrl-C                     | Gives the keyboard back to the prompt, as Esc does. The board stays open                                                    |
 | `f`, `s`, `o`              | Shows or hides the last 5 checks of the file, shell or other family                                                         |
 | `1` to `5`                 | Opens or closes the agent with that digit                                                                                   |
 | `6` to `9`                 | Presses the recommended button of an open task for you, top to bottom. The label shows the key, such as `6: ★ SQLite`       |
@@ -223,6 +224,11 @@ You can press every button on both panes with the keyboard alone. A live check o
   the buttons come in reading order, and `/board` asks for the keyboard with `focus` only. The
   live check covered the terminal. The desktop app was not checked live.
 
+- One Ctrl-C while a board pane holds the keyboard gives the keyboard back to the prompt, as Esc
+  does. The board stays open. The inverted focus mark can stay on the button until the pane draws
+  again. A live check in tmux on Claude Code 2.1.333 measured this with no turn running
+  (handily-wch3o5). Ctrl-C during a turn was not measured.
+
 ## Mouse
 
 A click on a board button or on the `Add a task` input can miss. Claude Code drops a mouse
@@ -239,6 +245,22 @@ fix this. The cause is in Claude Code, not in the board or in herdr.
 - Hold the mouse still while you click.
 - Or use the keyboard: give the keyboard to the board, then press Tab to reach the button and
   Enter to press it. See [Keyboard](#keyboard).
+
+### Select text
+
+Claude Code captures the mouse in its fullscreen view, also when no board is open. A live check in
+tmux on Claude Code 2.1.333 measured the capture before and after `/board` (handily-wch3o5). So a
+drag goes to Claude Code, not to the selection of your terminal. The board cannot change this.
+
+- The Claude Code fullscreen documentation says that a drag selects text in the conversation, and
+  that Claude Code copies it to the clipboard when you release the mouse. Copy on select in
+  `/config` turns the copy off. A drag on a board pane was not measured.
+- To use the selection of your terminal, hold a key while you drag. The same documentation names
+  `Shift` for most terminals, `Option` in iTerm2 and `Fn` in Terminal.app.
+- To stop the capture, start Claude Code with `CLAUDE_CODE_DISABLE_MOUSE=1`. Your terminal then
+  selects text itself, and Claude Code gets no clicks, so a click presses no board button. Press
+  the buttons with the keyboard. See [Keyboard](#keyboard). The live check measured that this
+  variable turns the capture off.
 
 ## What Claude gets
 
