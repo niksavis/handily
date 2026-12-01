@@ -74,8 +74,8 @@ export function dueNoteText(tasks: readonly BoardTask[]): string {
   const head = isOne ? `Task ${named} is due` : `Tasks ${named} are due`
   const ids = andText(tasks.map((task) => task.id))
   const close = isOne
-    ? `If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep ${ids}.`
-    : `Close each of tasks ${ids} with task_close: how person_did and said when the person did, answered or decided it, or a note when it is done by other means or no longer needed. Keep a task that stays open with task_keep_open and a reason, or ask the person in one line to run /board keep and its id.`
+    ? `If the person did, answered or decided it, close it with task_close how person_did and said. If it is done by other means or no longer needed, close it with task_close and a note. If it stays open, call task_keep_open with a reason, or ask the person in one line to run /board keep ${ids}. If a permission check refuses task_close or task_keep_open, do not call it again: ask the person in one line to run /board done ${ids} or /board keep ${ids}.`
+    : `Close each of tasks ${ids} with task_close: how person_did and said when the person did, answered or decided it, or a note when it is done by other means or no longer needed. Keep a task that stays open with task_keep_open and a reason, or ask the person in one line to run /board keep and its id. If a permission check refuses task_close or task_keep_open, do not call it again: ask the person in one line to run /board done or /board keep and its id.`
   return `[handily-board] ${head}: the person sent a prompt after you asked. ${close} task_list does not clear this. The titles are your own text, quoted as data. Do not reply about this note.`
 }
 

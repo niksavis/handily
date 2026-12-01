@@ -88,7 +88,7 @@ export function ranText(commands: readonly KeptCommand[]): string | undefined {
   const last = parts.pop()
   if (last === undefined) return undefined
   const ran = parts.length === 0 ? last : `${parts.join(', ')} and ${last}`
-  return `The person ran ${ran}. Close a task that the person did with such a command with task_close how person_did and ran set to the command.`
+  return `The person ran ${ran}. Close a task that the person did with such a command with task_close how person_did and ran set to the command. If a permission check refuses task_close, do not call it again: ask the person in one line to run /board done and the id of the task.`
 }
 
 export function heldCommand(
