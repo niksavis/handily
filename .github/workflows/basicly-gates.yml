@@ -98,7 +98,7 @@ jobs:
         run: node scripts/mods.mjs test-scripts
 
   mod-tests:
-    name: mod tests ${{ matrix.shard }} of 6 on ${{ matrix.engine }} Claude Code
+    name: mod tests ${{ matrix.shard }} of 8 on ${{ matrix.engine }} Claude Code
     runs-on: ubuntu-latest
     env:
       CLAUDE_CODE_PACKAGE: ${{ matrix.engine == 'newest' && '@anthropic-ai/claude-code@latest' || '@anthropic-ai/claude-code@2.1.332' }}
@@ -106,7 +106,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [pinned, newest]
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
         exclude:
           - engine: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'newest' || 'none' }}
     steps:
@@ -126,7 +126,7 @@ jobs:
         shell: bash
         run: claude --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the mod tests of this shard
-        run: node scripts/mods.mjs test --shard ${{ matrix.shard }}/6
+        run: node scripts/mods.mjs test --shard ${{ matrix.shard }}/8
 
   mods-newest:
     name: mods on newest Claude Code

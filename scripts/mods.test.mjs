@@ -1983,14 +1983,14 @@ test('validate refuses a test file of a mod with no stored test time by name and
   assert.deepEqual(timesLine(runShardGate(repo, bin, ['validate'])), [])
 })
 
-test('the shard plan of scripts/test-times.json costs its slowest of 6 shards at most 1.1 times the mean shard at 2 files of one mod at once, as CI measured', () => {
+test('the shard plan of scripts/test-times.json costs its slowest of 8 shards at most 1.1 times the mean shard at 2 files of one mod at once, as CI measured', () => {
   const times = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'test-times.json'), 'utf8'))
   const items = Object.entries(times).map(([key, weight]) => ({
     key,
     mod: { name: key.split('/')[0] },
     weight,
   }))
-  const costs = planShards(items, 6).map((shard) => shardCost(shard, 2))
+  const costs = planShards(items, 8).map((shard) => shardCost(shard, 2))
   const mean = costs.reduce((sum, cost) => sum + cost, 0) / costs.length
   assert.ok(Math.max(...costs) <= mean * 1.1, costs.map((cost) => Math.round(cost)).join(', '))
 })
