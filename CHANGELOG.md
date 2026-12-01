@@ -6,6 +6,24 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.50.0 - 2026-12-01
+
+The this session pane shows its keys with `h`, and every key row names how to reach the pane.
+
+### Added
+
+- **The this session pane shows its keys with `h`.** On the terminal the pane ends with a key
+  row under the Add input. While the pane holds the keyboard, the row is the `h: keys` button.
+  The key `h`, or a press on it, shows or hides the list of the pane keys. While the keyboard
+  stays at the prompt, the row reads `keys: ctrl+x tab, then h`. The desktop draws no key row,
+  and `/board keys` prints the keys there. (handily-dr5989)
+
+### Changed
+
+- **The history pane names its keys when it does not hold the keyboard.** While the keyboard
+  stays at the prompt, the footer of the history pane reads `keys: ctrl+x tab, then h` in place
+  of the `h: keys` button, as mock 26.1 shows. (handily-2f4wd2)
+
 ## handily-board 0.49.0 - 2026-11-30
 
 The history pane shows its keys, and /board history names the text form on the desktop.
