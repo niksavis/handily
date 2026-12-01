@@ -122,12 +122,18 @@ export function countPrompt(words: PersonWords, list: BoardList): void {
   words.prompts += 1
 }
 
+export function promptsAfterAsk(view: PromptsView, task: BoardTask): number | undefined {
+  const asked = view.asks.get(task.id)
+  if (asked === undefined || view.prompts <= asked) return undefined
+  return view.prompts - asked
+}
+
 export function promptsSince(view: PromptsView, task: BoardTask): PromptsSince | undefined {
   if (task.kind === 'decide') return undefined
-  const asked = view.asks.get(task.id)
+  const count = promptsAfterAsk(view, task)
   const last = view.kept.findLast((one) => isSince(one, task))
-  if (asked === undefined || last === undefined || view.prompts <= asked) return undefined
-  return { count: view.prompts - asked, last }
+  if (count === undefined || last === undefined) return undefined
+  return { count, last }
 }
 
 function saidLine(text: string, option: string): string {
