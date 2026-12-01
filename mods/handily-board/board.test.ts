@@ -2765,10 +2765,9 @@ describe('the plan note at prompt submit', () => {
       await readsOf($, 20)
       const dropped = await submit($, 'drop me')
       expect(dropped.drop).toBe('a hook refused the prompt')
-      await readsOf($, 1)
       await submit($, 'go on')
       expect(rows).toEqual([
-        { text: 'go on', context: [expect.stringContaining('after 21 tool calls of yours')] },
+        { text: 'go on', context: [expect.stringContaining('after 20 tool calls of yours')] },
       ])
     },
   )
@@ -2878,12 +2877,91 @@ describe('the plan note at prompt submit', () => {
       world(on, { hasOwnPromptHook: true })
       const rows = submitted(on)
       await start($)
-      await readsOf($, 45)
+      await readsOf($, 20)
       await submit($, 'go on')
       expect(rows.map((row) => row.context)).toEqual([
         [
-          '[handily-board] The person sees an empty task list on the board, after 45 tool calls of yours. Add your plan with task_add, one task for each step, and keep it current with task_update: in_progress when you start a task, completed when it is done.',
+          '[handily-board] The person sees an empty task list on the board, after 20 tool calls of yours. Add your plan with task_add, one task for each step, and keep it current with task_update: in_progress when you start a task, completed when it is done.',
         ],
+      ])
+    },
+  )
+
+  function appendedTexts(session: ReturnType<typeof mock.session>): unknown[] {
+    return session.appended().flatMap((row) => row.message.content)
+  }
+
+  function textPart(text: string) {
+    return { type: 'text', text: expect.stringContaining(text) as unknown }
+  }
+
+  const EMPTY_NOTE = '[handily-board] The person sees an empty task list on the board, after'
+
+  test(
+    'with 20 tool calls and no prompt the result of the next call carries the plan note once, and a prompt in the same 20 calls carries none',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      const session = mock.session(on)
+      const rows = submitted(on)
+      await start($)
+      await $.tool.call({ tool: TOOL_LIST })
+      await readsOf($, 20)
+      expect(appendedTexts(session)).toEqual([])
+      await readsOf($, 1)
+      expect(appendedTexts(session)).toEqual([
+        {
+          type: 'text',
+          text: '[handily-board] The person sees an empty task list on the board, after 21 tool calls of yours. Add your plan with task_add, one task for each step, and keep it current with task_update: in_progress when you start a task, completed when it is done.',
+        },
+      ])
+      await readsOf($, 5)
+      await submit($, 'go on')
+      expect(rows.map((row) => row.context)).toEqual([[]])
+      await readsOf($, 15)
+      expect(appendedTexts(session)).toHaveLength(1)
+      await readsOf($, 1)
+      expect(appendedTexts(session).at(-1)).toEqual(
+        textPart(`${EMPTY_NOTE} 42 tool calls of yours.`),
+      )
+    },
+  )
+
+  test(
+    'a prompt that carries the plan note uses up its 20 calls, so the tool results carry none until call 41',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      const session = mock.session(on)
+      const rows = submitted(on)
+      await start($)
+      await readsOf($, 20)
+      await submit($, 'go on')
+      expect(rows.map((row) => row.context)).toEqual([
+        [expect.stringContaining(`${EMPTY_NOTE} 20 tool calls`)],
+      ])
+      await readsOf($, 20)
+      expect(appendedTexts(session)).toEqual([])
+      await readsOf($, 1)
+      expect(appendedTexts(session)).toEqual([textPart(`${EMPTY_NOTE} 41 tool calls`)])
+    },
+  )
+
+  test(
+    'a plan note that the tool result append refuses waits for the next prompt',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      mock.session(on)
+      on('session.append', { door: 'note' }, () => ({
+        deny: 'a hook of the test refused the note',
+      }))
+      const rows = submitted(on)
+      await start($)
+      await readsOf($, 21)
+      await submit($, 'go on')
+      expect(rows.map((row) => row.context)).toEqual([
+        [expect.stringContaining(`${EMPTY_NOTE} 21 tool calls`)],
       ])
     },
   )

@@ -52,6 +52,7 @@ import {
   EMPTY_ACTIVITY,
   elapsedText,
   isNoteDue,
+  isResultNoteDue,
   isTaskTool,
   type NoteReader,
   planLag,
@@ -2405,10 +2406,24 @@ async function noteDueTasks($: EngineInterface, cue: PersonCue, words: PersonWor
   cue.noteAt = cue.calls
 }
 
+async function notePlanWithResult($: EngineInterface): Promise<void> {
+  const { value: activity = EMPTY_ACTIVITY } = await $.state.get(ACTIVITY)
+  if (!isResultNoteDue(activity)) return
+  const list = await readList(hostOf($))
+  const plan = planNote(activity.sincePlan, ownList(list).tasks.length > 0, 'person')
+  const deny = await appendNote($, [plan])
+  if (deny !== undefined) {
+    $.ui.log(`handily-board: the plan note waits for the next prompt: ${deny}`, { to: 'debug' })
+    return
+  }
+  await recordNote($, activity.sincePlan)
+}
+
 async function noteAfterMainCall($: EngineInterface, cue: PersonCue, words: PersonWords) {
   try {
     await tellWithResult($)
     await noteDueTasks($, cue, words)
+    await notePlanWithResult($)
   } catch (error) {
     $.ui.log(`handily-board: no note with the tool result: ${String(error)}`, { to: 'debug' })
   }

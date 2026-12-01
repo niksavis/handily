@@ -149,6 +149,11 @@ export function isNoteDue(activity: BoardActivity): boolean {
   return activity.noteAt === null || activity.sincePlan - activity.noteAt >= PLAN_WARNING_CALLS
 }
 
+export function isResultNoteDue(activity: BoardActivity): boolean {
+  if (activity.sincePlan <= PLAN_WARNING_CALLS) return false
+  return activity.noteAt === null || activity.sincePlan - activity.noteAt > PLAN_WARNING_CALLS
+}
+
 export const RESUME_NOTE =
   '[handily-board] This session was resumed, and the board starts a resumed session with an empty task list. Task ids from before the resume are gone: add your plan again with task_add before you call task_update or task_move.'
 
