@@ -765,6 +765,8 @@ type HistoryView = {
   isKeysShown: boolean
 }
 
+const boardKeys = { isShown: false }
+
 const historyView: HistoryView = {
   read: undefined,
   at: 0,
@@ -3307,6 +3309,18 @@ export const register: Register = (on, options) => {
       surface: e.surface,
       signals: await drawnSignals($, e.surface),
       palette: await shownPalette($, e.surface),
+      ...(e.surface === 'terminal'
+        ? {
+            keyRow: {
+              isFocused: e.props.isFocused,
+              isShown: boardKeys.isShown,
+              toggle: () => {
+                boardKeys.isShown = !boardKeys.isShown
+                $.ui.invalidate('ui.render')
+              },
+            },
+          }
+        : {}),
     }
     const keeps = {
       failures,

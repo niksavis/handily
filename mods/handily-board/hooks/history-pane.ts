@@ -19,7 +19,7 @@ import {
   took,
 } from './history-read'
 import { GLYPH_SETS } from './glyphs'
-import { HISTORY_PANE_KEYS } from './keys'
+import { HISTORY_PANE_KEYS, KEYS_HOTKEY, UNFOCUSED_KEYS } from './keys'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
 
 export const HISTORY_PANE_ROWS = 20
@@ -27,9 +27,7 @@ const PROJECT_WIDTH = 9
 const MIN_COLUMNS = 20
 const DETAIL_INDENT = '    '
 const MORE_HOTKEY = 'm'
-const KEYS_HOTKEY = 'h'
 const KEYS_PREFIX = `${KEYS_HOTKEY}: `
-export const UNFOCUSED_KEYS = `keys: ctrl+x tab, then ${KEYS_HOTKEY}`
 export const HISTORY_NARROW_BELOW = 41
 export const HISTORY_TEXT_HINT = '/board history text prints the rows.'
 export const HISTORY_NEEDS_TERMINAL = `The history needs the terminal in version 1. ${HISTORY_TEXT_HINT}`

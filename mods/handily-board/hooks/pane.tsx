@@ -114,12 +114,22 @@ import {
   sessionStateParts,
 } from './session'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
+import { BOARD_PANE_KEYS, KEYS_HOTKEY, UNFOCUSED_KEYS } from './keys'
 
 const DONE_GROUP = 'group:done'
 const ITEMS_GROUP = 'group:items'
 const AUTHOR_COLOR: ThemeKey = 'suggestion'
 
+export type KeyRow = {
+  isFocused: boolean | undefined
+  isShown: boolean
+  toggle: () => void
+}
+
+export const BOARD_KEYS_KEY = 'board:keys'
+
 export type PaneElements = {
+  keyRow?: KeyRow
   Box: ElementConstructor<BoxProps>
   Text: ElementConstructor<TextProps>
   Button: ElementConstructor<ButtonProps>
@@ -797,6 +807,33 @@ function drawTracker(
   ]
 }
 
+function drawKeyRow(elements: PaneElements): RenderElement[] {
+  const { keyRow, Text, Button, bodyColumns } = elements
+  if (keyRow === undefined) return []
+  if (keyRow.isFocused === false) {
+    return [Text({ dimColor: true, children: fitted(UNFOCUSED_KEYS, bodyColumns) })]
+  }
+  const list = keyRow.isShown
+    ? [
+        Text({ bold: true, children: fitted('Keys', bodyColumns) }),
+        ...BOARD_PANE_KEYS.map(([key, effect]) =>
+          Text({ dimColor: true, children: fitted(`${key}: ${effect}`, bodyColumns) }),
+        ),
+      ]
+    : []
+  return [
+    ...list,
+    Button({
+      key: BOARD_KEYS_KEY,
+      label: 'keys',
+      hotkey: KEYS_HOTKEY,
+      plain: true,
+      dimColor: true,
+      onPress: keyRow.toggle,
+    }),
+  ]
+}
+
 function drawFooter(elements: PaneElements, host: TaskHost, act: Act): RenderElement {
   const { Text, Input } = elements
   return Input
@@ -1139,6 +1176,7 @@ export async function drawPane(
       ...drawLog(elements, log),
       Text({ children: ' ' }),
       drawFooter(elements, host, act),
+      ...drawKeyRow(elements),
     ],
   })
 }

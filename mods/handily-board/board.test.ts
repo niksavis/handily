@@ -8,6 +8,8 @@ import {
   type Mounted,
   type Plugin,
 } from 'claude-code/testing'
+import { BOARD_PANE_KEYS, UNFOCUSED_KEYS } from './hooks/keys'
+import { BOARD_KEYS_KEY } from './hooks/pane'
 import { displayWidth } from './hooks/width'
 import { agentInfo } from './fixtures/agent-info'
 import {
@@ -2239,6 +2241,7 @@ describe('the pane follows the work', () => {
         '────────────────────────────────────────────',
         '',
         '[ Add a task ][Add]',
+        'keys: ctrl+x tab, then h',
       ])
       await seen.clock.advance(MINUTE)
       await bash($, 'npm test')
@@ -2308,6 +2311,7 @@ describe('the pane follows the work', () => {
               '[ +1 done ]',
               '',
               '[ Add a task ][Add]',
+              'keys: ctrl+x tab, then h',
             ],
             [
               'Tasks  ▰▰▱ 1/3 · ▶1 ○1 · 7m',
@@ -2386,6 +2390,7 @@ describe('the pane follows the work', () => {
         '────────────────────────────────────────────',
         '',
         '[ Add a task ][Add]',
+        'keys: ctrl+x tab, then h',
       ])
       const now = texts(await rowOf(ui, 'now'))[0]
       expect([now?.text, now?.props.color]).toEqual(['▶ ', 'claude'])
@@ -2477,6 +2482,7 @@ describe('the pane follows the work', () => {
         '────────────────────────────────────────────',
         '',
         '[ Add a task ][Add]',
+        'keys: ctrl+x tab, then h',
       ])
       expect(
         (await ui.find({ key: 'plan-warning' }))?.children.map(
@@ -3640,12 +3646,49 @@ describe(SESSION_TAB_CRITERION, () => {
         for (const surface of SURFACES) {
           const ui = await mountTab($, surface, PANE, placement, columns)
           const expected = surface === 'terminal' && framed !== undefined ? framed : lines
-          expect(await screen(ui, columns)).toEqual(expected)
+          expect(await screen(ui, columns)).toEqual(
+            bySurface(surface, [...expected, UNFOCUSED_KEYS], expected),
+          )
           await ui.unmount()
         }
       },
     )
   }
+
+  test(
+    'with the keyboard, h shows and hides the board keys under the Add input; without it, the last row names ctrl+x tab, then h; the desktop draws neither',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      await start($)
+      await mockWork($, seen)
+      const pane = await mountTab($, 'terminal', PANE, 'dock', 41, true)
+      const closed = unframed(await screen(pane, 41))
+      expect(closed.slice(-2)).toEqual(['[ Add a task ][Add]', 'h: keys'])
+      await pane.press({ key: BOARD_KEYS_KEY })
+      const opened = unframed(await screen(pane, 41))
+      expect(opened.slice(-(BOARD_PANE_KEYS.length + 3))).toEqual([
+        '[ Add a task ][Add]',
+        'Keys',
+        'ctrl+x tab: gives the keyboard to the bo…',
+        'Tab, Shift+Tab: moves the focus to the n…',
+        'Enter: presses the button that has the f…',
+        'Esc: gives the keyboard back to the prom…',
+        'f, s, o: shows or hides the last 5 check…',
+        '1 to 5: opens or closes the agent with t…',
+        '6 to 9: presses the recommended button o…',
+        'h: shows or hides these keys',
+        'h: keys',
+      ])
+      await pane.press({ key: BOARD_KEYS_KEY })
+      expect(unframed(await screen(pane, 41))).toEqual(closed)
+      await pane.unmount()
+      const desktop = await mountTab($, 'desktop', PANE, 'dock', 41, true)
+      expect(await desktop.find({ key: BOARD_KEYS_KEY })).toBeUndefined()
+      expect((await screen(desktop, 41)).at(-1)).toBe('[ Add a task ][Add]')
+      await desktop.unmount()
+    },
+  )
 
   test(
     'an opened task row shows its status buttons, then up and down, which move the task among its neighbours',
@@ -3784,22 +3827,28 @@ describe(SESSION_TAB_CRITERION, () => {
           'Open in tracker: beads · 12 open',
           `P2 app-10 Open item 10        ${gap}[ add ]`,
         ])
-        expect(fromTasks(await screen(wide, 41)).slice(12)).toEqual([
+        const wideEnd = [
           '[ all 12 open ]  [ Add 10 as tasks ]',
           'No agents yet.',
           '',
           '[ Add a task ][Add]',
-        ])
+        ]
+        expect(fromTasks(await screen(wide, 41)).slice(12)).toEqual(
+          bySurface(surface, [...wideEnd, UNFOCUSED_KEYS], wideEnd),
+        )
 
         await wide.unmount()
         const narrow = await mountTab($, surface, PANE, 'dock', 30)
-        expect((await screen(narrow, 30)).slice(-5)).toEqual([
+        const narrowEnd = [
           '[ all 12 open ]',
           '[ Add 10 as tasks ]',
           'No agents yet.',
           '',
           '[ Add a task ][Add]',
-        ])
+        ]
+        expect((await screen(narrow, 30)).slice(bySurface(surface, -6, -5))).toEqual(
+          bySurface(surface, [...narrowEnd, UNFOCUSED_KEYS], narrowEnd),
+        )
         await narrow.unmount()
       }
     },
@@ -4055,7 +4104,7 @@ describe(PRESS_DONE_CRITERION, () => {
         )
         expect(texts(row).at(-1)?.props.dimColor).toBe(true)
         const shown = unframed(await screen(ui, 41))
-        expect(shown.slice(bySurface(surface, -8, -7), -2)).toEqual(
+        expect(shown.slice(bySurface(surface, -9, -7), bySurface(surface, -3, -2))).toEqual(
           bySurface(
             surface,
             [

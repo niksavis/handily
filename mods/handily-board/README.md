@@ -184,6 +184,10 @@ You can press every button on both panes with the keyboard alone. A live check o
 | `f`, `s`, `o`              | Shows or hides the last 5 checks of the file, shell or other family                                                         |
 | `1` to `5`                 | Opens or closes the agent with that digit                                                                                   |
 | `6` to `9`                 | Presses the recommended button of an open task for you, top to bottom. The label shows the key, such as `6: ★ SQLite`       |
+| `h`                        | Shows or hides these keys under the Add input, on the terminal. The button reads `h: keys`                                  |
+
+- While the keyboard stays at the prompt, the last row of the this session pane reads
+  `keys: ctrl+x tab, then h`. The desktop draws no key row. There, `/board keys` prints the keys.
 
 - `/board` already gives the keyboard to the pane it brings forward. Press Tab, not ctrl+x tab.
   ctrl+x tab there moves the keyboard to the next pane. A live check in tmux on Claude Code

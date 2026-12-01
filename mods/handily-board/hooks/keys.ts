@@ -1,5 +1,8 @@
 export type KeyLine = readonly [keys: string, effect: string]
 
+export const KEYS_HOTKEY = 'h'
+export const UNFOCUSED_KEYS = `keys: ctrl+x tab, then ${KEYS_HOTKEY}`
+
 export const BOARD_PANE_KEYS: readonly KeyLine[] = [
   ['ctrl+x tab', 'gives the keyboard to the board pane, then to the next pane'],
   ['Tab, Shift+Tab', 'moves the focus to the next or the previous button'],
@@ -8,6 +11,7 @@ export const BOARD_PANE_KEYS: readonly KeyLine[] = [
   ['f, s, o', 'shows or hides the last 5 checks of the file, shell or other family'],
   ['1 to 5', 'opens or closes the agent with that digit'],
   ['6 to 9', 'presses the recommended button of an open task for you'],
+  ['h', 'shows or hides these keys'],
 ]
 
 export const HISTORY_PANE_KEYS: readonly KeyLine[] = [
