@@ -105,7 +105,7 @@ Record the new count and its date in the reply-view README.
 A live check runs one prompt in a real Claude Code session with a mod and keeps the screen:
 
 ```sh
-npm run live -- --mods DIR --columns 40 --prompt TEXT --out FILE [--settings JSON] [--timeout-s N]
+npm run live -- --mods DIR --columns 40 --prompt TEXT --out FILE [--settings JSON] [--timeout-s N] [--turn-timeout-s N]
 ```
 
 1. The script makes a new scratch folder and starts `claude --plugin-dir DIR` in a work folder
@@ -118,8 +118,10 @@ npm run live -- --mods DIR --columns 40 --prompt TEXT --out FILE [--settings JSO
 
 The script sends no key to any other prompt, such as a permission prompt, a question or the
 trust prompt of another folder. It writes the screen, names the prompt and exits with status 1.
-When a wait passes `--timeout-s` (180 seconds by default), it writes the last screen, names the
-wait and exits with status 1. Give the mods as a copy made with `git archive`, so that the
+When a wait passes its limit, it writes the last screen, names the wait and exits with status 1.
+`--timeout-s` is the limit of the wait for the input line (180 seconds by default).
+`--turn-timeout-s` is the limit of the wait for the end of the turn (the `--timeout-s` value by
+default). Give the mods as a copy made with `git archive`, so that the
 session writes nothing into the repository.
 
 ## Test time gate on a developer machine

@@ -477,7 +477,7 @@ describe('npm run live', () => {
 
   test('sends no key after the prompt when the wait for the end of the turn passes its limit', (t) => {
     const check = lane(t, [blank, ready(4), ready(), { screen: busy.screen }])
-    const result = check.run(['--timeout-s', '0.5'])
+    const result = check.run(['--turn-timeout-s', '0.5'])
     assert.equal(result.status, 1)
     assert.match(result.stderr, /the wait for the end of the turn passed 0\.5 seconds/)
     assert.equal(check.sentKeys().length, 2)
@@ -541,6 +541,14 @@ describe('npm run live', () => {
     const result = check.run(['--prompt', 'one\ntwo'])
     assert.equal(result.status, 2)
     assert.match(result.stderr, /--prompt/)
+    assert.deepEqual(check.calls(), [])
+  })
+
+  test('refuses a turn limit that is not a number over 0 by name and starts no server', (t) => {
+    const check = lane(t, [blank])
+    const result = check.run(['--turn-timeout-s', '0'])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /--turn-timeout-s takes a number of seconds over 0/)
     assert.deepEqual(check.calls(), [])
   })
 })

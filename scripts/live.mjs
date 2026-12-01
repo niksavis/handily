@@ -10,7 +10,7 @@ import { environmentWithoutGit } from './git-env.mjs'
 import { createScratchFolder, removeScratchFolder } from './scratch.mjs'
 
 const usage =
-  'usage: npm run live -- --mods DIR --columns N --prompt TEXT --out FILE [--settings JSON] [--timeout-s N] [--interval-ms N]'
+  'usage: npm run live -- --mods DIR --columns N --prompt TEXT --out FILE [--settings JSON] [--timeout-s N] [--turn-timeout-s N] [--interval-ms N]'
 const sessionName = 'live'
 const rows = '50'
 const readyReadsInARow = 4
@@ -56,6 +56,7 @@ function parseOptions(argv) {
         out: { type: 'string' },
         settings: { type: 'string' },
         'timeout-s': { type: 'string' },
+        'turn-timeout-s': { type: 'string' },
         'interval-ms': { type: 'string' },
       },
     }).values
@@ -98,6 +99,10 @@ function parseOptions(argv) {
   if (!Number.isFinite(timeoutS) || timeoutS <= 0) {
     return refuse('--timeout-s takes a number of seconds over 0')
   }
+  const turnTimeoutS = Number(values['turn-timeout-s'] ?? timeoutS)
+  if (!Number.isFinite(turnTimeoutS) || turnTimeoutS <= 0) {
+    return refuse('--turn-timeout-s takes a number of seconds over 0')
+  }
   const intervalMs = Number(values['interval-ms'] ?? defaultIntervalMs)
   if (!Number.isInteger(intervalMs) || intervalMs < 1) {
     return refuse('--interval-ms takes a whole number of milliseconds over 0')
@@ -110,6 +115,7 @@ function parseOptions(argv) {
       out,
       settings: settings === undefined ? undefined : JSON.stringify(settings),
       timeoutS,
+      turnTimeoutS,
       intervalMs,
     },
   }
@@ -223,8 +229,8 @@ function send(session, keys) {
   if (result.status !== 0) throw new LiveStop(`tmux did not send the keys: ${result.stderr.trim()}`)
 }
 
-async function waitFor(session, waitName, decide) {
-  const { timeoutS, intervalMs } = session.options
+async function waitFor(session, waitName, timeoutS, decide) {
+  const { intervalMs } = session.options
   const deadline = performance.now() + timeoutS * 1000
   for (;;) {
     const screen = readScreen(session)
@@ -327,9 +333,9 @@ function reportProblems(problems) {
 
 async function runCheck(session) {
   startServer(session)
-  await waitFor(session, theInputLine, inputLineDecider(session))
+  await waitFor(session, theInputLine, session.options.timeoutS, inputLineDecider(session))
   typePrompt(session, session.options.prompt)
-  await waitFor(session, theEndOfTheTurn, endOfTurnDecider())
+  await waitFor(session, theEndOfTheTurn, session.options.turnTimeoutS, endOfTurnDecider())
 }
 
 async function main(argv) {
