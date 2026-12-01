@@ -303,7 +303,7 @@ export function drawMessagePane(
           Box({ flexGrow: 1 }),
           Button({
             key: 'message-copy',
-            label: 'copy',
+            label: 'c: copy',
             hotkey: 'c',
             onPress: (pressed) => {
               copy(pressed.surface)

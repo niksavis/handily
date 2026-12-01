@@ -46,9 +46,9 @@ const SEPARATOR = ' · '
 const INLINE_GAP = 3
 const BUTTON_CHROME_COLUMNS = '[  ]'.length
 const CONTROLS = [
-  { key: 'prev', hotkey: 'p' },
-  { key: 'next', hotkey: 'n' },
-  { key: 'last', hotkey: 'l' },
+  { key: 'prev', hotkey: 'p', label: 'p: prev' },
+  { key: 'next', hotkey: 'n', label: 'n: next' },
+  { key: 'last', hotkey: 'l', label: 'l: last' },
 ] as const
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -174,7 +174,7 @@ function detail(context: Context, row: Row): RenderElement {
         flexDirection: 'row',
         children: Button({
           key: 'copy-prompt',
-          label: 'copy prompt',
+          label: 'y: copy prompt',
           hotkey: 'y',
           onPress: () => {
             context.actions.copy(row.prompt)
@@ -200,8 +200,13 @@ function rule(context: Context): RenderElement {
   })
 }
 
+function isKeyed(columns: number): boolean {
+  return controlsColumns(true) <= columns
+}
+
 function controls(context: Context): RenderElement {
   const { Box, Button } = context.elements
+  const isShown = isKeyed(context.layout.bodyColumns)
   const count = promptsOf(context.rail).length
   const at = atNumber(context.rail)
   const targets: Record<(typeof CONTROLS)[number]['key'], number> = {
@@ -212,10 +217,10 @@ function controls(context: Context): RenderElement {
   return Box({
     flexDirection: 'row',
     gap: 1,
-    children: CONTROLS.map(({ key, hotkey }) =>
+    children: CONTROLS.map(({ key, hotkey, label }) =>
       Button({
         key,
-        label: key,
+        label: isShown ? label : key,
         hotkey,
         ...(key === 'next' ? { autoFocus: true as const } : {}),
         onPress: () => {
@@ -228,9 +233,12 @@ function controls(context: Context): RenderElement {
   })
 }
 
-function controlsColumns(): number {
+function controlsColumns(isShown: boolean): number {
   return (
-    CONTROLS.reduce((sum, { key }) => sum + key.length + BUTTON_CHROME_COLUMNS, 0) +
+    CONTROLS.reduce(
+      (sum, { key, label }) => sum + (isShown ? label : key).length + BUTTON_CHROME_COLUMNS,
+      0,
+    ) +
     CONTROLS.length -
     1
   )
@@ -365,7 +373,8 @@ function inlineHead(context: Context, window: readonly Row[]): RenderElement[] {
   const first = window[0]?.number ?? 0
   const last = window.at(-1)?.number ?? 0
   const range = `rows ${String(first)}-${String(last)}`
-  const room = columns - INLINE_GAP - controlsColumns() - INLINE_GAP - displayWidth(range)
+  const room =
+    columns - INLINE_GAP - controlsColumns(isKeyed(columns)) - INLINE_GAP - displayWidth(range)
   const header = headerText(context, room)
   if (displayWidth(header) <= room) {
     return [

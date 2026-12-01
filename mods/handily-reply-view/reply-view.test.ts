@@ -5827,7 +5827,7 @@ const MOCK_A_SELECTED_9 = [
   '    Draw the mocks for the first batch',
   '    and check every width with a script.',
   '    ran 6m · Read 5 · Edit 4 · Bash 3',
-  '    [ copy prompt ]',
+  '    [ y: copy prompt ]',
 ]
 
 describe('prompt rail: the prompts tab', () => {
@@ -5840,7 +5840,7 @@ describe('prompt rail: the prompts tab', () => {
         const ui = await mountRail($, surface, 'dock', 41)
         expect(railLines(await ui.drawn())).toEqual([
           'Prompts  9 · at 9 · since 10:02',
-          '[ prev ] [ next ] [ last ]',
+          '[ p: prev ] [ n: next ] [ l: last ]',
           '─'.repeat(41),
           ...MOCK_A_ROWS_1_TO_8,
           ...MOCK_A_SELECTED_9,
@@ -6011,7 +6011,7 @@ describe('prompt rail: jumps', () => {
       expect(handle.port.scrolled).toEqual(['prompt-11', 'prompt-10', 'prompt-9'])
       expect(railLines(drawnRail(handle))).toEqual([
         'Prompts  12 · at 9 · since 10:02',
-        '[ prev ] [ next ] [ last ]',
+        '[ p: prev ] [ n: next ] [ l: last ]',
         '─'.repeat(41),
         ...MOCK_A_ROWS_1_TO_8,
         ...MOCK_A_SELECTED_9,
@@ -6320,7 +6320,7 @@ describe('prompt rail: the prompts tab rows and widths', () => {
       '  1 10:02 Read the design …  4',
     ])
     expect(railLines(drawnRail(handle, 76, 'inline'))).toEqual([
-      'Prompts  12 · at 9 · since 10:02   [ prev ] [ next ] [ last ]   rows 5-12',
+      'Prompts 12 · at 9   [ p: prev ] [ n: next ] [ l: last ]   rows 5-12',
       '  5 10:30 Run the checks                                             3 tools',
       '  6 10:41 Commit it                                                  2 tools',
       '  7 10:44 Fix the width test                                         9 tools',
@@ -6344,7 +6344,7 @@ describe('prompt rail: the prompts tab rows and widths', () => {
     const lines = railLines(drawnRail(handle))
     expect(lines.slice(0, 5)).toEqual([
       'Prompts  140 · at 31 · since 10:02',
-      '[ prev ] [ next ] [ last ]',
+      '[ p: prev ] [ n: next ] [ l: last ]',
       '─'.repeat(41),
       '[ 40 earlier prompts · at 31 is here ]',
       '  41 10:42 Prompt 41              0 tools',
@@ -6819,7 +6819,7 @@ describe('peer messages', () => {
         await ui.unmount()
         const pane = await mountMessagePane($, surface)
         expect(await peerLines(pane)).toEqual([
-          'from coordinator · notecopy',
+          'from coordinator · notec: copy',
           'peer session · 3 lines',
           '─'.repeat(60),
           ...(surface === 'terminal'
