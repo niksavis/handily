@@ -27,6 +27,14 @@ import {
 import { writeCapability, type CapabilityHost, type CapabilityVariable } from './capability'
 import { DEFAULT_REPLY_STYLE, isReplyStyle, REPLY_STYLES, type ReplyStyle } from './frame'
 import { foldId, pressFold, type FoldPort } from './fold-press'
+import {
+  LESS_ARGUMENT,
+  MORE_ARGUMENT,
+  newLongReplies,
+  noteLong,
+  runFoldKey,
+  type FoldKeysPort,
+} from './fold-keys'
 import { DIAGRAM_HINT } from './hint'
 import {
   DEFAULT_STREAMING,
@@ -197,7 +205,7 @@ const DIAGRAMS_OFF_CAUSE: NoHintCause = {
 }
 const HINTS_OFF_TEXT = 'diagram hints off for this session. A prompt that you type carries no hint.'
 const USAGE_TEXT =
-  '/replies turns the reply view off or on for this session. /replies hints turns the diagram hints off or on. /replies copy diagram, chart, table, code or reply copies that block of the last reply. /replies prompts opens or closes the prompts tab, /replies next and /replies prev move to the next or the previous prompt, and /replies prompt and a number moves to that prompt. /replies message opens the last message from another session in the message tab, and /replies message and a number an earlier one. Set the defaults with the plugin\'s "mode" and "diagramHints" settings.'
+  '/replies turns the reply view off or on for this session. /replies hints turns the diagram hints off or on. /replies copy diagram, chart, table, code or reply copies that block of the last reply. /replies more opens the last long reply, and /replies less folds the last opened reply. /replies prompts opens or closes the prompts tab, /replies next and /replies prev move to the next or the previous prompt, and /replies prompt and a number moves to that prompt. /replies message opens the last message from another session in the message tab, and /replies message and a number an earlier one. Set the defaults with the plugin\'s "mode" and "diagramHints" settings.'
 const NO_REPLY_TEXT = 'No reply to copy yet. /replies copy reads the last reply of this session.'
 
 const BLOCK_NAMES: Readonly<Record<BlockKind, string>> = {
@@ -357,6 +365,14 @@ function foldPortOf($: EngineInterface): FoldPort {
     fail: (what, error) => {
       logFailure($, what, error)
     },
+  }
+}
+
+function foldKeysPortOf($: EngineInterface): FoldKeysPort {
+  const port = foldPortOf($)
+  return {
+    foldOf: (id) => foldOf($, id),
+    keep: (id, next) => port.keep(id, next),
   }
 }
 
@@ -679,6 +695,7 @@ export const register: Register = (on, options) => {
   let lastReply: string | undefined
   const railSite: RailSite = { rail: newRail(), version: 0 }
   const messageSite = newMessageSite()
+  const longReplies = newLongReplies()
   const drawnKinds = drawsDiagrams && defaultMode === 'on' ? DRAWN_HEADER_WORDS : []
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -724,6 +741,9 @@ export const register: Register = (on, options) => {
     }
     const [first, second, ...rest] = words
     if (first === undefined) return { text: await toggle($, defaultMode, promptStyle) }
+    if ((first === MORE_ARGUMENT || first === LESS_ARGUMENT) && second === undefined) {
+      return { text: await runFoldKey(longReplies, foldKeysPortOf($), first) }
+    }
     if (first === MESSAGE_ARGUMENT && rest.length === 0) {
       const picked = pickedMessage(messageSite, second)
       if ('text' in picked) return { text: picked.text }
@@ -748,6 +768,7 @@ export const register: Register = (on, options) => {
 
   on('session.end', async ($, e, next) => {
     lastReply = undefined
+    longReplies.ids = []
     messageSite.message = null
     messageSite.kept = []
     try {
@@ -1044,7 +1065,12 @@ export const register: Register = (on, options) => {
             sideBySide,
           },
           await foldOf($, e.requestId),
-          replyActions($, e.requestId),
+          {
+            ...replyActions($, e.requestId),
+            long: (isLong) => {
+              noteLong(longReplies, e.requestId, isLong)
+            },
+          },
         )
       }
     } catch (error) {

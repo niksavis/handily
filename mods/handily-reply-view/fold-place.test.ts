@@ -151,3 +151,48 @@ describe('the reply fold keeps the pressed button at its line', () => {
     )
   }
 })
+
+async function replies($: Engine, args: string): Promise<string> {
+  const result = await $.command.run({
+    command: 'replies',
+    args,
+    origin: { kind: 'sdk' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+  return result.text ?? ''
+}
+
+describe('/replies more and /replies less open and fold the last long reply from the keyboard (handily-z8rzek)', () => {
+  for (const surface of SURFACES) {
+    test(`/replies more opens the last long reply as the more button does, and /replies less folds it again, on ${surface}`, async ($, on) => {
+      await started($, on, { surface })
+      expect(await replies($, 'more')).toBe(
+        'No long reply to open yet. /replies more opens the last reply that folds.',
+      )
+      const words = tokens(0, 45)
+      const ui = await mountReply($, proseOf(words), surface, 80)
+      const folded = sketchOf(await ui.drawn(), 80)
+      expect(folded.some((line) => line.includes('[ more ]'))).toBe(true)
+      expect(await replies($, 'less')).toBe(
+        'No opened reply to fold. /replies more opens the last long reply.',
+      )
+      expect(await replies($, 'more')).toBe(
+        'Opened the last long reply. /replies less folds it again.',
+      )
+      const opened = sketchOf(await ui.drawn(), 80)
+      await ui.press({ key: 'fold' })
+      await ui.press({ key: 'fold' })
+      expect(sketchOf(await ui.drawn(), 80)).toEqual(opened)
+      expect(opened.some((line) => line.includes('[ less ]'))).toBe(true)
+      expectEachOnce(opened, words)
+      expect(await replies($, 'more')).toBe(
+        'The last long reply is already open. /replies less folds it.',
+      )
+      expect(await replies($, 'less')).toBe(
+        'Folded the last opened reply. /replies more opens the last long reply again.',
+      )
+      expect(sketchOf(await ui.drawn(), 80)).toEqual(folded)
+      await ui.unmount()
+    })
+  }
+})

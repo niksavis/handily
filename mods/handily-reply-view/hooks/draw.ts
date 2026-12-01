@@ -187,6 +187,7 @@ export type ReplyElements = Pick<
 export type ReplyActions = {
   copy: (copy: MarkedCopy, surface: RenderSurface) => void
   fold: (next: ReplyViewFold, block?: string) => void
+  long?: (isLong: boolean) => void
 }
 
 export type ReplyLayout = {
@@ -2367,6 +2368,7 @@ export function replyTree(
   const preview = total > FOLD_AFTER_ROWS && layout.isWhole !== true ? foldedPreview(pieces) : null
   const previewRows = sum(preview?.shown.map((drawing) => drawing.rows) ?? [])
   const isLong = preview !== null && previewRows < total
+  actions.long?.(isLong)
   const isEngineReply = layout.surface !== PROSE_SURFACE && blocks.every(isProse)
   if (blocks.length === 0 || (!isLong && isEngineReply)) return null
   const { Box } = elements

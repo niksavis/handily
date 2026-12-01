@@ -74,10 +74,9 @@ buttons at the right edge:
   …
 ```
 
-- `more` and `less` take a click only. A live check in tmux on Claude Code 2.1.333 found no key that
-  opens or folds a reply, and ctrl+o shows the same folded reply (handily-npe1u7). To read the
-  whole reply from the keyboard, run `/replies copy reply`, which copies it, or press ctrl+o and
-  then `v`, which opens the transcript in your editor.
+- From the keyboard, `/replies more` opens the last long reply as `more` does, and `/replies less`
+  folds the last opened reply as `less` does. Claude Code gives the buttons no key, and ctrl+o
+  shows the same folded reply (handily-npe1u7). `/replies copy reply` copies the whole reply.
 - `copy reply` copies the whole reply as markdown, as Claude wrote it. Its label differs from the
   `copy` button of a code block, so a reply that ends with a code block shows which button takes
   the block and which takes the reply.
@@ -2893,6 +2892,8 @@ count.
 
 - A tab draws the key of each button before its label, such as `p: prev` and `c: copy`. A key
   presses its button while the tab holds the keyboard.
+- `/replies more` opens the last long reply, and `/replies less` folds the last opened reply. They
+  do what the `more` and `less` buttons of a reply do (handily-z8rzek).
 - One Ctrl-C while a pane holds the keyboard gives the keyboard back to the prompt, as Esc does,
   and the pane stays open. A live check in tmux on Claude Code 2.1.333 measured this on a board
   pane of handily-board (handily-wch3o5). It was not measured on the `prompts` and `message`
@@ -2911,8 +2912,8 @@ of your terminal. The mod cannot change this.
   `Shift` for most terminals, `Option` in iTerm2 and `Fn` in Terminal.app.
 - To stop the capture, start Claude Code with `CLAUDE_CODE_DISABLE_MOUSE=1`. Your terminal then
   selects text itself, and Claude Code gets no clicks, so a click presses no button of the mod.
-  `/replies copy`, `/replies next`, `/replies prev` and `/replies message` work from the
-  keyboard.
+  `/replies copy`, `/replies more`, `/replies less`, `/replies next`, `/replies prev` and
+  `/replies message` work from the keyboard.
 
 ## Accessibility
 
