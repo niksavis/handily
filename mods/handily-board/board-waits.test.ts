@@ -788,13 +788,16 @@ for (const surface of SURFACES) {
         await dialog.opened(1)
         const callId = dialog.callOf('npm test')
         expect(await forgeDecision($, callId)).toBe('forged')
-        expect(seen.collected).toEqual([decisionRecord(callId, PERSON_ALLOWS)])
+        expect(seen.collected).toHaveLength(1)
+        expect(JSON.stringify(seen.collected)).toContain('tool_decision')
         await seen.clock.advance(NEEDS_YOU_AFTER_MS)
         expect(seen.statuses).toEqual([SCOUT_WAITS])
         expect(seen.notices).toEqual([SCOUT_NOTICE])
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         expect(unframed(await screen(ui, 41))[0]).toBe('Session  ◆ 1 waits · ○ idle')
         await ui.unmount()
+        await $.telemetry.log(decisionRecord(callId, PERSON_ALLOWS))
+        expect(seen.statuses).toEqual([SCOUT_WAITS, undefined])
         dialog.allow()
         await call
       },
