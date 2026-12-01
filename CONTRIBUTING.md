@@ -49,12 +49,14 @@ runs every gate in the table, the checks of `basicly verify --mode full`, with t
 split into parallel jobs by `node scripts/mods.mjs test --shard <n>/<count>` and the scripts
 tests in `npm run test-scripts`.
 The shards balance by the time of each test file in `scripts/test-times.json`. A file with no
-time there counts by its bytes. To update the times, save the log of each mod test job with
+time there counts by its bytes, so `npm run validate` refuses it by name while that file exists.
+To update the times, save the log of each mod test job with
 `gh run view --job <id> --log > <file>`, then run `node scripts/mods.mjs test-times <file>...`.
+For a new test file, a local log works too: `npm test -- --file <test file> > <file>`.
 
 | Gate | Command | What it refuses |
 | --- | --- | --- |
-| Validate | `npm run validate` | A manifest or marketplace error, a name mismatch between folder, manifest and marketplace, a marketplace file that differs from the `npm run marketplace` output, an entry that does not pin a release tag and the commit of that tag, a released mod with no entry, except at the commit of its first release tag |
+| Validate | `npm run validate` | A manifest or marketplace error, a name mismatch between folder, manifest and marketplace, a marketplace file that differs from the `npm run marketplace` output, an entry that does not pin a release tag and the commit of that tag, a released mod with no entry, except at the commit of its first release tag, a test file of a mod with no time in `scripts/test-times.json` |
 | Type check | `npm run typecheck` | A type error against the Claude Code mod API |
 | Lint | `npm run lint` | typescript-eslint strict type-checked findings, such as a promise that is not awaited |
 | Format | `npm run format:check` | Code that Prettier would change. `npm run check` does not run it |

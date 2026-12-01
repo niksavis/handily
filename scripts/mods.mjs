@@ -805,6 +805,7 @@ function validate(mods, options) {
   const summary = `${modSummary('validates', scope.reached)}${checksMarketplace ? ' and the marketplace' : ''}`
   reportChanged('validate', scope, scope.reached.length + (checksMarketplace ? 1 : 0), summary)
   if (checksMarketplace) validateMarketplace(mods)
+  if (scope.all) validateTestTimes(mods)
   for (const mod of scope.reached) {
     run(`${mod.name}: claude plugin validate`, 'claude', [
       'plugin',
@@ -1382,6 +1383,19 @@ function shardFiles(mods, { index, count }) {
     files.set(mod.name, (files.get(mod.name) ?? new Set()).add(file))
   }
   return files
+}
+
+function validateTestTimes(mods) {
+  if (!existsSync(testTimesPath)) return
+  const stored = readStoredTestTimes('validate')
+  const untimed = mods
+    .flatMap((mod) => listTestFiles(mod).map((file) => `${mod.name}/${file}`))
+    .filter((key) => storedTime(stored, key) === undefined)
+    .sort(compareText)
+  if (untimed.length === 0) return
+  fail(
+    `validate: ${testTimesLabel} holds no time for the test file(s) ${untimed.join(', ')}, so the CI shards weigh them by bytes; save a test log of each, such as npm test -- --file <test file> > <log>, and write the times with ${testTimesCommand}`,
+  )
 }
 
 function readLogTestTimes(path) {
