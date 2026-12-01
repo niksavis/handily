@@ -45,6 +45,11 @@ forward and takes the keyboard. Esc gives the keyboard back.
 
 ## The files tab
 
+A button with a key shows the key before its label, as `r: refresh` and `i: +/-`. The buttons
+draw without the keys when the keys would add a row of buttons, move the agent filter to its own
+row, or cut the text beside them, as at body 24, or on the header row inline above the prompt when
+the line counts would drop. The keys work in both cases.
+
 ### The work view
 
 The tab opens on the work view. It shows only the files that an agent read or edited, and the
@@ -59,7 +64,7 @@ upstream origin/main
 Now  2 agents
 ✎ main      hooks/pane.tsx             4s
 ◦ scout     docs/design.md             2s
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▾ docs/  M2 ?1
   M design.md             ◦ scout      2s
   ? filetree.md
@@ -96,7 +101,7 @@ With nothing touched and nothing changed, the work view says so:
 Files  app · main · clean
 [ all files ] {agent: all} [ refresh ]
 Now  nothing read or edited yet
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 No changed or touched files.
 [ all files ] shows the whole tree.
 ```
@@ -125,7 +130,7 @@ Files  app · not a git repo
 [ work only ] {agent: all} [ refresh ]
 No git status here; git init adds it.
 Now  nothing read or edited yet
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▸ .git/  not listed
 ▸ node_modules/  not listed
 ▾ docs/
@@ -168,10 +173,10 @@ test fixture, docked at body 41:
 ```text
 Files  app · main ↑1 · 7 changed
 upstream origin/main
-Task 2  Write the tab mocks  [ clear ]
-{agent: all} [ refresh ]
+Task 2  Write the tab mocks  [ c: clear ]
+{agent: all} [ r: refresh ]
 ✎ 1 edited · ◦ 2 read while task 2 ran
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▾ docs/  M2 ?1
     install.md            ◦ main       1m
   M mocks.md              ✎ main       4m
@@ -205,7 +210,7 @@ When there are more than 8, the last row says how many more there are. In a git 
 starts with two columns for the git letter. The test fixture, at 80 columns (body 76):
 
 ```text
-Files  app · main · 8 changed             {agent: all}  [ +/- ] [ refresh ]
+Files  app · main · 8 changed       {agent: all}  [ i: +/- ] [ r: refresh ]
 M hooks/pane.tsx                                          ✎ main          4s
 D hooks/old-pane.tsx                                      ✎ f00dfeed      3m
 M docs/design.md                                          ◦ scout         2s
@@ -235,7 +240,7 @@ Files  app · main ↑1 · 6 changed
 upstream origin/main
 [ work only ] {agent: all} [ refresh ]
 Now  nothing read or edited yet
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▸ .git/  not listed
 ▸ node_modules/  not listed
 ▾ docs/  M2 ?1
@@ -291,7 +296,7 @@ upstream origin/main
 Now  2 agents
 ✎ main      hooks/pane.tsx             7s
 ◦ scout     docs/design.md             5s
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▾ docs/  M2 ?1     +16 -4
   M design.md       +4 -1 ◦ scout      5s
   ? filetree.md
@@ -391,7 +396,7 @@ upstream origin/main
 Now  2 agents
 ✎ main      hooks/pane.tsx             4s
 ◦ scout     docs/design.md             2s
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▸ .git/  not listed
 ▸ node_modules/  not listed
 ▾ docs/  M2 ?1
@@ -509,7 +514,7 @@ set and in the nerd set. The nerd mocks of `docs/mocks.md` write each icon as a 
 Ⓕ a closed folder, ⓕ an open folder, Ⓢ TypeScript, Ⓚ Markdown, Ⓙ data and Ⓓ the default icon.
 
 ```text
-───────────────────────────────── [ +/- ]   ───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]   ────────────────────────────── [ i: +/- ]
 ▸ build/  ignored                           ▸ Ⓕ build/  ignor…
 ▸ docs/  M2        +16 -4                   ▸ Ⓕ docs/  M2      +16 -4
 ▾ hooks/  M1       +30 -0                   ▾ ⓕ hooks/  M1     +30 -0
@@ -565,7 +570,7 @@ column and its button drop.
 The `lines` column of the test fixture, with `docs/` open:
 
 ```text
-─────────────────────────────── [ lines ]
+──────────────────────────── [ i: lines ]
 ▸ build/  ignored
 ▾ docs/  M2
   M design.md                       1,525
@@ -724,7 +729,7 @@ Files  lib · dev · 1 changed
 [ all files ] {agent: all} [ refresh ]
 Now  1 agent
 ✎ main      src/util.ts                2s
-───────────────────────────────── [ +/- ]
+────────────────────────────── [ i: +/- ]
 ▾ src/  M1
   M util.ts               ✎ main       2s
 work view: touched and changed files
@@ -800,7 +805,7 @@ the subagent `scout` wrote the new file `docs/filetree.md`:
 Files  app · main ↑1 · 6 changed
 upstream origin/main
 [ all files ] {agent: all} [ refresh ]
-[ last turn: 3 edits ]
+[ l: last turn: 3 edits ]
 Now  2 agents
 ```
 

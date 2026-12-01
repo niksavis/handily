@@ -1,5 +1,13 @@
 import type { RenderElement, RenderSurface } from 'claude-code'
-import { BUTTON_GAP, type ButtonSpec, buttonOf, buttonRows, rowWidth } from './buttons'
+import {
+  BUTTON_GAP,
+  type ButtonSpec,
+  buttonOf,
+  buttonRows,
+  isTextKept,
+  keyed,
+  rowWidth,
+} from './buttons'
 import { takenHunks } from './diff'
 import {
   EDITS_KEPT,
@@ -20,6 +28,7 @@ import {
   type PaneElements,
   type TouchDraw,
   drawHeader,
+  headerWidthAt,
   shownName,
   wrapped,
 } from './pane'
@@ -317,8 +326,15 @@ export function drawInlineSteps(view: StepView, rootName: string): RenderElement
       children: [drawHeader(elements, rootName, git, bodyColumns, 'one')],
     })
   }
-  const specs = stepButtons(view, shown)
-  const headerWidth = bodyColumns - rowWidth(specs) - BUTTON_GAP
+  const plain = stepButtons(view, shown)
+  const widthOf = (isShown: boolean): number =>
+    bodyColumns - rowWidth(keyed(plain, isShown)) - BUTTON_GAP
+  const isKeyed = isTextKept(
+    widthOf(true),
+    headerWidthAt(elements, { rootName, git }, widthOf(false)),
+  )
+  const specs = keyed(plain, isKeyed)
+  const headerWidth = widthOf(isKeyed)
   const newer = newerRows(view)
   const notes = notesOf(view, shown.edit.change)
     .slice(0, INLINE_ROWS - INLINE_TOP_ROWS - newer.length)

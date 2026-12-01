@@ -17,6 +17,8 @@ import {
   type ButtonSpec,
   buttonOf,
   buttonRows,
+  isTextKept,
+  keyed,
   rowWidth,
 } from './buttons'
 import {
@@ -265,6 +267,27 @@ function upstreamParts(git: GitView, rows: HeaderRows): Part[] {
   return [{ text: `${UPSTREAM} ${shownName(git.upstream)}`, dimColor: true }]
 }
 
+function headParts(elements: PaneElements, rootName: string, git: GitView) {
+  const head: Part[] = [
+    { text: `  ${shownName(rootName)}` },
+    ...git.header.map((part) => ({ ...part, text: shownName(part.text) })),
+  ]
+  const total = hasRightColumn(elements) ? git.lines?.total : undefined
+  const totals = total === undefined ? [] : lineParts(total)
+  return { head, totals, withTotals: [...head, { text: ' ' }, ...totals] }
+}
+
+export function headerWidthAt(
+  elements: PaneElements,
+  site: { rootName: string; git: GitView },
+  width: number,
+): number {
+  const { head, totals, withTotals } = headParts(elements, site.rootName, site.git)
+  const room = width - displayWidth(FILES_TITLE)
+  const isTotalsOnTop = totals.length > 0 && partsWidth(withTotals) <= room
+  return displayWidth(FILES_TITLE) + partsWidth(isTotalsOnTop ? withTotals : head)
+}
+
 export function drawHeader(
   elements: PaneElements,
   rootName: string,
@@ -274,13 +297,7 @@ export function drawHeader(
 ): RenderElement {
   const { Box, Text } = elements
   const room = width - displayWidth(FILES_TITLE)
-  const head: Part[] = [
-    { text: `  ${shownName(rootName)}` },
-    ...git.header.map((part) => ({ ...part, text: shownName(part.text) })),
-  ]
-  const total = hasRightColumn(elements) ? git.lines?.total : undefined
-  const totals = total === undefined ? [] : lineParts(total)
-  const withTotals = [...head, { text: ' ' }, ...totals]
+  const { head, totals, withTotals } = headParts(elements, rootName, git)
   const isTotalsOnTop = totals.length > 0 && partsWidth(withTotals) <= room
   const top = Box({
     flexDirection: 'row',
@@ -314,8 +331,14 @@ function refreshSpec(actions: PaneActions): ButtonSpec {
   }
 }
 
-function refreshButton(elements: PaneElements, actions: PaneActions): RenderElement {
-  return buttonOf(elements.Button, refreshSpec(actions), displayWidth(REFRESH))
+function refreshButton(
+  elements: PaneElements,
+  actions: PaneActions,
+  isKeyed: boolean,
+): RenderElement {
+  const plain = refreshSpec(actions)
+  const spec = keyed([plain], isKeyed)[0] ?? plain
+  return buttonOf(elements.Button, spec, displayWidth(spec.label))
 }
 
 function columnSpec(column: ColumnDraw): ButtonSpec {
@@ -338,7 +361,9 @@ function drawRule(elements: PaneElements, column: ColumnDraw): RenderElement {
   if (!hasRightColumn(elements) || !isColumnOnRule(elements)) {
     return Text({ children: RULE.repeat(Math.max(bodyColumns, 0)) })
   }
-  const spec = columnSpec(column)
+  const plain = columnSpec(column)
+  const isKeyed = rowWidth(keyed([plain], true)) + BUTTON_GAP <= bodyColumns
+  const spec = keyed([plain], isKeyed)[0] ?? plain
   const rule = RULE.repeat(Math.max(bodyColumns - rowWidth([spec]) - BUTTON_GAP, 0))
   return Box({
     key: COLUMN_ROW_KEY,
@@ -405,9 +430,9 @@ function controlRows(
   columns: readonly ButtonSpec[],
 ): RenderElement[] {
   const { Box, Text, Button, bodyColumns } = elements
-  const switcher = view.touched.task === undefined ? [viewSpec(view.actions, view.choice)] : []
-  const refresh = refreshSpec(view.actions)
-  const specs = [...switcher, refresh]
+  const plainSwitcher = view.touched.task === undefined ? [viewSpec(view.actions, view.choice)] : []
+  const plainRefresh = refreshSpec(view.actions)
+  const specs = [...plainSwitcher, plainRefresh]
   const select = filterSelect(elements, view.touched)
   const filter = { children: select, width: filterWidth(elements, view.touched) }
   const room = { room: bodyColumns, indent: 0, key: 'controls' }
@@ -419,8 +444,14 @@ function controlRows(
       ...buttonRows(elements, columns, { ...room, key: COLUMN_ROW_KEY }),
     ]
   }
-  const isBeside = width + BUTTON_GAP + rowWidth(columns) <= bodyColumns
-  const after = [refresh, ...(isBeside ? columns : [])]
+  const keyedWidth = rowWidth(keyed(specs, true)) + BUTTON_GAP + filter.width
+  const isPlainBeside = width + BUTTON_GAP + rowWidth(columns) <= bodyColumns
+  const isKeyedBeside = keyedWidth + BUTTON_GAP + rowWidth(keyed(columns, true)) <= bodyColumns
+  const isKeyed = keyedWidth <= bodyColumns && (isKeyedBeside || !isPlainBeside)
+  const isBeside = isKeyed ? isKeyedBeside : isPlainBeside
+  const switcher = keyed(plainSwitcher, isKeyed)
+  const refresh = keyed([plainRefresh], isKeyed)
+  const after = [...refresh, ...(isBeside ? keyed(columns, isKeyed) : [])]
   return [
     Box({
       flexDirection: 'row',
@@ -433,7 +464,7 @@ function controlRows(
         ...after.flatMap((spec) => [Text({ children: ' ' }), buttonOf(Button, spec, bodyColumns)]),
       ],
     }),
-    ...(isBeside ? [] : buttonRows(elements, columns, { ...room, key: COLUMN_ROW_KEY })),
+    ...(isBeside ? [] : buttonRows(elements, columns, { ...room, key: COLUMN_ROW_KEY, isKeyed })),
   ]
 }
 
@@ -445,8 +476,13 @@ function drawControls(elements: PaneElements, view: PaneView): RenderElement[] {
 function drawTaskLine(elements: PaneElements, task: TaskDraw): RenderElement {
   const { Box, Text, Button, bodyColumns } = elements
   const head = `Task ${String(task.id)}`
-  const clear: ButtonSpec = { key: 'clear-task', label: CLEAR, hotkey: 'c', onPress: task.clear }
-  const room = bodyColumns - displayWidth(head) - rowWidth([clear]) - 2 * displayWidth(NOTE_GAP)
+  const plain: ButtonSpec = { key: 'clear-task', label: CLEAR, hotkey: 'c', onPress: task.clear }
+  const roomOf = (spec: ButtonSpec): number =>
+    bodyColumns - displayWidth(head) - rowWidth([spec]) - 2 * displayWidth(NOTE_GAP)
+  const keys = keyed([plain], true)[0] ?? plain
+  const titleWidth = task.title === null ? 0 : displayWidth(shownName(task.title))
+  const clear = isTextKept(roomOf(keys), titleWidth) ? keys : plain
+  const room = roomOf(clear)
   const title = task.title === null ? '' : fitted(shownName(task.title), Math.max(room, 0))
   return Box({
     key: 'task',
@@ -454,7 +490,7 @@ function drawTaskLine(elements: PaneElements, task: TaskDraw): RenderElement {
     children: [
       Text({ bold: true, children: head }),
       Text({ children: title === '' ? NOTE_GAP : `${NOTE_GAP}${title}${NOTE_GAP}` }),
-      buttonOf(Button, clear, displayWidth(CLEAR)),
+      buttonOf(Button, clear, displayWidth(clear.label)),
     ],
   })
 }
@@ -1438,11 +1474,19 @@ export function drawInline(
   const filterRoom =
     select.length === 0 ? 0 : filterWidth(elements, view.touched) + displayWidth(INLINE_GAP)
   const columns = hasRightColumn(elements) ? [columnSpec(view.column)] : []
-  const columnRoom = columns.length === 0 ? 0 : rowWidth(columns) + BUTTON_GAP
-  const headerWidth =
-    bodyColumns - displayWidth(REFRESH) - BUTTON_CHROME - BUTTON_GAP - filterRoom - columnRoom
+  const widthOf = (isShown: boolean): number => {
+    const shown = keyed(columns, isShown)
+    const columnRoom = shown.length === 0 ? 0 : rowWidth(shown) + BUTTON_GAP
+    const refresh = rowWidth(keyed([refreshSpec(view.actions)], isShown))
+    return bodyColumns - refresh - BUTTON_GAP - filterRoom - columnRoom
+  }
+  const isKeyed = isTextKept(
+    widthOf(true),
+    headerWidthAt(elements, { rootName: site.rootName, git: view.git }, widthOf(false)),
+  )
+  const headerWidth = widthOf(isKeyed)
   const gap = select.length === 0 ? [] : [Text({ children: INLINE_GAP })]
-  const columnButtons = columns.flatMap((spec) => [
+  const columnButtons = keyed(columns, isKeyed).flatMap((spec) => [
     buttonOf(Button, spec, bodyColumns),
     Text({ children: ' ' }),
   ])
@@ -1456,7 +1500,12 @@ export function drawInline(
           drawHeader(elements, site.rootName, view.git, headerWidth, 'one'),
           Box({
             flexDirection: 'row',
-            children: [...select, ...gap, ...columnButtons, refreshButton(elements, view.actions)],
+            children: [
+              ...select,
+              ...gap,
+              ...columnButtons,
+              refreshButton(elements, view.actions, isKeyed),
+            ],
           }),
         ],
       }),
