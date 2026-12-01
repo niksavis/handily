@@ -74,6 +74,10 @@ buttons at the right edge:
   …
 ```
 
+- `more` and `less` take a click only. A live check in tmux on Claude Code 2.1.333 found no key that
+  opens or folds a reply, and ctrl+o shows the same folded reply (handily-npe1u7). To read the
+  whole reply from the keyboard, run `/replies copy reply`, which copies it, or press ctrl+o and
+  then `v`, which opens the transcript in your editor.
 - `copy reply` copies the whole reply as markdown, as Claude wrote it. Its label differs from the
   `copy` button of a code block, so a reply that ends with a code block shows which button takes
   the block and which takes the reply.
@@ -2483,7 +2487,7 @@ Colours: `>` and `from` dim, the sender bold in `suggestion`, the count and the 
 
 - The sender is cut at 20 cells, and at 12 cells under 60 columns.
 - In fullscreen from 110 columns, or while the `message` tab is open, `more` shows the whole
-  message in the `message` tab with a `copy` button (key `c`), and reads `shown`. The row keeps
+  message in the `message` tab with a `c: copy` button, and reads `shown`. The row keeps
   its height.
 - Below 110 columns no pane opens. The row adds one dim line, `ctrl+o shows the whole message.`,
   and a second press removes it.
@@ -2493,7 +2497,7 @@ bold labels, boxes and colours. A message that holds markdown draws as written. 
 gets its structure from these rules, in this order:
 
 ```text
-from Orchestrator · ask                         [ copy ]
+from Orchestrator · ask                      [ c: copy ]
 peer session · 4 lines
 ─────────────────────────────────────────────────────
 **Ask the owner:**
@@ -2720,12 +2724,14 @@ At 80 columns the same reply draws the chart under the table, at the whole width
 ## The prompts tab
 
 `/replies prompts` opens a `prompts` tab that lists each prompt that you typed in this session.
-You move through a long transcript by your own prompts. The tab opens with the keyboard on
-`[ next ]`. `/replies prompts` again, or `/replies prompts close`, closes it.
+You move through a long transcript by your own prompts. The tab opens with the focus mark on
+`[ n: next ]`. A live check in tmux on Claude Code 2.1.333 found that the tab did not hold the
+keyboard: a typed letter went to the prompt, also after ctrl+x Tab and after a click that tmux
+sent (handily-npe1u7). `/replies prompts` again, or `/replies prompts close`, closes it.
 
 ```text
 Prompts  12 · at 9 · since 10:02
-[ prev ] [ next ] [ last ]
+[ p: prev ] [ n: next ] [ l: last ]
 ─────────────────────────────────────────
   1 10:02 Read the design and t…  4 tools
   …
@@ -2737,7 +2743,7 @@ Prompts  12 · at 9 · since 10:02
     Draw the mocks for the first batch
     and check every width with a script.
     ran 6m · Read 5 · Edit 4 · Bash 3
-    [ copy prompt ]
+    [ y: copy prompt ]
  10 10:58 Run the checks          3 tools
 ```
 
@@ -2750,9 +2756,10 @@ Prompts  12 · at 9 · since 10:02
   `▸` and bold text. Under it, the tab shows the whole prompt in up to 3 lines, how long its turn
   ran and the tools by name. The prompt that runs now shows `▶` and `runs`.
 - A press on a row, or Enter on it, moves the transcript to that prompt. A row from a drawing
-  before a `/clear` names the prompt as gone and does not move the transcript. `prev` (hotkey `p`),
-  `next` (`n`) and `last` (`l`) move to the previous, the next or the newest prompt. `copy prompt`
-  (`y`) copies the whole prompt.
+  before a `/clear` names the prompt as gone and does not move the transcript.
+- Each button shows its key before its label, such as `p: prev`. At a width where the keys do not
+  fit, the buttons draw without them. `prev` (hotkey `p`), `next` (`n`) and `last` (`l`) move
+  to the previous, the next or the newest prompt. `copy prompt` (`y`) copies the whole prompt.
 - A compaction draws a dim rule at its time. A task notification, a message from another agent
   and a turn that continues with no text are not prompts.
 - The tab draws the last 100 prompts. A button above them counts the earlier ones, such as
@@ -2881,6 +2888,31 @@ The last reply has no diagram. /replies copy reply copies the whole reply.
 The mod keeps the last reply in memory for this session only. After a `/clear` or a resume,
 `/replies copy` has no reply until Claude answers again. The answer of a subagent does not
 count.
+
+## Keyboard and mouse
+
+- A tab draws the key of each button before its label, such as `p: prev` and `c: copy`. A key
+  presses its button while the tab holds the keyboard.
+- One Ctrl-C while a pane holds the keyboard gives the keyboard back to the prompt, as Esc does,
+  and the pane stays open. A live check in tmux on Claude Code 2.1.333 measured this on a board
+  pane of handily-board (handily-wch3o5). It was not measured on the `prompts` and `message`
+  tabs, because the check could not give these tabs the keyboard (handily-npe1u7).
+
+### Select text
+
+Claude Code captures the mouse in its fullscreen view. A live check in tmux on Claude Code
+2.1.333 measured the capture (handily-wch3o5). So a drag goes to Claude Code, not to the selection
+of your terminal. The mod cannot change this.
+
+- The Claude Code fullscreen documentation says that a drag selects text in the conversation, and
+  that Claude Code copies it to the clipboard when you release the mouse. Copy on select in
+  `/config` turns the copy off.
+- To use the selection of your terminal, hold a key while you drag. The same documentation names
+  `Shift` for most terminals, `Option` in iTerm2 and `Fn` in Terminal.app.
+- To stop the capture, start Claude Code with `CLAUDE_CODE_DISABLE_MOUSE=1`. Your terminal then
+  selects text itself, and Claude Code gets no clicks, so a click presses no button of the mod.
+  `/replies copy`, `/replies next`, `/replies prev` and `/replies message` work from the
+  keyboard.
 
 ## Accessibility
 
