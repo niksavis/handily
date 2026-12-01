@@ -23,6 +23,7 @@ import { agentInfo } from './fixtures/agent-info'
 import { cutName } from './hooks/names'
 import { NEEDS_YOU_AFTER_MS, withAgentPlan } from './hooks/agents'
 import { maskedCredentials } from './hooks/credentials'
+import { UNFOCUSED_KEYS } from './hooks/keys'
 
 const ROOT = '/work/app'
 const PANE = 'tasks'
@@ -622,7 +623,9 @@ describe(ROW_CRITERION, () => {
         for (const surface of SURFACES) {
           const ui = await mountTab($, surface, placement, columns)
           const expected = surface === 'terminal' && framed !== undefined ? framed : lines
-          expect(await screen(ui, columns)).toEqual(expected)
+          expect(await screen(ui, columns)).toEqual(
+            bySurface(surface, [...expected, UNFOCUSED_KEYS], expected),
+          )
           await ui.unmount()
         }
         await land(scene)
@@ -1045,6 +1048,7 @@ describe(FOLD_CRITERION, () => {
               '─────────────────────────────────────────',
               '',
               '[ Add a task ][Add]',
+              UNFOCUSED_KEYS,
             ],
             [
               'Session  ○ idle',
@@ -1077,7 +1081,7 @@ describe(FOLD_CRITERION, () => {
         ).toHaveLength(1)
         const lines = unframed(await screen(ui, 41))
         expect(lines.filter((line) => /^(\d:| {2}) ▶ Expl/u.test(line))).toHaveLength(15)
-        expect(lines.slice(-4)).toEqual([
+        expect(lines.slice(bySurface(surface, -5, -4))).toEqual([
           bySurface(
             surface,
             '   ▶ Expl…e 15 running       open  1m',
@@ -1086,16 +1090,18 @@ describe(FOLD_CRITERION, () => {
           '[ hide 10 more agents ]  [ +5 ended ]',
           '',
           '[ Add a task ][Add]',
+          ...bySurface(surface, [UNFOCUSED_KEYS], []),
         ])
         await ui.press({ key: 'group:more-agents' })
         await ui.unmount()
         const narrow = await mountTab($, surface, 'dock', 30)
-        expect((await screen(narrow, 30)).slice(-5)).toEqual([
+        expect((await screen(narrow, 30)).slice(bySurface(surface, -6, -5))).toEqual([
           '   ▶ Expl…5 running   open  1m',
           '[ +10 more agents ]',
           '[ +5 ended ]',
           '',
           '[ Add a task ][Add]',
+          ...bySurface(surface, [UNFOCUSED_KEYS], []),
         ])
         await narrow.unmount()
       },

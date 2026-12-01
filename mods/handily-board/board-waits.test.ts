@@ -1143,7 +1143,11 @@ async function agentScreen(
   }
   await ui.unmount()
   const first = all.findIndex((line) => line.startsWith('Agents'))
-  return { lines: all.slice(first).filter((line) => line !== '' && !line.startsWith('[')), lanes }
+  const input = all.indexOf('[ Add a task ][Add]')
+  return {
+    lines: all.slice(first, input).filter((line) => line !== '' && !line.startsWith('[')),
+    lanes,
+  }
 }
 
 const LANE_SCREENS: readonly {

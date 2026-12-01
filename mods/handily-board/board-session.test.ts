@@ -13,6 +13,7 @@ import {
   type Mounted,
   type Plugin,
 } from 'claude-code/testing'
+import { UNFOCUSED_KEYS } from './hooks/keys'
 import { displayWidth } from './hooks/width'
 import { agentInfo } from './fixtures/agent-info'
 import { EMPTY_CHECKS } from './hooks/checks'
@@ -447,6 +448,7 @@ describe(ONE_PRESS_RM_CRITERION, () => {
           ),
           '',
           '[ Add a task ][Add]',
+          ...bySurface(surface, [UNFOCUSED_KEYS], []),
         ])
         expect(await modelTool($, {})).toBe(
           'Tasks (0 of 1 done)\n  4  pending      you      Ask the person about tabs',

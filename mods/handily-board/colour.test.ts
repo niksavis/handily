@@ -17,6 +17,7 @@ import {
   type Plugin,
 } from 'claude-code/testing'
 import { agentInfo } from './fixtures/agent-info'
+import { UNFOCUSED_KEYS } from './hooks/keys'
 import { displayWidth } from './hooks/width'
 
 const ROOT = '/work/app'
@@ -461,6 +462,7 @@ const FRAMED_41 = [
   '─────────────────────────────────────────',
   '',
   '[ Add a task ][Add]',
+  UNFOCUSED_KEYS,
 ]
 
 const BOX = /[╭╮╰╯│─]/u
@@ -550,8 +552,9 @@ describe(FRAME_CRITERION, () => {
         '─────────────────────────────────────────',
       ])
       expect(framed.filter((line) => line.startsWith('  Agents'))).toEqual([])
-      expect(framed.at(-3)).toBe('No agents yet.')
-      expect(framed.at(-4)).toBe('─'.repeat(41))
+      expect(framed.at(-1)).toBe(UNFOCUSED_KEYS)
+      expect(framed.at(-4)).toBe('No agents yet.')
+      expect(framed.at(-5)).toBe('─'.repeat(41))
       const flat = await screenOn($, 'desktop', 'dock', 41)
       expect(flat.slice(0, 3)).toEqual(['Session  ○ idle', 'ctx — until the first reply', 'req —'])
       expect(flat[3]?.startsWith('Tasks')).toBe(true)
