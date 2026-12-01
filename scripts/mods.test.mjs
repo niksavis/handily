@@ -18,12 +18,13 @@ import { delimiter, join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { after, test } from 'node:test'
 import { environmentWithoutGit } from './git-env.mjs'
+import { planShards, shardCost } from './shards.mjs'
 import { changedMods, changedTests } from './staged.mjs'
 
 const repoRoot = join(import.meta.dirname, '..')
 
 function copyGateScripts(root) {
-  for (const script of ['mods.mjs', 'scratch.mjs', 'staged.mjs']) {
+  for (const script of ['mods.mjs', 'scratch.mjs', 'shards.mjs', 'staged.mjs']) {
     cpSync(join(repoRoot, 'scripts', script), join(root, 'scripts', script))
   }
 }
@@ -1980,6 +1981,18 @@ test('validate refuses a test file of a mod with no stored test time by name and
     }),
   )
   assert.deepEqual(timesLine(runShardGate(repo, bin, ['validate'])), [])
+})
+
+test('the shard plan of scripts/test-times.json costs its slowest of 6 shards at most 1.1 times the mean shard at 2 files of one mod at once, as CI measured', () => {
+  const times = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'test-times.json'), 'utf8'))
+  const items = Object.entries(times).map(([key, weight]) => ({
+    key,
+    mod: { name: key.split('/')[0] },
+    weight,
+  }))
+  const costs = planShards(items, 6).map((shard) => shardCost(shard, 2))
+  const mean = costs.reduce((sum, cost) => sum + cost, 0) / costs.length
+  assert.ok(Math.max(...costs) <= mean * 1.1, costs.map((cost) => Math.round(cost)).join(', '))
 })
 
 const pinFixtureDate = '2026-01-01T00:00:00Z'
