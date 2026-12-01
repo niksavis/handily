@@ -12,6 +12,7 @@ import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { statusLineSetting } from './hooks/attention'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks } from './hooks/plan'
+import { settledCallId } from './hooks/waits'
 import type { BoardTask } from './types'
 import {
   expectEngineRow,
@@ -804,6 +805,18 @@ for (const surface of SURFACES) {
     )
   })
 }
+
+const ORIGIN_RULE_CRITERION =
+  'Only a tool_decision that the engine raises settles an ask, so a record that a plugin raises gives no call id'
+
+describe(ORIGIN_RULE_CRITERION, () => {
+  test('a tool_decision from a plugin gives no call id, and the same record from the engine gives its call id', () => {
+    const record = decisionRecord('toolu_origin', PERSON_ALLOWS)
+    expect(settledCallId(record, 'decision-forger')).toBeUndefined()
+    expect(settledCallId(record, 'engine')).toBe('toolu_origin')
+    expect(settledCallId(otherRecord('toolu_origin'), 'engine')).toBeUndefined()
+  })
+})
 
 const UNPLACED_CRITERION =
   'When the this session tab is opened but waits undrawn, the person sees no board, so the status line and the notice still name the wait'

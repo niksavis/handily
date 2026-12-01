@@ -1,7 +1,11 @@
+import type { TelemetryLogInput } from 'claude-code'
 import { maskedCredentials } from './credentials'
 import { PLAN_TOOL } from './plan'
 
 export const QUESTION_TOOL = 'AskUserQuestion'
+export const ENGINE_ORIGIN = 'engine'
+
+const DECISION_EVENT = 'tool_decision'
 
 type TextAskKind = 'question' | 'waits'
 
@@ -25,4 +29,11 @@ export function askSight(call: AskedCall): AskSight {
   if (call.tool === QUESTION_TOOL) return { kind: 'question', title: call.question ?? call.tool }
   if (call.tool === PLAN_TOOL) return { kind: 'waits', title: call.tool }
   return { kind: 'permission' }
+}
+
+export function settledCallId(e: TelemetryLogInput, raisedBy: string): string | undefined {
+  if (raisedBy !== ENGINE_ORIGIN) return undefined
+  if (e.to !== 'collector' || e.event !== DECISION_EVENT) return undefined
+  const { tool_use_id: callId } = e.attributes
+  return typeof callId === 'string' ? callId : undefined
 }

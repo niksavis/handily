@@ -183,7 +183,7 @@ import {
   noteTurnStart,
   waitingStatusText,
 } from './background'
-import { askedQuestion } from './waits'
+import { ENGINE_ORIGIN, askedQuestion, settledCallId } from './waits'
 import { type PaneWork, agentsOpener, drawGlance, drawPane } from './pane'
 import {
   PLAN_TOOL,
@@ -411,8 +411,6 @@ const BOARD_NOT_OPENED = refusedParts(
 )
 const REDRAW_INTERVAL_MS = 10_000
 const CLOCK_INTERVAL_MS = 1_000
-const ENGINE_ORIGIN = 'engine'
-const DECISION_EVENT = 'tool_decision'
 const REJECTED_DECISION = 'reject'
 const PERSON_ORIGINS: ReadonlySet<PromptOrigin['kind']> = new Set<PromptOrigin['kind']>([
   'composer',
@@ -1634,12 +1632,6 @@ async function forgetAsks(
   const forgotten = [...attention.asks].filter(([callId, ask]) => isForgotten(callId, ask))
   for (const [callId] of forgotten) attention.asks.delete(callId)
   if (forgotten.some(([, ask]) => ask.agentId !== undefined)) await refreshStatus($, attention)
-}
-
-function decidedCallId(e: TelemetryLogInput): string | undefined {
-  if (e.to !== 'collector' || e.event !== DECISION_EVENT) return undefined
-  const { tool_use_id: callId } = e.attributes
-  return typeof callId === 'string' ? callId : undefined
 }
 
 function isRejected(e: TelemetryLogInput): boolean {
@@ -2947,7 +2939,7 @@ export const register: Register = (on, options) => {
   })
 
   on('telemetry.log', { to: 'collector' }, async ($, e, next) => {
-    const callId = next.origin.plugin === ENGINE_ORIGIN ? decidedCallId(e) : undefined
+    const callId = settledCallId(e, next.origin.plugin)
     if (callId !== undefined) {
       if (isRejected(e)) keepCallId(refused, callId)
       try {
