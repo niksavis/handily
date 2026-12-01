@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.52.0 - 2026-12-01
+
+The due note names how many prompts the person sent since Claude asked each task.
+
+### Changed
+
+- **The due note names the prompt count.** For each due task, the handily-board due note names
+  how many prompts the person sent since Claude asked it, such as
+  `Task 1 (do, 3 prompts since you asked)`. A dropped prompt, a prompt of the board and a
+  `/board` command do not count. (handily-9pgtl0)
+
 ## handily-filetree 0.16.0 - 2026-12-01
 
 The buttons of the files tab show their keys.
