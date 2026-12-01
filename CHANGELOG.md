@@ -6,6 +6,29 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.51.0 - 2026-12-01
+
+The plan note also comes with a tool result, and the board tells Claude what to do when a
+permission check refuses a close.
+
+### Changed
+
+- **The plan note also comes with a tool result.** When more than 20 tool calls pass with no plan
+  update and no prompt, the next tool result carries the plan note. Before, a long run with no
+  prompt got no note. (handily-rxbbme)
+- **The README says how to select text and what Ctrl-C does in a board pane.** Claude Code
+  captures the mouse, so the README names the key that hands a drag to the terminal and the
+  variable that turns the capture off. One Ctrl-C in a board pane gives the keyboard back to the
+  prompt. (handily-wch3o5)
+
+### Fixed
+
+- **Claude asks for `/board done` when a permission check refuses a close.** The auto mode
+  classifier can refuse `task_close` and `task_keep_open`, and an allow rule does not let the
+  call pass. The due note and the note of the commands that the person ran now tell Claude not to
+  call the tool again and to ask the person in one line to run `/board done` or `/board keep`
+  with the task number. (handily-fhdyh0)
+
 ## handily-board 0.50.0 - 2026-12-01
 
 The this session pane shows its keys with `h`, and every key row names how to reach the pane.
