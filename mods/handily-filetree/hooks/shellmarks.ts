@@ -21,6 +21,7 @@ export type Snapshot = {
   at: number
   states: ReadonlyMap<string, PathState>
   folders: ReadonlySet<string> | undefined
+  isStamped: boolean
 }
 
 type ShellRun = {
@@ -77,27 +78,41 @@ function stateKey(entry: { letter: string; isStaged: boolean }): string {
   return `${entry.letter}${entry.isStaged ? '+' : ''}`
 }
 
-async function statusSnapshot($: EngineInterface, run: ShownRun): Promise<Snapshot | undefined> {
+async function stamped($: EngineInterface, snapshot: Snapshot): Promise<Snapshot> {
+  const paths = [...snapshot.states.keys()].slice(0, STAMPED_PATHS)
+  const stats = await Promise.all(paths.map((path) => statOf($, path)))
+  const byPath = new Map(paths.map((path, index) => [path, stats[index]]))
+  const states = new Map(
+    [...snapshot.states].map(([path, { state }]): [string, PathState] => {
+      if (!byPath.has(path)) return [path, { state, stamp: undefined, mtime: undefined }]
+      const stat = byPath.get(path)
+      return [path, { state, stamp: stampText(stat), mtime: stat?.mtimeMs }]
+    }),
+  )
+  return { ...snapshot, states, isStamped: true }
+}
+
+async function statusSnapshot(
+  $: EngineInterface,
+  run: ShownRun,
+  isStamped: boolean,
+): Promise<Snapshot | undefined> {
   if (run.status.isCut) return undefined
   const entries = run.status.entries.flatMap((entry) => {
     const inCwd = underPrefix(entry.path, run.prefix)
     if (inCwd === undefined || inCwd === '') return []
     return [{ path: resolvedPath(run.cwd, inCwd), state: stateKey(entry) }]
   })
-  const stamped = entries.slice(0, STAMPED_PATHS)
-  const stats = await Promise.all(stamped.map(({ path }) => statOf($, path)))
-  const byPath = new Map(stamped.map(({ path }, index) => [path, stats[index]]))
-  const stateOf = (path: string, state: string): PathState => {
-    if (!byPath.has(path)) return { state, stamp: undefined, mtime: undefined }
-    const stat = byPath.get(path)
-    return { state, stamp: stampText(stat), mtime: stat?.mtimeMs }
-  }
-  return {
+  const snapshot: Snapshot = {
     kind: 'git',
     at: run.startedAt,
-    states: new Map(entries.map(({ path, state }) => [path, stateOf(path, state)])),
+    states: new Map(
+      entries.map(({ path, state }) => [path, { state, stamp: undefined, mtime: undefined }]),
+    ),
     folders: undefined,
+    isStamped: false,
   }
+  return isStamped ? stamped($, snapshot) : snapshot
 }
 
 function folderOf(path: string): string {
@@ -213,15 +228,24 @@ async function judge($: EngineInterface, shell: Shell, snapshot: Snapshot): Prom
 
 export async function shellStatus($: EngineInterface, shell: Shell, run: ShownRun): Promise<void> {
   const { generation } = shell
-  const snapshot = await statusSnapshot($, run)
+  const snapshot = await statusSnapshot($, run, shell.runs.size > 0)
   if (!run.isCurrent() || shell.generation !== generation) return
   shell.latest = snapshot
   if (snapshot !== undefined) await judge($, shell, snapshot)
 }
 
-export function gitBaseline(shell: Shell, startedAt: number | undefined): Snapshot | undefined {
-  const { latest } = shell
-  return latest !== undefined && latest.at === startedAt ? latest : undefined
+export async function gitBaseline(
+  $: EngineInterface,
+  shell: Shell,
+  startedAt: number | undefined,
+): Promise<Snapshot | undefined> {
+  const { latest, generation } = shell
+  if (latest === undefined || latest.at !== startedAt) return undefined
+  if (latest.isStamped) return latest
+  const baseline = await stamped($, latest)
+  if (shell.generation !== generation) return undefined
+  if (shell.latest === latest) shell.latest = baseline
+  return baseline
 }
 
 function listingStates(
@@ -256,7 +280,7 @@ export async function listingSnapshot(
     states.push(...listingStates(folder, site.cwd, fresh.sorted))
   }
   if (folders.size === 0) return undefined
-  return { kind: 'listing', at, states: new Map(states), folders }
+  return { kind: 'listing', at, states: new Map(states), folders, isStamped: true }
 }
 
 export async function judgeListing(
