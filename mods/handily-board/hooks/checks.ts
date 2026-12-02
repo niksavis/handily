@@ -1,7 +1,7 @@
 import type { RenderElement, ThemeKey } from 'claude-code'
 import type { BoardCheck, BoardCheckDecision, BoardCheckFamily, BoardChecks } from '../types'
 import type { PaneElements, RowLayout } from './pane'
-import { type Atom, type Part, PART_LEAD, drawPartLines } from './parts'
+import { type Atom, type Part, PART_LEAD, drawPartLines, spansWidth } from './parts'
 import { escaped } from './tasks'
 import { displayWidth, fitted } from './width'
 
@@ -102,15 +102,31 @@ export function gateAtoms(checks: BoardChecks, room: number): Atom[] {
   return [{ parts: [{ text: head }] }, { parts: stripParts(kept) }]
 }
 
-export function verdictParts(checks: BoardChecks): Part[] {
+const DECISIONS: readonly BoardCheckDecision[] = ['allow', 'ask', 'deny']
+
+function verdictAtom(checks: BoardChecks, decision: BoardCheckDecision, hasWord: boolean): Part[] {
+  const { mark, color } = CELL_LOOKS[decision]
+  const word = VERDICT_WORDS[decision]
+  const count = checks[word]
+  const shown = groupedCount(count)
+  const text = hasWord ? `${shown} ${word}` : shown
+  const markPart: Part = count > 0 ? { text: `${mark} `, color } : { text: `${mark} ` }
+  const isDenied = decision === 'deny' && count > 0
+  return [markPart, isDenied ? { text, color: DENIED_COLOR } : { text }]
+}
+
+function verdictRowWidth(atoms: readonly (readonly Part[])[]): number {
+  return (
+    atoms.reduce((sum, atom) => sum + spansWidth(atom), 0) +
+    displayWidth(PART_LEAD) * Math.max(atoms.length - 1, 0)
+  )
+}
+
+export function verdictAtoms(checks: BoardChecks, room: number): Part[][] {
   if (checks.last.length === 0) return []
-  return [
-    { text: `${groupedCount(checks.allowed)} ${VERDICT_WORDS.allow}` },
-    { text: `${groupedCount(checks.asked)} ${VERDICT_WORDS.ask}` },
-    checks.denied > 0
-      ? { text: `${groupedCount(checks.denied)} ${VERDICT_WORDS.deny}`, color: DENIED_COLOR }
-      : { text: `0 ${VERDICT_WORDS.deny}` },
-  ]
+  const worded = DECISIONS.map((decision) => verdictAtom(checks, decision, true))
+  if (verdictRowWidth(worded) <= room) return worded
+  return DECISIONS.map((decision) => verdictAtom(checks, decision, decision === 'deny'))
 }
 
 export function verdictWords(checks: BoardChecks): string | undefined {

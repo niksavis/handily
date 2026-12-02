@@ -15,7 +15,7 @@ import {
   waitingAge,
   waitingLook,
 } from './background'
-import { gateAtoms, verdictParts } from './checks'
+import { gateAtoms, verdictAtoms } from './checks'
 import { counted, limitName, resetsInMs } from './details'
 import { SESSION_LOOK, type StyledPart, drawStyledParts, titlePart } from './frame'
 import { CONTEXT_CELLS, LIMIT_CELLS, gaugeForms } from './gauge'
@@ -265,11 +265,7 @@ function restLines(view: SessionView, room: number, look: RestLook): SessionLine
 function gateLines(view: SessionView, room: number, look: RestLook): SessionLine[] {
   const hasGate = look.hasPlaceholders || view.checks.last.length > 0
   const gate = hasGate ? fitAtoms(gateAtoms(view.checks, room), room, GATE_LEAD) : []
-  const verdicts = flowLines(
-    verdictParts(view.checks).map((part) => single([part])),
-    room,
-    room,
-  )
+  const verdicts = flowLines(verdictAtoms(view.checks, room).map(single), room, room)
   const [counts = [], ...rest] = verdicts
   const isShared =
     rest.length === 0 &&

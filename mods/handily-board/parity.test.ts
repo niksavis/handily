@@ -727,7 +727,7 @@ for (const surface of SURFACES) {
 }
 
 const GATE_CRITERION =
-  'When a permission check settles, the gate row shows the total after gate. A counts row shows allowed, asked and denied, with denied in error and never cut. Three plain Buttons with hotkeys f, s and o name the file, shell and other counts.'
+  'When a permission check settles, the gate row shows the total after gate. A counts row shows allowed, asked and denied, each led by its strip mark, with denied in error and never cut. Three plain Buttons with hotkeys f, s and o name the file, shell and other counts.'
 
 for (const surface of SURFACES) {
   describe(GATE_CRITERION, () => {
@@ -740,7 +740,7 @@ for (const surface of SURFACES) {
         const ui = await mountTab($, surface, 'dock', 41)
         const lines = body(await screen(ui, 41))
         expect(lines).toContain('gate 5 ▮▯▮╳▮')
-        expect(lines).toContain('3 allowed · 1 asked · 1 denied')
+        expect(lines).toContain('▮ 3 allowed · ▯ 1 asked · ╳ 1 denied')
         expect(lines).toContain('f: file 1  s: shell 3  o: other 1')
         const counts = await coloured(ui, 'session-verdicts')
         expect(counts.find((part) => part.text === '1 denied')?.color).toBe('error')
@@ -773,13 +773,13 @@ for (const surface of SURFACES) {
     )
 
     test(
-      `at body 30 the denied count is never cut and the family words drop, on ${surface}`,
+      `at body 30 the denied count is never cut, the words allowed and asked drop and the family words drop, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const seen = world(on)
         await sessionScene($, seen, surface)
         const lines = await screenOn($, surface, 'dock', 30)
-        expect(lines).toContain('3 allowed · 1 asked · 1 denied')
+        expect(lines).toContain('▮ 3 · ▯ 1 · ╳ 1 denied')
         expect(lines).toContain('f: 1  s: 3  o: 1')
         for (const columns of WIDTHS) await screenOn($, surface, 'dock', columns)
         const inline = await screenOn($, surface, 'inline', 76)

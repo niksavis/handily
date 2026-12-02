@@ -936,7 +936,7 @@ columns, while a main turn runs and before the first model request:
   req —
   turn 0s · 0 edits · 0 errors · +$0.31
   gate 10 ▮▮▮▮▮▮▮▮▮▮
-  10 allowed · 0 asked · 0 denied
+  ▮ 10 allowed · ▯ 0 asked · ╳ 0 denied
   f: file 10  s: shell 0  o: other 0
 ─────────────────────────────────────────
 ```
@@ -949,7 +949,7 @@ ctx ▰▰▰▰▰▰▱▱▱▱ 62% · 124k/200k · $4.18
 req —
 turn 0s · 0 edits · 0 errors · +$0.31
 gate 10 ▮▮▮▮▮▮▮▮▮▮
-10 allowed · 0 asked · 0 denied
+▮ 10 allowed · ▯ 0 asked · ╳ 0 denied
 f: file 10  s: shell 0  o: other 0
 ```
 
@@ -958,7 +958,7 @@ Inline above the prompt, at 76 columns, the board draws no indent and joins the 
 ```text
 Session  ▶ working · ctx ▰▰▰▰▰▰▱▱▱▱ 62% · 124k/200k · $4.18
     req — · turn 0s · 0 edits · 0 errors · +$0.31
-    gate 10 ▮▮▮▮▮▮▮▮▮▮ 10 allowed · 0 asked · 0 denied
+    gate 10 ▮▮▮▮▮▮▮▮▮▮ ▮ 10 allowed · ▯ 0 asked · ╳ 0 denied
     f: file 10  s: shell 0  o: other 0
 ```
 
@@ -1032,8 +1032,10 @@ The context and a limit at 80 percent or more, from the tests at 41 columns:
   a turn here.
 - The gate row starts with the total of the checks, such as `gate 25`, then has one cell for
   each of the last 20 permission checks, oldest first: `▮` allowed in `success`, `▯` asked in
-  `permission`, `■` denied in `error`. A counts row shows `allowed`, `asked` and `denied`. A
-  denied count above 0 takes `error` and is never cut. When the counts fit, they join the gate
+  `permission`, `╳` denied in `error`. A counts row leads each count with its strip mark, as
+  `▮ 8 allowed · ▯ 16 asked · ╳ 1 denied`. A mark takes its colour when its count is above 0. When
+  the row does not fit, as at 30 columns, the words `allowed` and `asked` drop and `denied` stays.
+  A denied count above 0 takes `error` and is never cut. When the counts fit, they join the gate
   row. On the terminal from 41 columns, `gate no checks yet` shows before the first check.
 - Three plain buttons name the counts of the file family (`f`, Read, Edit, Write,
   NotebookEdit, Glob and Grep), the shell family (`s`, Bash and PowerShell) and every other tool
