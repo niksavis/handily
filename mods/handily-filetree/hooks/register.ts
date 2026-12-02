@@ -280,7 +280,7 @@ async function baselineOf(
     return site === undefined ? undefined : listingSnapshot($, site)
   }
   const shown = await freshStatus($, watch)
-  return gitBaseline(shell, shown?.startedAt)
+  return gitBaseline($, shell, shown?.startedAt)
 }
 
 async function beginShell(

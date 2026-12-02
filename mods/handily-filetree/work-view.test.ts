@@ -541,6 +541,7 @@ describe('the work view of a large repo', () => {
         stdout: statusOf(ROOT_FILES.map((entry) => changed('.M', entry.name))),
       })
       const ui = await mountWork($, seen, surface)
+      expect(seen.stats.filter((path) => path.endsWith('.ts'))).toEqual([])
       expect((await treeLines(ui)).slice(-3)).toEqual([
         'M a0040.ts',
         '[ +961 changed in 1 folder ]',
