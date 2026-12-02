@@ -2405,7 +2405,7 @@ basicly-7kxnrfj in the basicly tracker, not in handily.
 | handily-dr5989 | open, not built | folds into C6b, with the hotkey check |
 | handily-h4zh9h | open, not built | keeps its own file, handily-board/history ("The task history") |
 | handily-tzqb8p | open, not built | folds into C6b (`[ c: copy ]` on the opened task) |
-| handily-bxfx7w | open, not built | folds into C6b, with the fold order of 25.10 |
+| handily-bxfx7w | built 2026-12-02: the record fit with a dim row | C6b replaces the dim row with the button of 25.10 |
 | handily-eh6mbu | open, deferred | folds into C7a: the live check of the Usage block |
 | handily-nvtbc | open, not built | takes `openForYou` from the board files |
 | handily-wch3o5 | F7 released; F1, F3, F4, F5, F8, F11, F12 open | F1, F8 into C6b; others stay |
