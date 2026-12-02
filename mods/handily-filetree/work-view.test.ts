@@ -16,6 +16,7 @@ import {
   tree,
   isViewShown,
   mountFiles,
+  paneProps,
   screen,
   ruleOn,
   controlsOn,
@@ -222,6 +223,14 @@ describe('the work view', () => {
         'No changed or touched files.',
         '[ all files ] shows the whole tree.',
       ])
+      await ui.redraw(paneProps('dock', 60))
+      const wide = await screen(ui, 60)
+      expect(wide[1]?.startsWith('[ v: all files ]')).toBe(true)
+      expect(wide.slice(-2)).toEqual([
+        'No changed or touched files.',
+        '[ v: all files ] shows the whole tree.',
+      ])
+      await ui.redraw(paneProps('dock', 41))
       await ui.press({ key: 'all-files' })
       expect((await headerOf(ui))[1]).toBe(CONTROLS)
       expect(await treeLines(ui)).toContain('▸ docs/')

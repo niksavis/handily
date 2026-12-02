@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.38.0 - 2026-12-02
+
+A long reply opens and folds from the keyboard.
+
+### Added
+
+- **`/replies more` and `/replies less` open and fold a long reply from the keyboard.**
+  `/replies more` opens the last long reply as its `more` button does, and `/replies less` folds
+  the last opened reply as `less` does. The README names them in the keyboard part.
+  (handily-z8rzek)
+
 ## handily-board 0.52.0 - 2026-12-01
 
 The due note names how many prompts the person sent since Claude asked each task.

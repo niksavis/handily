@@ -17,6 +17,7 @@ import {
   type ButtonSpec,
   buttonOf,
   buttonRows,
+  isKeyedIn,
   isTextKept,
   keyed,
   rowWidth,
@@ -424,33 +425,65 @@ function filterWidth(elements: PaneElements, touched: TouchDraw): number {
   return displayWidth(`${FILTER_LABEL}: ${shownName(shown)}`) + SELECT_CHROME
 }
 
+type ControlSpecs = { switcher: ButtonSpec[]; refresh: ButtonSpec; all: ButtonSpec[] }
+
+type ControlFit = { isKeyed: boolean; isBeside: boolean }
+
+function controlSpecs(view: PaneView): ControlSpecs {
+  const switcher = view.touched.task === undefined ? [viewSpec(view.actions, view.choice)] : []
+  const refresh = refreshSpec(view.actions)
+  return { switcher, refresh, all: [...switcher, refresh] }
+}
+
+function controlColumns(elements: PaneElements, view: PaneView): ButtonSpec[] {
+  const isBelow = hasRightColumn(elements) && !isColumnOnRule(elements)
+  return isBelow ? [columnSpec(view.column)] : []
+}
+
+function controlFit(
+  elements: PaneElements,
+  view: PaneView,
+  columns: readonly ButtonSpec[],
+): ControlFit {
+  const { bodyColumns } = elements
+  const specs = controlSpecs(view).all
+  if (elements.Select === undefined) {
+    return { isKeyed: isKeyedIn([...specs, ...columns], bodyColumns), isBeside: false }
+  }
+  const filter = { children: [], width: filterWidth(elements, view.touched) }
+  const width = rowWidth(specs) + BUTTON_GAP + filter.width
+  if (width > bodyColumns) {
+    return { isKeyed: isKeyedIn(specs, bodyColumns, filter), isBeside: false }
+  }
+  const keyedWidth = rowWidth(keyed(specs, true)) + BUTTON_GAP + filter.width
+  const isPlainBeside = width + BUTTON_GAP + rowWidth(columns) <= bodyColumns
+  const isKeyedBeside = keyedWidth + BUTTON_GAP + rowWidth(keyed(columns, true)) <= bodyColumns
+  const isKeyed = keyedWidth <= bodyColumns && (isKeyedBeside || !isPlainBeside)
+  return { isKeyed, isBeside: isKeyed ? isKeyedBeside : isPlainBeside }
+}
+
 function controlRows(
   elements: PaneElements,
   view: PaneView,
   columns: readonly ButtonSpec[],
 ): RenderElement[] {
   const { Box, Text, Button, bodyColumns } = elements
-  const plainSwitcher = view.touched.task === undefined ? [viewSpec(view.actions, view.choice)] : []
-  const plainRefresh = refreshSpec(view.actions)
-  const specs = [...plainSwitcher, plainRefresh]
+  const specs = controlSpecs(view)
   const select = filterSelect(elements, view.touched)
   const filter = { children: select, width: filterWidth(elements, view.touched) }
   const room = { room: bodyColumns, indent: 0, key: 'controls' }
-  if (select.length === 0) return buttonRows(elements, [...specs, ...columns], room)
-  const width = rowWidth(specs) + BUTTON_GAP + filter.width
-  if (width > bodyColumns) {
+  const { isKeyed, isBeside } = controlFit(elements, view, columns)
+  if (select.length === 0) {
+    return buttonRows(elements, [...specs.all, ...columns], { ...room, isKeyed })
+  }
+  if (rowWidth(specs.all) + BUTTON_GAP + filter.width > bodyColumns) {
     return [
-      ...buttonRows(elements, specs, { ...room, tail: filter }),
+      ...buttonRows(elements, specs.all, { ...room, tail: filter, isKeyed }),
       ...buttonRows(elements, columns, { ...room, key: COLUMN_ROW_KEY }),
     ]
   }
-  const keyedWidth = rowWidth(keyed(specs, true)) + BUTTON_GAP + filter.width
-  const isPlainBeside = width + BUTTON_GAP + rowWidth(columns) <= bodyColumns
-  const isKeyedBeside = keyedWidth + BUTTON_GAP + rowWidth(keyed(columns, true)) <= bodyColumns
-  const isKeyed = keyedWidth <= bodyColumns && (isKeyedBeside || !isPlainBeside)
-  const isBeside = isKeyed ? isKeyedBeside : isPlainBeside
-  const switcher = keyed(plainSwitcher, isKeyed)
-  const refresh = keyed([plainRefresh], isKeyed)
+  const switcher = keyed(specs.switcher, isKeyed)
+  const refresh = keyed([specs.refresh], isKeyed)
   const after = [...refresh, ...(isBeside ? keyed(columns, isKeyed) : [])]
   return [
     Box({
@@ -469,8 +502,7 @@ function controlRows(
 }
 
 function drawControls(elements: PaneElements, view: PaneView): RenderElement[] {
-  const isBelow = hasRightColumn(elements) && !isColumnOnRule(elements)
-  return controlRows(elements, view, isBelow ? [columnSpec(view.column)] : [])
+  return controlRows(elements, view, controlColumns(elements, view))
 }
 
 function drawTaskLine(elements: PaneElements, task: TaskDraw): RenderElement {
@@ -505,8 +537,8 @@ function drawTaskCounts(elements: PaneElements, task: TaskDraw): RenderElement[]
 }
 
 function lastTurnLabel(total: number): string {
-  if (total === 0) return `last turn: ${NO_EDITS}`
-  return `last turn: ${countText(total)} ${total === 1 ? 'edit' : 'edits'}`
+  if (total === 0) return `last turn (${NO_EDITS})`
+  return `last turn (${countText(total)} ${total === 1 ? 'edit' : 'edits'})`
 }
 
 function drawLastTurn(elements: PaneElements, lastTurn: LastTurnDraw | undefined): RenderElement[] {
@@ -1232,15 +1264,12 @@ function drawRow(elements: PaneElements, row: TreeRow, draw: TreeDraw): RenderEl
   }
 }
 
-function drawNoWork(elements: PaneElements, actions: PaneActions): RenderElement[] {
+function drawNoWork(elements: PaneElements, view: PaneView): RenderElement[] {
   const { Box, Text, Button, bodyColumns } = elements
-  const spec: ButtonSpec = {
-    key: 'all-files',
-    label: VIEW_LABELS.work,
-    onPress: () => {
-      actions.switchView()
-    },
-  }
+  const { isKeyed } = controlFit(elements, view, controlColumns(elements, view))
+  const plain = viewSpec(view.actions, 'work')
+  const shown = keyed([plain], isKeyed)[0] ?? plain
+  const spec: ButtonSpec = { key: 'all-files', label: shown.label, onPress: plain.onPress }
   const button = buttonOf(Button, spec, Math.max(bodyColumns - BUTTON_CHROME, 1))
   const hint = ` ${ALL_FILES_HINT}`
   const lead = wrapped(NO_WORK, bodyColumns).map((part) => Text({ children: part }))
@@ -1358,7 +1387,7 @@ export function drawTree(
   }
   const body =
     isWork && rows.length === 0
-      ? drawNoWork(elements, actions)
+      ? drawNoWork(elements, view)
       : [
           ...drawn.flatMap((row) => drawRow(elements, row, draw)),
           ...(isCut ? drawCutNote(elements, view) : []),
