@@ -7233,13 +7233,13 @@ is for dark themes."
 - **Path colour.** prismantis gives paths and inline code the same `#89dceb`. I moved paths to its
   accent `#cba6f7` so the two stay apart; this is a deliberate deviation.
 - **Light themes.** On white, mocha falls to 1.3-2.8:1. So the palette applies only when the
-  engine's `theme` row reads as a dark theme, and otherwise theme keys draw.
+  engine's `theme` row reads as a dark theme or as `auto`, and otherwise theme keys draw.
 
 ### 14.5 Settings
 
 | Mod | Key | Options | Default | Description text |
 | --- | --- | --- | --- | --- |
-| `handily` (bundle, beside `glyphs`) | `palette` | `theme`, `catppuccin-mocha` | `theme` | "theme: the colours of your Claude Code theme. catppuccin-mocha: fixed colours from Catppuccin, for dark themes only; a light theme keeps the theme colours. States always keep the theme. /handily palette shows both." |
+| `handily` (bundle, beside `glyphs`) | `palette` | `theme`, `catppuccin-mocha` | `theme` | "theme: the colours of your Claude Code theme. catppuccin-mocha: fixed colours from Catppuccin, for dark themes and the theme auto; a light or ANSI theme keeps the theme colours. States always keep the theme. /handily palette shows both." |
 | `handily-reply-view` | `tableStyle` | `rules`, `box` | `box` (was `rules`) | Unchanged text. A stored value outside the options now draws `box`. |
 | `handily-reply-view` | `highlight` | `on`, `off` | `on` | "Whether numbers, durations, versions, paths and inline code in a reply's prose and cells draw in their own colours (on) or as plain text (off)." |
 
