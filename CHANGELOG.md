@@ -6,6 +6,22 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-filetree 0.16.1 - 2026-12-02
+
+The last turn label and the hint button match the view buttons, and a git status costs fewer
+file reads.
+
+### Fixed
+
+- **The last turn label and the hint button follow the button keys.** The last turn label now
+  reads `last turn (3 edits)` and `last turn (no edits)`. The hint button of an empty work
+  view draws the label of the view button, with its key when the buttons show keys, such as
+  `[ v: all files ]`. (handily-nx98jv)
+- **A git status no longer reads every changed file.** The files tab stamped each changed file,
+  up to 1,000, after every `git status` run. Now it stamps the changed files once, when a Bash
+  run starts. In a repository with 1,000 changed files, the work view opens in less than half
+  the time. An edit that a Bash run makes still shows in the work view. (handily-zcp1g1)
+
 ## handily-reply-view 0.38.0 - 2026-12-02
 
 A long reply opens and folds from the keyboard.
