@@ -132,6 +132,22 @@ describe('the diagram hint', () => {
     expect(refusalReason(NESTED)).toBe('a subgraph inside a subgraph does not draw yet')
   })
 
+  test('the hint ends with the width of the reply body when the width is known', () => {
+    expect(diagramHint(DRAWN_DIAGRAM_KINDS, 78)).toBe(
+      `${DIAGRAM_HINT} The reply body is 78 columns wide, so fit each diagram in it.`,
+    )
+  })
+
+  test('the hint names no width when no width is known', () => {
+    expect(diagramHint(DRAWN_DIAGRAM_KINDS, undefined)).toBe(DIAGRAM_HINT)
+    expect(DIAGRAM_HINT).not.toContain('columns wide')
+  })
+
+  test('the hint with a body width of 9999 columns is at most 540 characters', () => {
+    expect(diagramHint(DRAWN_DIAGRAM_KINDS, 9999).length).toBeLessThanOrEqual(540)
+    expect(diagramHint(DRAWN_DIAGRAM_KINDS, 9999)).toContain('9999 columns wide')
+  })
+
   test('the hint keeps the limits of the parser and its guidance on labels and prose', () => {
     expect(DIAGRAM_HINT).toContain('Use at most 40 boxes and 12 participants.')
     expect(DIAGRAM_HINT).toContain('Keep each label short.')

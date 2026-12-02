@@ -18,7 +18,20 @@ function hintedKinds(kinds: readonly string[]): string[] {
   return [...others.slice(0, at), 'C4', ...others.slice(at)]
 }
 
-export function diagramHint(kinds: readonly string[]): string {
+const NAMED_WIDTH_AT_MOST = 9999
+
+function widthSentence(bodyWidth: number | undefined): string[] {
+  const isNamed =
+    bodyWidth !== undefined &&
+    Number.isInteger(bodyWidth) &&
+    bodyWidth > 0 &&
+    bodyWidth <= NAMED_WIDTH_AT_MOST
+  return isNamed
+    ? [`The reply body is ${String(bodyWidth)} columns wide, so fit each diagram in it.`]
+    : []
+}
+
+export function diagramHint(kinds: readonly string[], bodyWidth?: number): string {
   const undrawn = hintedKinds(MERMAID_KINDS.filter((kind) => !kinds.includes(kind)))
   const boxes = String(DIAGRAM_LIMITS.boxes)
   const participants = String(DIAGRAM_LIMITS.participants)
@@ -33,6 +46,7 @@ export function diagramHint(kinds: readonly string[]): string {
     `Use at most ${boxes} boxes and ${participants} participants.`,
     `Do not use ${listedWithOr(UNDRAWN_STATEMENTS)}.`,
     'The reply must read well without the diagram.',
+    ...widthSentence(bodyWidth),
   ].join(' ')
 }
 

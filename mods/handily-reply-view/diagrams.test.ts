@@ -450,6 +450,24 @@ describe('diagram hints', () => {
     )
 
     hintsTest(
+      `with the diagramHints setting on, a typed prompt carries the body width of the last drawn reply on ${surface}`,
+      'on',
+      surface,
+      async (read, $) => {
+        for (const columns of [FOLD_COLUMNS, COLUMNS]) {
+          const ui = await mountReply($, reply('A reply.'), surface, columns)
+          await ui.unmount()
+          await $.prompt.submit(submitted({ kind: 'composer' }))
+        }
+        expect(read.map((prompt) => prompt.context)).toEqual(
+          [FOLD_COLUMNS, COLUMNS].map((columns) => [
+            `${MEASURED_HINT} The reply body is ${String(replyWidth(surface, columns))} columns wide, so fit each diagram in it.`,
+          ]),
+        )
+      },
+    )
+
+    hintsTest(
       `with the diagramHints setting on, a plugin prompt and a bridge prompt carry no hint on ${surface}`,
       'on',
       surface,

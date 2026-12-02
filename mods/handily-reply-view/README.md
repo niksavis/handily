@@ -892,6 +892,11 @@ block, and says that every other kind draws. The list is `MERMAID_KINDS` less
 While no C4 kind draws, the hint names the C4 family once as `C4`. A test fails when the hint
 names a kind that draws, or leaves out a kind that does not draw.
 
+The hint names the width of the reply body. The view keeps the body width of the last reply that
+it drew, and the hint ends with one sentence that names this width. Before the first reply of a
+session draws, the hint has no width sentence. At a body width of 78 columns, the hint has 536
+characters.
+
 The hint costs about 215 tokens for each prompt that you type. This count was measured on
 2026-11-05 with Claude Code 2.1.318 and the model `claude-opus-5-5`, for the hint of 474
 characters. Two `claude -p` runs of the same prompt differ only in a mod that adds the hint as the
@@ -907,10 +912,10 @@ and prints the input tokens of each run, both medians and the difference. `--run
 and `--model` change the count, the prompt and the model. On 2026-11-21 with Claude Code
 2.1.330, it printed medians of 29768 and 29983 input tokens, so the hint still costs 215 tokens.
 
-The hint text:
+The hint text at a body width of 78 columns:
 
 ```text
-The terminal draws a mermaid block in a reply as a diagram. Add one when a diagram reads better than text. Each Mermaid kind draws except zenuml, cynefin-beta, eventmodeling, ishikawa-beta, swimlane-beta, treeView-beta, usecase-beta, venn-beta, wardley-beta. A flowchart is TD or LR and has no subgraph in a subgraph. Keep each label short. Use at most 40 boxes and 12 participants. Do not use direction, box, create or destroy. The reply must read well without the diagram.
+The terminal draws a mermaid block in a reply as a diagram. Add one when a diagram reads better than text. Each Mermaid kind draws except zenuml, cynefin-beta, eventmodeling, ishikawa-beta, swimlane-beta, treeView-beta, usecase-beta, venn-beta, wardley-beta. A flowchart is TD or LR and has no subgraph in a subgraph. Keep each label short. Use at most 40 boxes and 12 participants. Do not use direction, box, create or destroy. The reply must read well without the diagram. The reply body is 78 columns wide, so fit each diagram in it.
 ```
 
 No hint goes out in these cases:

@@ -35,7 +35,7 @@ import {
   runFoldKey,
   type FoldKeysPort,
 } from './fold-keys'
-import { DIAGRAM_HINT } from './hint'
+import { diagramHint } from './hint'
 import {
   DEFAULT_STREAMING,
   heldStep,
@@ -60,7 +60,7 @@ import {
   turnLine,
 } from './footer'
 import { blocksOf, type Block } from './markdown'
-import { DRAWN_HEADER_WORDS } from './mermaid'
+import { DRAWN_DIAGRAM_KINDS, DRAWN_HEADER_WORDS } from './mermaid'
 import { isAsk, structuredMarkdown } from './plain-text'
 import {
   DEFAULT_PROMPT_STYLE,
@@ -693,6 +693,7 @@ export const register: Register = (on, options) => {
     defaultMode,
   }
   let lastReply: string | undefined
+  let replyBodyWidth: number | undefined
   const railSite: RailSite = { rail: newRail(), version: 0 }
   const messageSite = newMessageSite()
   const longReplies = newLongReplies()
@@ -865,7 +866,8 @@ export const register: Register = (on, options) => {
     if (!isTypedProse) return next(e)
     const { value: hints = defaultHints } = await $.state.get(HINTS)
     if (hints === 'off' || (await noHintCauses($, hintRule)).length > 0) return next(e)
-    return next({ ...e, context: [...(e.context ?? []), DIAGRAM_HINT] })
+    const hint = diagramHint(DRAWN_DIAGRAM_KINDS, replyBodyWidth)
+    return next({ ...e, context: [...(e.context ?? []), hint] })
   })
 
   on('session.append', { door: ['prompt', 'delivery'] }, async ($, e, next) => {
@@ -1037,6 +1039,9 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     messageSite.widest = widestAfter(messageSite.widest, e.viewport)
+    if (e.viewport !== undefined) {
+      replyBodyWidth = replyWidth(e.viewport.columns, hasBulletOn(e.surface), replyStyle)
+    }
     if (e.props.isSummary === true || e.props.text.length > DRAWN_CHARACTERS_AT_MOST) return next(e)
     let drawn: RenderElement | null = null
     try {
