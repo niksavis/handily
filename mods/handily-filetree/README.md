@@ -106,6 +106,9 @@ No changed or touched files.
 [ all files ] shows the whole tree.
 ```
 
+The button in the hint reads like the view button above it. When the controls show their keys,
+both read `[ v: all files ]`.
+
 In a narrow dock, the filter moves below the buttons. At body 30:
 
 ```text
@@ -805,7 +808,7 @@ the subagent `scout` wrote the new file `docs/filetree.md`:
 Files  app · main ↑1 · 6 changed
 upstream origin/main
 [ all files ] {agent: all} [ refresh ]
-[ l: last turn: 3 edits ]
+[ l: last turn (3 edits) ]
 Now  2 agents
 ```
 
@@ -855,7 +858,7 @@ this edit only, not the file vs HEAD
 - When a newer main turn ends while you read an edit, the step view keeps the turn you read. The
   header then reads `earlier turn`, and a dim line reads `a newer turn ended · [ newest ]`.
   `[ newest ]` shows edit 1 of the newer turn.
-- A turn with no edit shows `[ last turn: no edits ]`. A press shows
+- A turn with no edit shows `[ last turn (no edits) ]`. A press shows
   `edits by Bash commands are not listed`, because the mod does not read a change by `sed -i`
   or another Bash command as an edit.
 - At body 30 the buttons wrap, and the header drops `last turn` and the tool. Inline above the
