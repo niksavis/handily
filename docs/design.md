@@ -3453,7 +3453,7 @@ Limits of release 1:
 #### Step through the edits of the last turn (handily-dqmse)
 
 The person approved the design on 2026-10-29, with each recommended answer (handily-rt74l). The
-files tab gets the button `[ last turn: 3 edits ]`. A press opens a step view that shows one edit
+files tab gets the button `[ last turn (3 edits) ]`. A press opens a step view that shows one edit
 at a time, with the patch of that edit. The approved mocks are in `docs/mocks.md`, section
 10.11. Reference: replay-theater in claude-code-mods (MIT licence), read during the survey of
 github.com/karanb192/awesome-claude-code-mods on 2026-10-28. handily copies no code from it.

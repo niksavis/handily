@@ -51,7 +51,7 @@ function updateResult(content: string, originalFile: string | null) {
 
 describe('the edits of the last turn: the button and the steps', () => {
   for (const surface of SURFACES) {
-    test(`the last turn edited 3 files: the button reads last turn: 3 edits, and n and p walk the edits in turn order from edit 1 of 3, on the ${surface}`, async ($, on) => {
+    test(`the last turn edited 3 files: the button reads last turn (3 edits), and n and p walk the edits in turn order from edit 1 of 3, on the ${surface}`, async ($, on) => {
       const { seen } = editScene(on)
       const ui = await workFiles($, seen, surface)
       await threeEdits($, seen)
@@ -59,7 +59,7 @@ describe('the edits of the last turn: the button and the steps', () => {
         'Files  app · main ↑1 · 6 changed',
         UPSTREAM_LINE,
         ...controlsOn(surface, WORK_CONTROLS),
-        '[ l: last turn: 3 edits ]',
+        '[ l: last turn (3 edits) ]',
         'Now  2 agents',
       ])
       expect((await ui.find({ key: 'last-turn' }))?.props.hotkey).toBe('l')
@@ -92,7 +92,9 @@ describe('the edits of the last turn: the button and the steps', () => {
       await pressHotkey(ui, 'p')
       expect((await stepHead(ui))[0]).toBe('edit 2 of 3 · last turn · 3m')
       await pressHotkey(ui, 'b')
-      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ l: last turn: 3 edits ]')
+      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe(
+        '[ l: last turn (3 edits) ]',
+      )
       await ui.unmount()
     })
 
@@ -116,7 +118,7 @@ describe('the edits of the last turn: the button and the steps', () => {
       await ui.unmount()
     })
 
-    test(`a turn that ended with no Edit or Write call shows last turn: no edits, and a press says that Bash edits are not listed, on the ${surface}`, async ($, on) => {
+    test(`a turn that ended with no Edit or Write call shows last turn (no edits), and a press says that Bash edits are not listed, on the ${surface}`, async ($, on) => {
       const { seen } = editScene(on)
       const ui = await workFiles($, seen, surface)
       expect(await ui.find({ key: 'last-turn' })).toBeUndefined()
@@ -125,11 +127,11 @@ describe('the edits of the last turn: the button and the steps', () => {
       const controls = controlsOn(surface, WORK_CONTROLS)
       expect((await headerOf(ui)).slice(2, 3 + controls.length)).toEqual([
         ...controls,
-        '[ l: last turn: no edits ]',
+        '[ l: last turn (no edits) ]',
       ])
       await ui.press({ key: 'last-turn' })
       expect((await headerOf(ui)).slice(2 + controls.length, 4 + controls.length)).toEqual([
-        '[ l: last turn: no edits ]',
+        '[ l: last turn (no edits) ]',
         BASH_NOTE,
       ])
       expect((await ui.find({ type: 'Text', text: BASH_NOTE }))?.props.dimColor).toBe(true)
@@ -143,7 +145,7 @@ describe('the edits of the last turn: the button and the steps', () => {
       await endTurnOf($)
       await write($, 'docs/filetree.md', NEW_FILE, SCOUT)
       await endTurnOf($, SCOUT)
-      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ l: last turn: 1 edit ]')
+      expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe('[ l: last turn (1 edit) ]')
       await ui.press({ key: 'last-turn' })
       expect((await stepHead(ui))[1]).toBe('hooks/pane.tsx  ✎ main · Edit · +2 -1')
       await endTurnOf($)
@@ -312,7 +314,7 @@ describe('the edits of the last turn: one edit', () => {
       for (let index = 1; index < 52; index += 1) await edit($, `hooks/a${String(index)}.ts`)
       await endTurnOf($)
       expect((await headerOf(ui))[2 + controlsOn(surface).length]).toBe(
-        '[ l: last turn: 52 edits ]',
+        '[ l: last turn (52 edits) ]',
       )
       await ui.press({ key: 'last-turn' })
       expect((await screen(ui)).slice(2)).toEqual([
@@ -339,7 +341,10 @@ describe('the edits of the last turn: widths', () => {
       const { seen } = editScene(on)
       const ui = await workFiles($, seen, surface, 30)
       await threeEdits($, seen)
-      expect((await headerOf(ui, 30)).includes('[ l: last turn: 3 edits ]')).toBe(true)
+      expect((await headerOf(ui, 30)).includes('[ l: last turn (3 edits) ]')).toBe(true)
+      await ui.redraw(paneProps('dock', 24))
+      expect(await headerOf(ui, 24)).toContain('[ last turn (3 edits) ]')
+      await ui.redraw(paneProps('dock', 30))
       await ui.press({ key: 'last-turn' })
       expect(await screen(ui, 30)).toEqual([
         'Files  app · main ↑1 · 6 chan…',
