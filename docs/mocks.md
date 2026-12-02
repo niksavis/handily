@@ -4725,7 +4725,7 @@ Changed in the build, each against the approved text:
 │ this session  this machine  [files]       │  (engine tab row)
 │ Files  app · main ↑1 · 6 changed          │
 │ [ all files ] {agent: all} [ refresh ]    │
-│ [ l: last turn: 3 edits ]                 │  NEW, hotkey l
+│ [ l: last turn (3 edits) ]                │  NEW, hotkey l
 │ Now  2 agents                             │
 │ ✎ main      hooks/pane.tsx             4s │
 │ ◦ scout     docs/design.md             2s │
@@ -4737,7 +4737,7 @@ Changed in the build, each against the approved text:
 ╰───────────────────────────────────────────╯
 ```
 
-#### 10.11b Docked, body 41: [ last turn: 3 edits ] pressed, edit 1 of 3 (focus on [ next ])
+#### 10.11b Docked, body 41: [ last turn (3 edits) ] pressed, edit 1 of 3 (focus on [ next ])
 
 ```text
 ╭─────────────────────────────────────────✕─╮
@@ -4823,7 +4823,7 @@ Changed in the build, each against the approved text:
 │ [ all files ] shows the whole tree.       │
 │                                           │
 │ [ all files ] {agent: all} [ refresh ]    │  a turn ended with no Edit or Write
-│ [ l: last turn: no edits ]                │
+│ [ l: last turn (no edits) ]               │
 │ edits by Bash commands are not listed     │  dim, under the button once pressed
 │ Now  nothing read or edited yet           │
 ╰───────────────────────────────────────────╯
