@@ -499,7 +499,7 @@ const ROW_CRITERION =
   'The this session tab draws an agent row with its mark, name, state, current tool and age, failed agents with a second line, and held agents as on hold'
 
 const SCENE_GATE = 'gate 20 ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮'
-const SCENE_VERDICTS = '20 allowed · 0 asked · 0 denied'
+const SCENE_VERDICTS = '▮ 20 allowed · ▯ 0 asked · ╳ 0 denied'
 const SCENE_FAMILIES = 'f: file 10  s: shell 9  o: other 1'
 
 const SCENE_SCREENS: readonly {
@@ -569,8 +569,7 @@ const SCENE_SCREENS: readonly {
       'ctx — until the first reply',
       'req —',
       SCENE_GATE,
-      '20 allowed · 0 asked',
-      '0 denied',
+      '▮ 20 · ▯ 0 · ╳ 0 denied',
       'f: 10  s: 9  o: 1',
       'Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m',
       '▶ 2 Write the tab m… 4m [ rm ]',
@@ -1030,7 +1029,7 @@ describe(FOLD_CRITERION, () => {
               '  limits — until the first reply',
               '  req —',
               '  gate 1 ▮',
-              '  1 allowed · 0 asked · 0 denied',
+              '  ▮ 1 allowed · ▯ 0 asked · ╳ 0 denied',
               '  f: file 0  s: shell 1  o: other 0',
               '─────────────────────────────────────────',
               '  Tasks  ▱ 0/1 · ○1',
@@ -1054,7 +1053,8 @@ describe(FOLD_CRITERION, () => {
               'Session  ○ idle',
               'ctx — until the first reply',
               'req —',
-              'gate 1 ▮ 1 allowed · 0 asked · 0 denied',
+              'gate 1 ▮',
+              '▮ 1 allowed · ▯ 0 asked · ╳ 0 denied',
               'f: file 0  s: shell 1  o: other 0',
               'Tasks  ▱ 0/1 · ○1',
               '○ 1 Write the tab mocks            [ rm ]',

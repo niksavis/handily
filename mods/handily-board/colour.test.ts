@@ -441,7 +441,7 @@ const FRAMED_41 = [
   '  opus-5-5 · high · 1 req · accept edi…',
   '  turn 3m · 2 edits · 0 errors · +$0.31',
   '  gate 2 ▮▮',
-  '  2 allowed · 0 asked · 0 denied',
+  '  ▮ 2 allowed · ▯ 0 asked · ╳ 0 denied',
   '  f: file 2  s: shell 0  o: other 0',
   '─────────────────────────────────────────',
   '  Tasks  ▰▰▱ 1/3 · ▶1 ○1 · 3m',
@@ -733,7 +733,9 @@ describe(GATE_CRITERION, () => {
         expect(gate.map((part) => part.text).join('')).toBe('gate 5 ▯▮▮▮╳')
         expect(colourOf(gate, '╳')).toBe('error')
         const counts = await coloured(ui, 'session-verdicts')
-        expect(counts.map((part) => part.text).join('')).toBe('3 allowed · 1 asked · 1 denied')
+        expect(counts.map((part) => part.text).join('')).toBe(
+          '▮ 3 allowed · ▯ 1 asked · ╳ 1 denied',
+        )
         expect(colourOf(counts, '1 denied')).toBe('error')
         await ui.unmount()
       }

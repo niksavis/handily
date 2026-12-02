@@ -879,7 +879,7 @@ const CTX_62 = 'ctx ▰▰▰▰▰▰▱▱▱▱ 62%'
 const TOKENS_62 = '124k/200k'
 const TURN_RECEIPT = 'turn 0s · 0 edits · 0 errors · +$0.31'
 const MOCK_GATE = 'gate 10 ▮▮▮▮▮▮▮▮▮▮'
-const MOCK_COUNTS = '10 allowed · 0 asked · 0 denied'
+const MOCK_COUNTS = '▮ 10 allowed · ▯ 0 asked · ╳ 0 denied'
 const MOCK_FAMILIES = 'f: file 10  s: shell 0  o: other 0'
 const CTX_TOKENS = `${CTX_62} · ${TOKENS_62}`
 const WORKING = 'Session  ▶ working'
@@ -900,8 +900,7 @@ const TURN_LINES: readonly {
       'req —',
       'turn 0s · 0 edits · +$0.31',
       MOCK_GATE,
-      '10 allowed · 0 asked',
-      '0 denied',
+      '▮ 10 · ▯ 0 · ╳ 0 denied',
       'f: 10  s: 0  o: 0',
     ],
   },
