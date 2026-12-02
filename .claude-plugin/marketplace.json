@@ -35,8 +35,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-filetree",
-        "ref": "handily-filetree--v0.16.0",
-        "sha": "95381dab4e37db8e668afa4848a973395e6beb8d"
+        "ref": "handily-filetree--v0.16.1",
+        "sha": "bdd51d873d0cf157586958c07da16607cbe97c46"
       },
       "description": "A files tab beside the board that lists the working folder, folders first. /tree opens it."
     },
