@@ -418,6 +418,17 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
 - Open tasks follow in list order. Done tasks fold into a `+N done` button. Pressed, the
   button shows the done tasks and a `[ clear done ]` button after them. It acts as
   `/board clear`: every done task leaves the list, and the toast is the reply.
+- When the board has more rows than the pane height, it folds rows until they fit, in this
+  order: done tasks, ended agents, older Log rows, then open tracker items. Done tasks and ended
+  agents stay folded unless you opened them. The Log shows fewer rows, down to the newest one,
+  and `+N earlier` holds the rest. With no tasks, the tracker list shows fewer items, down to
+  one, and `all N open` holds the rest. A fold that you opened stays open. Rows that need you
+  never fold: the tasks for you, a waiting agent and a permission ask. The tasks of the list do
+  not fold either.
+- When the smallest board is still taller than the pane, the first row is dim and says how
+  many rows do not fit, such as `3 rows do not fit`. Tab or down moves the view to them. The
+  board counts the rows of its own drawing. Tests cover this; no live check has confirmed it
+  yet.
 - Press a task title to open it. An opened task shows its full title when the row cut it, then
   `not started yet`, `started 4m ago · 9 tools in all` or `took 3m · 2 tools in all`.
 - An opened task then shows a line of status buttons: the two statuses that the task does not

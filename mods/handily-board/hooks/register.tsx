@@ -3319,6 +3319,7 @@ export const register: Register = (on, options) => {
       Button,
       Input,
       bodyColumns,
+      bodyRows: e.props.scroll.bodyRows,
       isInline: placement === 'inline',
       canFrame: e.surface === 'terminal',
       surface: e.surface,

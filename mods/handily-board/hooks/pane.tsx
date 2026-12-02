@@ -26,7 +26,6 @@ import { type BoardLog, type LogFilter, drawLog } from './log'
 import type { PaletteSetting } from './palette'
 import { SESSION_DETAILS, drawSessionDetails, hasSessionDetails } from './details'
 import {
-  OPEN_ITEMS_SHOWN,
   addItemsAsTasks,
   itemsAddedParts,
   type MoveDirection,
@@ -115,6 +114,7 @@ import {
 } from './session'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
 import { BOARD_PANE_KEYS, KEYS_HOTKEY, UNFOCUSED_KEYS } from './keys'
+import { type PaneFit, fitTree } from './fit'
 
 const DONE_GROUP = 'group:done'
 const ITEMS_GROUP = 'group:items'
@@ -135,6 +135,7 @@ export type PaneElements = {
   Button: ElementConstructor<ButtonProps>
   Input: ElementConstructor<InputProps> | undefined
   bodyColumns: number
+  bodyRows?: number
   isInline: boolean
   canFrame: boolean
   surface: RenderSurface
@@ -722,6 +723,7 @@ function drawTracker(
   view: TrackerView,
   act: Act,
   layout: RowLayout,
+  shownAtMost: number,
 ): RenderElement[] {
   const { Box, Text, Button } = elements
   if (view.kind === 'lines') {
@@ -737,7 +739,7 @@ function drawTracker(
   }
   const openCount = String(view.items.length)
   const isAllShown = layout.expanded.has(ITEMS_GROUP)
-  const items = isAllShown ? view.items : view.items.slice(0, OPEN_ITEMS_SHOWN)
+  const items = isAllShown ? view.items : view.items.slice(0, shownAtMost)
   const count = String(items.length)
   const priorityWidth = column(items.map(priorityText))
   const idWidth = column(items.map((item) => escaped(item.id)))
@@ -764,8 +766,8 @@ function drawTracker(
       layout,
     ),
   )
-  const isFolding = view.items.length > OPEN_ITEMS_SHOWN
-  const foldLabel = isAllShown ? `first ${String(OPEN_ITEMS_SHOWN)}` : `all ${openCount} open`
+  const isFolding = view.items.length > shownAtMost
+  const foldLabel = isAllShown ? `first ${String(shownAtMost)}` : `all ${openCount} open`
   const addLabel = items.length === 1 ? 'Add 1 as a task' : `Add ${count} as tasks`
   const labels = isFolding ? [foldLabel, addLabel] : [addLabel]
   const buttonsWidth =
@@ -1138,16 +1140,22 @@ export async function drawPane(
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
   const warning = drawPlanWarning(inner, ui, work, hasList, act)
-  const body = hasList
-    ? [...drawTasks(inner, host, list, work, act, layout, ui), ...warning]
-    : [
-        ...drawNow(inner, work, layout),
-        ...warning,
-        ...drawTracker(inner, host, await trackerView(host), act, layout),
-      ]
-  const tasks = isFramedHere
-    ? [drawFrame(elements, 'tasks', TASKS_LOOK, headerParts(list, work, elements), body)]
-    : [drawHeader(elements, list, work), ...body]
+  const tracker = hasList ? undefined : await trackerView(host)
+  const head = hasList
+    ? drawTasks(inner, host, list, work, act, layout, ui)
+    : drawNow(inner, work, layout)
+  const tasksOf = (fit: PaneFit) => {
+    const body = [
+      ...head,
+      ...warning,
+      ...(tracker === undefined
+        ? []
+        : drawTracker(inner, host, tracker, act, layout, fit.itemsShown)),
+    ]
+    return isFramedHere
+      ? [drawFrame(elements, 'tasks', TASKS_LOOK, headerParts(list, work, elements), body)]
+      : [drawHeader(elements, list, work), ...body]
+  }
   const countParts = () => {
     act(async () => {
       await ui.countParts()
@@ -1163,21 +1171,25 @@ export async function drawPane(
     filter: logFilter(work, shown, layout),
     layout,
   }
+  const session = drawSession(elements, work, layout, countParts, agentsOpener(ui))
+  const agents = drawAgents(elements, work.agents, layout, work.now, agentsOpener(ui))
+  const footer = drawFooter(elements, host, act)
+  const keyRow = drawKeyRow(elements)
   return Box({
     flexDirection: 'column',
-    children: [
-      ...drawSession(elements, work, layout, countParts, agentsOpener(ui)),
+    children: fitTree(elements, (fit) => [
+      ...session,
       ...plan,
       ...forYou,
       ...findings,
-      ...tasks,
+      ...tasksOf(fit),
       work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,
-      ...drawAgents(elements, work.agents, layout, work.now, agentsOpener(ui)),
-      ...drawLog(elements, log),
+      ...agents,
+      ...drawLog(elements, { ...log, rowsAtMost: fit.logRows }),
       Text({ children: ' ' }),
-      drawFooter(elements, host, act),
-      ...drawKeyRow(elements),
-    ],
+      footer,
+      ...keyRow,
+    ]),
   })
 }
 

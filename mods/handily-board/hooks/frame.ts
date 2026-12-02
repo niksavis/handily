@@ -51,7 +51,7 @@ export function drawStyledParts(
   return parts.map(({ text, ...style }) => elements.Text({ ...style, children: text }))
 }
 
-function isElement(node: unknown): node is RenderElement {
+export function isElement(node: unknown): node is RenderElement {
   return typeof node === 'object' && node !== null && 'type' in node
 }
 

@@ -478,7 +478,7 @@ export function paneProps(placement: Placement, bodyColumns = 40): RenderPropsOf
     isFocused: false,
     bodyColumns,
     placement,
-    scroll: { offset: 0, bodyRows: 20 },
+    scroll: { offset: 0, bodyRows: 200 },
     view: {},
   }
 }

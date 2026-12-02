@@ -23,6 +23,7 @@ import {
   TOOL_UPDATE,
   TOOL_LIST,
   TOOL_MOVE,
+  TOOL_ASSIGN,
   TRACKER_TEXT_IS_DATA,
   fakeWorkitems,
   world,
@@ -3068,6 +3069,65 @@ describe('the empty pane reaches every open tracker item', () => {
         expect(await itemKeys()).toEqual(MANY.slice(0, 10).map((one) => `add:${one.id}`))
         await ui.unmount()
       }
+    },
+  )
+
+  test(
+    'When the board rows are more than the pane height, the board folds older Log rows and then open items until the rows fit, keeps the rows for the person and the folds the person opened, and names the rows that still do not fit',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await publish($, okSnapshot(MANY))
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
+      for (const text of ['one', 'two', 'three', 'four', 'five', 'six', 'seven']) {
+        await $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } })
+      }
+      const mountAt = (bodyRows: number) =>
+        $.ui.mount({
+          plugin: PLUGIN,
+          surface: 'terminal',
+          component: 'Pane',
+          requestId: PANE,
+          props: { ...paneProps('dock', WIDTH), scroll: { offset: 0, bodyRows } },
+        })
+      const shape = async (ui: Awaited<ReturnType<typeof mountAt>>) => {
+        const root = drawnOf(await ui.find({ type: 'Box' }))
+        if (root === null) throw new Error('the pane drew no Box')
+        const lines = screenOf(root, WIDTH).map((line) => line.trimEnd())
+        const items = (await ui.findAll({ type: 'Button', text: 'add' })).length
+        let logRows = 0
+        while ((await ui.find({ key: `log:${String(logRows)}` })) !== undefined) logRows += 1
+        const isForYouShown = lines.some((line) => line.includes('Rotate the staging API key'))
+        return { lines, items, logRows, isForYouShown }
+      }
+      const tall = await mountAt(200)
+      const whole = await shape(tall)
+      await tall.unmount()
+      expect([whole.items, whole.logRows, whole.isForYouShown]).toEqual([10, 5, true])
+      const rows = whole.lines.length
+      const fits = async (bodyRows: number) => {
+        const ui = await mountAt(bodyRows)
+        const drawn = await shape(ui)
+        await ui.unmount()
+        expect(drawn.lines.length).toBeLessThanOrEqual(bodyRows)
+        expect(drawn.isForYouShown).toBe(true)
+        return [drawn.logRows, drawn.items]
+      }
+      expect(await fits(rows)).toEqual([5, 10])
+      expect(await fits(rows - 3)).toEqual([2, 10])
+      expect(await fits(rows - 7)).toEqual([1, 7])
+      const small = await mountAt(8)
+      const smallest = await shape(small)
+      expect([smallest.logRows, smallest.items, smallest.isForYouShown]).toEqual([1, 1, true])
+      expect(smallest.lines[0]).toBe(`${String(smallest.lines.length - 8)} rows do not fit`)
+      expect((await small.find({ key: 'all-items' }))?.text).toBe('all 12 open')
+      await small.press({ key: 'all-items' })
+      await small.press({ key: 'group:log-earlier' })
+      const opened = await shape(small)
+      expect([opened.logRows, opened.items]).toEqual([7, 12])
+      expect(opened.lines[0]).toBe(`${String(opened.lines.length - 8)} rows do not fit`)
+      await small.unmount()
     },
   )
 

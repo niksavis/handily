@@ -35,6 +35,7 @@ export type LogView = {
   names: ReadonlyMap<string, string>
   filter: LogFilter | undefined
   layout: RowLayout
+  rowsAtMost: number
 }
 
 type LogSize = { rows: number; whoWidth: number; hasSeconds: boolean }
@@ -46,6 +47,7 @@ const EARLIER_GROUP = 'group:log-earlier'
 const WIDE_FROM = 41
 const SECONDS_FROM = 76
 const ROWS_WIDE = 5
+export const LOG_ROWS_AT_MOST = ROWS_WIDE
 const ROWS_NARROW = 3
 const WHO_WIDE = 9
 const WHO_NARROW = 5
@@ -219,8 +221,9 @@ function logBody(
   const { filter, layout } = view
   if (view.log.seen === 0 && filter === undefined) return dimLines(elements, EMPTY_TEXT)
   const isAll = layout.expanded.has(EARLIER_GROUP)
-  const shown = isAll ? events : events.slice(0, size.rows)
-  const hidden = events.length - size.rows
+  const rows = Math.min(size.rows, view.rowsAtMost)
+  const shown = isAll ? events : events.slice(0, rows)
+  const hidden = events.length - rows
   return [
     ...(filter === undefined ? [] : dimLines(elements, filter.why)),
     ...shown.map((event, index) => eventRow(elements, event, view, size, index)),
