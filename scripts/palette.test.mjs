@@ -15,7 +15,7 @@ const TABLE_HEADER =
   '| Role | Mod | Theme key today | catppuccin-mocha | Contrast on #1e1e2e / on white |'
 const SETTINGS = ['theme', 'catppuccin-mocha']
 const SETTING_TEXT =
-  'theme: the colours of your Claude Code theme. catppuccin-mocha: fixed colours from Catppuccin, for dark themes only; a light theme keeps the theme colours. States always keep the theme. /handily palette shows both.'
+  'theme: the colours of your Claude Code theme. catppuccin-mocha: fixed colours from Catppuccin, for dark themes and the theme auto; a light or ANSI theme keeps the theme colours. States always keep the theme. /handily palette shows both.'
 
 function palettePath(mod) {
   return join(modsDir, mod, 'hooks', PALETTE_FILE)
