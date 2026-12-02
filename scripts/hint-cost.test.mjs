@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { inputTokens, median, readOptions, report } from './hint-cost.mjs'
+import { hintRegister, inputTokens, median, readOptions, report } from './hint-cost.mjs'
 
 describe('hint-cost', () => {
   test('sums the three input fields of the usage', () => {
@@ -39,11 +39,12 @@ describe('hint-cost', () => {
     )
   })
 
-  test('runs three times by default and refuses a count outside 1 to 9 by name', () => {
+  test('runs three times at body width 78 by default and refuses a count or a width out of range by name', () => {
     assert.deepEqual(readOptions([]), {
       runs: 3,
       prompt: 'Answer with the word ok.',
       model: undefined,
+      width: 78,
     })
     assert.throws(
       () => readOptions(['--runs', '0']),
@@ -51,5 +52,14 @@ describe('hint-cost', () => {
     )
     assert.throws(() => readOptions(['--runs', 'two']), /not two/)
     assert.throws(() => readOptions(['--prompt', ' ']), /--prompt is empty/)
+    assert.equal(readOptions(['--width', '40']).width, 40)
+    assert.throws(
+      () => readOptions(['--width', '0']),
+      /--width takes a whole number from 1 to 9999, not 0/,
+    )
+  })
+
+  test('the hint probe sends the hint at the body width it is given', () => {
+    assert.match(hintRegister(78), /diagramHint\(DRAWN_DIAGRAM_KINDS, 78\)/)
   })
 })

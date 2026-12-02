@@ -194,7 +194,7 @@ const PROMPT_TEXTS: Readonly<Record<PromptStyle, string>> = {
 }
 const OFF_TEXT = 'off for this session. Replies and prompts draw as Claude Code draws them.'
 const HINTS_ON_STATE = 'diagram hints on for this session.'
-const HINTS_ON_TEXT = `${HINTS_ON_STATE} Each prompt that you type carries one hint about mermaid diagrams, about 215 tokens.`
+const HINTS_ON_TEXT = `${HINTS_ON_STATE} Each prompt that you type carries one hint about mermaid diagrams, about 240 tokens.`
 const VIEW_OFF_CAUSE: NoHintCause = {
   reason: 'the reply view is off',
   remedy: '/replies turns the reply view on.',

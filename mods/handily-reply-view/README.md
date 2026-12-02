@@ -908,9 +908,13 @@ listed the drawn kinds at 229 tokens. A test fails when the hint grows past 540 
 keeps it under 250 tokens. When the hint text changes, measure again and record the new count and
 its date here. `npm run hint-cost` makes the measurement in one command. It runs `claude -p` three
 times with a scratch mod that passes each prompt on and three times with one that adds the hint,
-and prints the input tokens of each run, both medians and the difference. `--runs`, `--prompt`
-and `--model` change the count, the prompt and the model. On 2026-11-21 with Claude Code
-2.1.330, it printed medians of 29768 and 29983 input tokens, so the hint still costs 215 tokens.
+and prints the input tokens of each run, both medians and the difference. `--runs`, `--prompt`,
+`--model` and `--width` change the count, the prompt, the model and the body width, 78 by
+default. On 2026-11-21 with Claude Code 2.1.330, it printed medians of 29768 and 29983 input
+tokens, so the hint still costs 215 tokens. On 2026-12-02 with Claude Code 2.1.334, it measured
+the hint of 536 characters at a body width of 78 columns. It printed medians of 30991 and 31229
+input tokens, so the hint with the width costs 238 tokens. `/replies hints` names about 240
+tokens.
 
 The hint text at a body width of 78 columns:
 
@@ -2836,7 +2840,7 @@ the end time draw in the number colour of the palette, `planMode`, or `#a6e3a1` 
 | -------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
 | `mode`         | `on`     | The mode when a session starts: `on` or `off`                                                                  |
 | `diagrams`     | `on`     | `on` draws a mermaid diagram of a kind in [A diagram](#a-diagram). `off` draws it as its source                |
-| `diagramHints` | `off`    | `on` adds one hint about mermaid diagrams, about 215 tokens, to each prompt that you type                      |
+| `diagramHints` | `off`    | `on` adds one hint about mermaid diagrams, about 240 tokens, to each prompt that you type                      |
 | `tableStyle`   | `box`    | `box` draws a full box at 40 columns or more. `rules` draws rules between the columns                          |
 | `highlight`    | `on`     | `on` draws numbers, durations, versions and paths in their own colours. `off` draws them plain                 |
 | `headingStyle` | `banner` | `banner` draws a box around H1 and a rule under H2. `bold`, `underline` and `uppercase` draw no box            |

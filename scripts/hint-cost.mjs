@@ -8,9 +8,10 @@ import { createScratchFolder, removeScratchFolder } from './scratch.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const hooksSource = join(root, 'mods', 'handily-reply-view', 'hooks')
-const usage = 'usage: npm run hint-cost -- [--runs N] [--prompt TEXT] [--model NAME]'
+const usage = 'usage: npm run hint-cost -- [--runs N] [--prompt TEXT] [--model NAME] [--width N]'
 const defaultRuns = 3
 const defaultPrompt = 'Answer with the word ok.'
+const defaultWidth = 78
 const usageFields = ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens']
 
 const passRegister = [
@@ -22,17 +23,22 @@ const passRegister = [
   '',
 ].join('\n')
 
-const hintRegister = [
-  "import type { Register } from 'claude-code'",
-  "import { DIAGRAM_HINT } from './hint'",
-  '',
-  'export const register: Register = (on) => {',
-  "  on('prompt.submit', async (_$, e, next) =>",
-  '    next({ ...e, context: [...(e.context ?? []), DIAGRAM_HINT] }),',
-  '  )',
-  '}',
-  '',
-].join('\n')
+export function hintRegister(width) {
+  return [
+    "import type { Register } from 'claude-code'",
+    "import { diagramHint } from './hint'",
+    "import { DRAWN_DIAGRAM_KINDS } from './mermaid'",
+    '',
+    `const HINT = diagramHint(DRAWN_DIAGRAM_KINDS, ${String(width)})`,
+    '',
+    'export const register: Register = (on) => {',
+    "  on('prompt.submit', async (_$, e, next) =>",
+    '    next({ ...e, context: [...(e.context ?? []), HINT] }),',
+    '  )',
+    '}',
+    '',
+  ].join('\n')
+}
 
 export function inputTokens(stdout) {
   let parsed
@@ -79,6 +85,7 @@ export function readOptions(args) {
       runs: { type: 'string' },
       prompt: { type: 'string' },
       model: { type: 'string' },
+      width: { type: 'string' },
     },
   })
   const runs = values.runs === undefined ? defaultRuns : Number(values.runs)
@@ -89,7 +96,13 @@ export function readOptions(args) {
   }
   const prompt = values.prompt ?? defaultPrompt
   if (prompt.trim() === '') throw new Error(`hint-cost: --prompt is empty; ${usage}`)
-  return { runs, prompt, model: values.model }
+  const width = values.width === undefined ? defaultWidth : Number(values.width)
+  if (!Number.isInteger(width) || width < 1 || width > 9999) {
+    throw new Error(
+      `hint-cost: --width takes a whole number from 1 to 9999, not ${String(values.width)}; ${usage}`,
+    )
+  }
+  return { runs, prompt, model: values.model, width }
 }
 
 function writeProbe(folder, register) {
@@ -135,7 +148,7 @@ function main() {
     const workdir = join(scratch, 'work')
     mkdirSync(workdir)
     writeProbe(without, passRegister)
-    writeProbe(withHint, hintRegister)
+    writeProbe(withHint, hintRegister(options.width))
     const plain = []
     const hinted = []
     for (let at = 0; at < options.runs; at += 1) {

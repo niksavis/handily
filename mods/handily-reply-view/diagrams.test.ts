@@ -72,7 +72,7 @@ const MEASURED_HINT =
 const HINT_CHARACTERS_AT_MOST = 540
 
 const HINTS_ON =
-  'diagram hints on for this session. Each prompt that you type carries one hint about mermaid diagrams, about 215 tokens.'
+  'diagram hints on for this session. Each prompt that you type carries one hint about mermaid diagrams, about 240 tokens.'
 
 const HINTS_OFF = 'diagram hints off for this session. A prompt that you type carries no hint.'
 
@@ -507,7 +507,7 @@ describe('diagram hints', () => {
     )
 
     hintsTest(
-      `the hint is the text that the README measured at 215 tokens on 2026-11-05, and /replies hints names that count on ${surface}`,
+      `the hint before the first reply is the text that the README measured at 215 tokens on 2026-11-05, and /replies hints names about 240 tokens on ${surface}`,
       undefined,
       surface,
       async (read, $) => {
