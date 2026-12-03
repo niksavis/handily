@@ -3296,10 +3296,12 @@ Settings and commands:
 | `/replies copy diagram`, `/replies copy table`, `/replies copy code` | Copies a block of the last reply from the keyboard | handily-5zzxk.9 |
 
 - The hint names the Mermaid kinds that do not draw, from `MERMAID_KINDS` less
-  `DRAWN_DIAGRAM_KINDS`, and names the C4 family once while none of it draws. It has 474
-  characters and costs 215 tokens, measured with `claude -p` on 2026-11-05 with Claude Code
-  2.1.318 (reply-view README). prismantis states about 630 prompt tokens for its diagram hints (its
-  README).
+  `DRAWN_DIAGRAM_KINDS`, and names the C4 family once while none of it draws. It ends with the
+  width of the reply body that the view drew last, and has 536 characters at a body width of 78
+  columns, and costs 238 tokens, measured with `npm run hint-cost` on 2026-12-02 with Claude Code
+  2.1.334 (handily-dig8k4). Without the width it has 474 characters and costs 215 tokens,
+  measured with `claude -p` on 2026-11-05 with Claude Code 2.1.318 (reply-view README).
+  prismantis states about 630 prompt tokens for its diagram hints (its README).
 - A transcript button takes a click only. The `/replies copy` forms give a path from the keyboard.
 
 #### Block heads, the copy state and the fold row (handily-d75xdi)

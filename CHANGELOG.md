@@ -6,6 +6,38 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.53.0 - 2026-12-02
+
+The board fits the pane height, and the checks counts row reads as a legend of the strip.
+
+### Changed
+
+- **The board fits the pane height.** When the board has more rows than the pane, it folds
+  older Log rows, down to the newest one, and then open tracker items, down to one, until the
+  rows fit. Done tasks and ended agents stay folded, a fold that you opened stays open, and rows
+  that need you never fold. When the smallest board is still too tall, a dim first row says how
+  many rows do not fit, such as `3 rows do not fit`. (handily-bxfx7w)
+- **The checks counts row of the board reads as a legend of the strip.** Each count now starts
+  with its strip mark, as `▮ 8 allowed · ▯ 16 asked · ╳ 1 denied`. When the row does not fit, as
+  in a 30 column pane, the words `allowed` and `asked` drop and the word `denied` stays.
+  (handily-eopbqn)
+
+## handily-filetree 0.16.1 - 2026-12-02
+
+The last turn label and the hint button match the view buttons, and a git status costs fewer
+file reads.
+
+### Fixed
+
+- **The last turn label and the hint button follow the button keys.** The last turn label now
+  reads `last turn (3 edits)` and `last turn (no edits)`. The hint button of an empty work
+  view draws the label of the view button, with its key when the buttons show keys, such as
+  `[ v: all files ]`. (handily-nx98jv)
+- **A git status no longer reads every changed file.** The files tab stamped each changed file,
+  up to 1,000, after every `git status` run. Now it stamps the changed files once, when a Bash
+  run starts. In a repository with 1,000 changed files, the work view opens in less than half
+  the time. An edit that a Bash run makes still shows in the work view. (handily-zcp1g1)
+
 ## handily-reply-view 0.38.0 - 2026-12-02
 
 A long reply opens and folds from the keyboard.

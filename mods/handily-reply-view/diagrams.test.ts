@@ -72,7 +72,7 @@ const MEASURED_HINT =
 const HINT_CHARACTERS_AT_MOST = 540
 
 const HINTS_ON =
-  'diagram hints on for this session. Each prompt that you type carries one hint about mermaid diagrams, about 215 tokens.'
+  'diagram hints on for this session. Each prompt that you type carries one hint about mermaid diagrams, about 240 tokens.'
 
 const HINTS_OFF = 'diagram hints off for this session. A prompt that you type carries no hint.'
 
@@ -450,6 +450,24 @@ describe('diagram hints', () => {
     )
 
     hintsTest(
+      `with the diagramHints setting on, a typed prompt carries the body width of the last drawn reply on ${surface}`,
+      'on',
+      surface,
+      async (read, $) => {
+        for (const columns of [FOLD_COLUMNS, COLUMNS]) {
+          const ui = await mountReply($, reply('A reply.'), surface, columns)
+          await ui.unmount()
+          await $.prompt.submit(submitted({ kind: 'composer' }))
+        }
+        expect(read.map((prompt) => prompt.context)).toEqual(
+          [FOLD_COLUMNS, COLUMNS].map((columns) => [
+            `${MEASURED_HINT} The reply body is ${String(replyWidth(surface, columns))} columns wide, so fit each diagram in it.`,
+          ]),
+        )
+      },
+    )
+
+    hintsTest(
       `with the diagramHints setting on, a plugin prompt and a bridge prompt carry no hint on ${surface}`,
       'on',
       surface,
@@ -489,7 +507,7 @@ describe('diagram hints', () => {
     )
 
     hintsTest(
-      `the hint is the text that the README measured at 215 tokens on 2026-11-05, and /replies hints names that count on ${surface}`,
+      `the hint before the first reply is the text that the README measured at 215 tokens on 2026-11-05, and /replies hints names about 240 tokens on ${surface}`,
       undefined,
       surface,
       async (read, $) => {
