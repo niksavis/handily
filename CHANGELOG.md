@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.39.0 - 2026-12-03
+
+The diagram hint tells Claude how wide the reply is.
+
+### Changed
+
+- **The diagram hint names the width of the reply body.** With the `diagramHints` setting on, the
+  hint of handily-reply-view ends with the body width of the last reply that it drew, so Claude
+  can fit a diagram in it. The hint costs about 240 tokens for each prompt, before about 215.
+  (handily-dig8k4)
+
 ## handily-board 0.53.0 - 2026-12-02
 
 The board fits the pane height, and the checks counts row reads as a legend of the strip.
