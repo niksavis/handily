@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.55.0 - 2026-12-03
+
+A long answer to a task for you can be written in the prompt box.
+
+### Added
+
+- **An answer task on the board has a `write in prompt box` button.** It puts `/board answer N`
+  and the typed text in the prompt box, where a long answer wraps and you can read and edit all of
+  it. (handily-269q4g)
+
 ## handily-board 0.54.0 - 2026-12-03
 
 An answer and a reject reason on the board can be longer.
