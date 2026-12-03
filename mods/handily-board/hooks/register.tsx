@@ -918,6 +918,13 @@ async function fillPrompt($: EngineInterface, text: string): Promise<PromptFill>
   return { isFilled: filled.isFilled, refusal: filled.refusal }
 }
 
+async function fillCommand($: EngineInterface, text: string): Promise<PromptFill> {
+  const draft = await $.prompt.read()
+  return draft.text.trim() === ''
+    ? fillPrompt($, text)
+    : { isFilled: false, refusal: 'your prompt box has a draft; send or clear it first' }
+}
+
 async function submitPrompt($: EngineInterface, log: LogKeep, text: string): Promise<PromptSend> {
   try {
     const entered = await $.prompt.submit({ text, asUser: true })
@@ -1917,6 +1924,7 @@ type RowNotes = Map<number, string>
 
 type UiKeeps = {
   notes: RowNotes
+  drafts: Map<number, string>
   parts: PartsKeep
   redraw: Redraw
   log: LogKeep
@@ -1924,7 +1932,7 @@ type UiKeeps = {
 }
 
 function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
-  const { notes, parts, redraw, log, words } = keeps
+  const { notes, drafts, parts, redraw, log, words } = keeps
   return {
     open: async (pane, focus) => {
       const opened = await $.ui.open(
@@ -1935,10 +1943,12 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
     },
     close: async (id) => {
       await $.ui.close({ id })
+      drafts.clear()
       await notePaneChange($)
     },
     panes: () => $.ui.panes(),
     fillPrompt: (text) => fillPrompt($, text),
+    fillCommand: (text) => fillCommand($, text),
     copy: (text, surface) => $.ui.copy({ text, surface }),
     submitPrompt: (text) => submitPrompt($, log, text),
     openAgents: async () => {
@@ -1965,6 +1975,7 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       $.ui.log(text)
     },
     notes: () => notes,
+    drafts: () => drafts,
     noteRow: (id, note) => {
       if (notes.get(id) === note) return
       if (note === undefined) notes.delete(id)
@@ -2575,7 +2586,7 @@ export const register: Register = (on, options) => {
   const notes: RowNotes = new Map()
   const words = newPersonWords()
   const cue: PersonCue = { calls: 0, noteAt: undefined }
-  const uiKeeps: UiKeeps = { notes, parts: breakdown, redraw, log, words }
+  const uiKeeps: UiKeeps = { notes, drafts: new Map(), parts: breakdown, redraw, log, words }
   const asks: BoardTask[] = []
   const pulses = newPulses()
   const background = newBackgroundKeep()
@@ -3261,6 +3272,7 @@ export const register: Register = (on, options) => {
     const closed = await next(e)
     await keepShownFailures($, failures)
     await keepFoundPlans($, foundPlans)
+    if (isBoardPaneId(e.id)) uiKeeps.drafts.clear()
     if (isBoardPaneId(e.id)) await notePaneChange($)
     if (isBoardPaneId(e.id) && (await openBoardPanes($)).length === 0) stopRedraw(redraw)
     if (isBoardPaneId(e.id)) await refreshStatus($, attention)

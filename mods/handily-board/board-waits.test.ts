@@ -2291,7 +2291,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           '    /board done 2 · /board reject 2',
           '◆ 3 answer  Which port does staging use?',
           '    [ Your answer ][Send]',
-          '    [ reject ]',
+          '    [ write in prompt box ] [ reject ]',
           '    /board answer 3 your words',
           '    /board reject 3',
           '◆ 4 decide  Which cache store for now?',
@@ -2310,6 +2310,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         ).toEqual([
           'for-done:2',
           'for-reject:2',
+          'for-write:3',
           'for-reject:3',
           'for-pick:4:1',
           'for-pick:4:2',
@@ -3223,6 +3224,51 @@ describe(SEND_CRITERION, () => {
         await after.press({ key: 'for-answered' })
         expect(joinedWords(forYouLines(await screen(after, 41)))).not.toContain('not sent')
         await after.unmount()
+      },
+    )
+
+    test(
+      `write in prompt box puts the answer command with the typed text in the prompt box, refuses while it has a draft, and the command takes a long answer, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on)
+        const fills: unknown[] = []
+        let draft = 'half a thought'
+        let isFilled = true
+        on('prompt.read', () => ({ value: { text: draft, cursor: 0 } }))
+        on('prompt.fill', (_$, e) => {
+          fills.push([e.mode, e.text])
+          return { isFilled }
+        })
+        await start($)
+        await assignFour($)
+        const pane = await mountTasks($, surface)
+        const shown = async () => joinedWords(forYouLines(await screen(pane, 41)))
+        await pane.press({ key: 'for-write:2' })
+        expect(fills).toEqual([])
+        expect(await shown()).toContain(
+          '■ not sent: your prompt box has a draft; send or clear it first',
+        )
+        draft = ''
+        await pane.press({ key: 'for-write:2' })
+        expect(await shown()).not.toContain('not sent')
+        const answer = `${'9'.repeat(1999)}\n${'8'.repeat(2000)}`
+        await pane.input({ key: 'answer:2', text: answer, kind: 'change' })
+        await pane.press({ key: 'for-write:2' })
+        expect(fills).toEqual([
+          ['replace', '/board answer 2 '],
+          ['replace', `/board answer 2 ${answer}`],
+        ])
+        isFilled = false
+        await pane.press({ key: 'for-write:2' })
+        expect(await shown()).toContain('■ not sent: the prompt box did not take it')
+        isFilled = true
+        expect(await board($, `answer 2 ${answer}`)).toContain('Answered task 2: ')
+        expect(await pane.find({ key: 'for-write:2' })).toBeUndefined()
+        await board($, 'undo 2')
+        await pane.press({ key: 'for-write:2' })
+        expect(fills.at(-1)).toEqual(['replace', '/board answer 2 '])
+        await pane.unmount()
       },
     )
 

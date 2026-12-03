@@ -60,6 +60,7 @@ import {
 } from './for-you'
 import { drawForYou } from './for-you-view'
 import type { ChatView } from './chat'
+import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
 import { type CopyMark, copyMarked, openMarked } from './marks'
 import {
@@ -1038,6 +1039,22 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: 
     answer: (id: number, text: string) => {
       settle(id, () => personAnswer(host, id, text, now), true)
     },
+    typed: (id: number, text: string) => {
+      ui.drafts().set(id, text)
+    },
+    write: (id: number) => {
+      act(async () => {
+        const typed = ui.drafts().get(id) ?? ''
+        const filled = await ui.fillCommand(`/board answer ${String(id)} ${typed}`)
+        ui.noteRow(
+          id,
+          filled.isFilled
+            ? undefined
+            : refusalText(filled.refusal ?? 'the prompt box did not take it'),
+        )
+        return undefined
+      })
+    },
     pick: (id: number, choice: number) => {
       settle(id, () => personPick(host, id, choice, now), true)
     },
@@ -1126,6 +1143,7 @@ export async function drawPane(
   const hasList = list.tasks.length > 0
   const layout = rowLayout(host, await host.expanded(), act, (key) => ui.focus(key))
   const chat = ui.chat()
+  const fields = new Set<number>()
   const forYou = drawForYou(elements, {
     list: all,
     now: work.now,
@@ -1136,7 +1154,9 @@ export async function drawPane(
       : false,
     layout,
     press: forYouPress(host, ui, act, chat, work.now),
+    fields,
   })
+  for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
   const warning = drawPlanWarning(inner, ui, work, hasList, act)

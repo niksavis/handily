@@ -2217,7 +2217,7 @@ next prompt carries one note with all of them.
 │     [ done ] [ reject ]                   │  NEW
 │ ◆  9 answer  Which port does staging use? │  NEW
 │     [ Your answer ________ ][Send]        │  NEW
-│     [ reject ]                            │  NEW
+│     [ write in prompt box ] [ reject ]    │  NEW: write in prompt box (handily-269q4g)
 │ ◆ 10 decide  Which cache store for now?   │  NEW
 │     [ Postgres ] [ SQLite ] [ Redis ]     │  NEW
 │     [ reject ]                            │  NEW
@@ -12186,6 +12186,7 @@ Every press has a key on the focused pane and a typed twin. The mouse is optiona
 | `[ keep open ]` | Enter | `/board keep N` |
 | `[ close with this prompt ]` | Enter | `/board said N` |
 | `[ Your answer ][Send]` | Enter in the Input | `/board answer N text` |
+| `[ write in prompt box ]` | Enter | `/board answer N` in the prompt box |
 | An option of a decide task | Enter | `/board pick N option` |
 | A recommended button with no `approves` | 6 to 9 | `/board pick N option` |
 | A button of a task with `approves` | Enter only | `/board pick N option` |

@@ -1178,6 +1178,11 @@ Decisions of the person (2026-10-29):
 10. An answer or a reject reason has at most 4000 characters and can have line feeds
     (handily-htdnl7). The control and bidi rules of `titleRefusal` refuse every other control
     character by name.
+11. The engine field shows only part of a long answer, so `[ write in prompt box ]` puts
+    `/board answer N` and the typed text in the prompt box (handily-269q4g). It replaces no draft,
+    because a command works only at the start of the prompt. Measured on Claude Code 2.1.336: the
+    prompt box takes a fill of 4026 characters whole, and a fill of 50046 characters reaches the
+    command whole.
 
 The band reads `stalled` before a stalled time since handily-crupjy.2. The pane task row reads
 the same word since handily-y8t3v. Both take it from `runTime` in `hooks/activity.ts`.

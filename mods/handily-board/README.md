@@ -494,7 +494,7 @@ For you  ◆ 3 open
     /board done 2 · /board reject 2
 ◆ 3 answer  Which port does staging use?
     [ Your answer ][Send]
-    [ reject ]
+    [ write in prompt box ] [ reject ]
     /board answer 3 your words
     /board reject 3
 ◆ 4 decide  Which cache store for now?
@@ -555,6 +555,14 @@ For you  ◆ 3 open
   beside it.
 - An answer or a reject reason has at most 4000 characters and can have several lines. A closed
   answer draws each of its lines on its own row.
+- The answer field is one row, so it cuts a long answer. `[ write in prompt box ]` puts
+  `/board answer N` and the text of the field in the prompt box, where the text wraps and you can
+  read and edit all of it. Enter there runs the command, and the answer waits as `to send`. When
+  the prompt box has a draft, the row says so and the draft stays.
+- A long answer can also go in with a paste after `/board answer N`. Claude Code can show the
+  paste as `[Pasted text #1]`, and the same paste a second time shows its text. The command gets
+  all of it. Paste only the answer. When one paste holds the whole command line, Claude Code
+  sends it to Claude as text.
 - An empty answer, an answer of more than 4000 characters and an answer with a bidi control
   character or a control character other than a line feed are refused on the row, by name.
   Nothing is sent.
@@ -756,7 +764,7 @@ For you  ◆ 3 open
                    staging host"
       [ 7: accept ]
       [ Your answer ][Send]
-      [ reject ]
+      [ write in prompt box ] [ reject ]
   ```
 
 - `task_list` shows `recommended 2 (SQLite)` or `recommended "8443"` on the row of an open

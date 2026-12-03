@@ -47,10 +47,14 @@ const CLOSE_WITH_PROMPT = 'close with this prompt'
 const CLOSE_AS_DONE = 'close as done'
 const KEEP_OPEN = 'keep open'
 const RAN_HEAD = 'ran in chat? you ran'
+const WRITE_LABEL = 'write in prompt box'
+const REJECT_LABEL = 'reject'
 
 export type ForYouPress = {
   done: (id: number) => void
   answer: (id: number, text: string) => void
+  typed: (id: number, text: string) => void
+  write: (id: number) => void
   pick: (id: number, choice: number) => void
   reject: (id: number, reason: string) => void
   undo: (id: number) => void
@@ -72,6 +76,7 @@ export type ForYouView = {
   isTurnRunning: boolean
   layout: RowLayout
   press: ForYouPress
+  fields: Set<number>
 }
 
 type TextStyle = Omit<TextProps, 'children'>
@@ -434,11 +439,31 @@ function recommendedAnswerLines(
 function rejectButton(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement {
   return elements.Button({
     key: `for-reject:${String(task.id)}`,
-    label: 'reject',
+    label: REJECT_LABEL,
     onPress: () => {
       view.layout.toggle(rejectKey(task.id))
     },
   })
+}
+
+function writeRows(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const id = String(task.id)
+  const write = elements.Button({
+    key: `for-write:${id}`,
+    label: WRITE_LABEL,
+    onPress: () => {
+      view.press.write(task.id)
+    },
+  })
+  const buttons = [write, rejectButton(elements, task, view)]
+  const widths = [buttonWidth(WRITE_LABEL), buttonWidth(REJECT_LABEL)]
+  return packed(widths, elements.bodyColumns - UNDER_INDENT).map((line, index) =>
+    buttonRow(
+      elements,
+      `write:${id}:${String(index)}`,
+      line.flatMap((at) => buttons[at] ?? []),
+    ),
+  )
 }
 
 function rejectingLines(
@@ -496,12 +521,17 @@ function openActions(
             key: `answer:${id}`,
             placeholder,
             submitLabel: 'Send',
+            onInput: (value) => {
+              view.press.typed(task.id, value)
+            },
             onSubmit: (value) => {
               view.press.answer(task.id, value)
             },
           })
         : Text({ dimColor: true, children: `answer: /board answer ${id} <text>` })
-      return [...recommendedAnswerLines(elements, task, view, hotkey), field, ...notes, reject]
+      if (Input) view.fields.add(task.id)
+      const last = Input ? writeRows(elements, task, view) : [reject]
+      return [...recommendedAnswerLines(elements, task, view, hotkey), field, ...notes, ...last]
     }
     case 'decide':
       return [...optionRows(elements, task, view, hotkey), ...notes, reject]
