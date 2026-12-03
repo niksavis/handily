@@ -1285,7 +1285,7 @@ describe('review repairs of the tasks for you (handily-9uj3n.8)', () => {
           ['◆ Claude asks you', '"Which port does staging use?"', 'answer it on /board'],
         ])
         expect(await board($, 'answer 2 a\tb')).toBe(
-          'Not sent: the answer has a line break or a control character. Nothing changed.',
+          'Not sent: the answer has a control character or a line break other than a line feed. Nothing changed.',
         )
       },
     )
@@ -1542,7 +1542,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         )
       }
       expect(await deny({ id: 2, how: 'person_did', said: 'It is 8443' })).toBe(
-        'task_close needs answer for task 2: the answer of the person as one line of at most 1000 characters.',
+        'task_close needs answer for task 2: the answer of the person as one line of at most 4000 characters.',
       )
       for (const option of [undefined, 4, 1.5]) {
         expect(await deny({ id: 3, how: 'person_did', said: 'SQLite', option })).toBe(
@@ -4172,7 +4172,7 @@ describe('the prompts since a task for the person was asked, and close with this
       expect(await board($, 'said 2')).toBe(
         'Not sent: you sent no prompt since task 2 was asked. /board done 2 closes it.',
       )
-      await personSays($, 'x'.repeat(1001))
+      await personSays($, 'x'.repeat(4001))
       expect(await board($, 'said 9')).toBe('No task 9. /board list prints the tasks for you.')
       expect(await board($, 'said 4')).toBe(
         'Task 4 is not a task for you. /board list prints the tasks for you.',
@@ -4181,7 +4181,7 @@ describe('the prompts since a task for the person was asked, and close with this
         'Not sent: task 3 asks you to decide. /board pick 3 and the number of an option decides it.',
       )
       expect(await board($, 'said 1')).toBe(
-        'Not sent: your last prompt has 1001 characters; the limit is 1000. /board answer 1 your words answers it.',
+        'Not sent: your last prompt has 4001 characters; the limit is 4000. /board answer 1 your words answers it.',
       )
       await personSays($, 'port 8443\u{202e}')
       expect(await board($, 'said 1')).toBe(

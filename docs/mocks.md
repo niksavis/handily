@@ -2319,8 +2319,8 @@ on the pane sends them at once instead, as in 8.12k.
 - A task that the person answered before the withdraw reads `withdrawn by Claude · answer
   sent`. The answer of `task_update` gave Claude the answer once.
 - Other refusals on that line:
-  - `■ not sent: the answer has 1001 characters; the limit is 1000`
-  - `■ not sent: the answer has a line break or a control character`
+  - `■ not sent: the answer has 4001 characters; the limit is 4000`
+  - `■ not sent: the answer has a control character or a line break other than a line feed`
 
 #### 8.12f Many: 6 open; at most 3 are drawn before the fold, so the tasks stay on screen
 

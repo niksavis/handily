@@ -37,7 +37,7 @@ import { commandLine, heldCommand, ranText, shownCommand } from './ran'
 import { scriptOf, withoutCopied } from './marks'
 
 export const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
-export const MAX_ANSWER_LENGTH = 1000
+export const MAX_ANSWER_LENGTH = 4000
 export const MAX_OPTION_LENGTH = 60
 export const MAX_COMMAND_LENGTH = 400
 export const MAX_OPEN_FOR_PERSON = 20
@@ -679,9 +679,9 @@ export async function personTask(host: TaskHost, id: number): Promise<BoardTask 
 
 function answerRefusal(name: string, text: string): string | undefined {
   if (text === '') return `the ${name} is empty`
-  switch (textFault(text, MAX_ANSWER_LENGTH)) {
+  switch (textFault(text.replaceAll('\n', ' '), MAX_ANSWER_LENGTH)) {
     case 'control':
-      return `the ${name} has a line break or a control character`
+      return `the ${name} has a control character or a line break other than a line feed`
     case 'bidi':
       return `the ${name} has a bidi control character`
     case 'length':
@@ -1139,7 +1139,7 @@ type Choice = { verb: BoardResultVerb; text: string | null }
 function closedChoice(task: BoardTask, input: CloseInput): Choice | { deny: string } {
   const number = String(task.id)
   if (task.kind === 'answer') {
-    const needed = `task_close needs answer for task ${number}: the answer of the person as one line of at most 1000 characters.`
+    const needed = `task_close needs answer for task ${number}: the answer of the person as one line of at most ${String(MAX_ANSWER_LENGTH)} characters.`
     const answer = closeLine(input.answer, 'answer', MAX_ANSWER_LENGTH, needed)
     if ('deny' in answer) return answer
     return answer.text === undefined ? { deny: needed } : { verb: 'answered', text: answer.text }

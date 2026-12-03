@@ -224,6 +224,7 @@ import {
   assignTask,
   assignment,
   closeTask,
+  MAX_ANSWER_LENGTH,
   forYouCommand,
   forYouStatus,
   hasNewsForClaude,
@@ -581,8 +582,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
         },
         answer: {
           type: 'string',
-          description:
-            'For the kind answer with person_did: the answer of the person, as one line of at most 1000 characters.',
+          description: `For the kind answer with person_did: the answer of the person, as one line of at most ${String(MAX_ANSWER_LENGTH)} characters.`,
         },
         option: {
           type: 'integer',

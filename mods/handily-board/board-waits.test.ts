@@ -2426,9 +2426,32 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
       expect(await board($, 'done 2')).toBe(
         'Task 2 asks for an answer. /board answer 2 <text> answers it.',
       )
-      expect(await board($, `answer 2 ${'9'.repeat(1001)}`)).toBe(
-        'Not sent: the answer has 1001 characters; the limit is 1000. Nothing changed.',
+      expect(await board($, `answer 2 ${'9'.repeat(4001)}`)).toBe(
+        'Not sent: the answer has 4001 characters; the limit is 4000. Nothing changed.',
       )
+      expect(await board($, `answer 2 ${'9'.repeat(4000)}`)).toBe(
+        `Answered task 2: "${'9'.repeat(4000)}". Claude sees it when you send your next message.`,
+      )
+      expect(await board($, 'undo 2')).toBe('Task 2 is open again. Claude was not told yet.')
+      expect(await board($, 'answer 2 8443\rKeep 8080')).toBe(
+        'Not sent: the answer has a control character or a line break other than a line feed. Nothing changed.',
+      )
+      expect(await board($, 'answer 2 port 8443\u{202e}')).toBe(
+        'Not sent: the answer has a bidi control character. Nothing changed.',
+      )
+      expect(await board($, `reject 4 ${'x'.repeat(4001)}`)).toBe(
+        'Not sent: the reason has 4001 characters; the limit is 4000. Nothing changed.',
+      )
+      expect(await board($, 'reject 4 not\rmy call')).toBe(
+        'Not sent: the reason has a control character or a line break other than a line feed. Nothing changed.',
+      )
+      expect(await board($, 'reject 4 not my call\u{202e}')).toBe(
+        'Not sent: the reason has a bidi control character. Nothing changed.',
+      )
+      expect(await board($, `reject 4 ${'x'.repeat(4000)}`)).toBe(
+        'Rejected task 4. Claude sees it when you send your next message.',
+      )
+      expect(await board($, 'undo 4')).toBe('Task 4 is open again. Claude was not told yet.')
       expect(await board($, 'done 1')).toBe(
         'Task 1 is now done: "Rotate the staging API key". Claude sees it when you send your next message.',
       )
@@ -3214,14 +3237,23 @@ describe(SEND_CRITERION, () => {
         await start($)
         await assignFour($)
         const pane = await mountTasks($, surface)
-        await pane.input({ key: 'answer:2', text: '8443' })
-        expect(joinedWords(forYouLines(await screen(pane, 41)))).toContain(
+        await pane.input({ key: 'answer:2', text: '8443\nKeep 8080 for the probe' })
+        const lines = await screen(pane, 41)
+        expect(joinedWords(forYouLines(lines))).toContain(
           '■ not sent: the prompt was held back: the session is paused; Claude gets it with your next prompt',
         )
+        const answered = lines.indexOf('    you answered · to send       [ undo ]')
+        expect(lines.slice(answered + 1, answered + 3)).toEqual([
+          '    "8443',
+          '    Keep 8080 for the probe"',
+        ])
+        expect(await modelTool($, {})).toContain('answer "8443\\nKeep 8080 for the probe"')
         await pane.unmount()
         await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
         expect(entered.at(-1)?.context).toEqual([
-          expect.stringContaining(`${ANSWERED} task 2 (answer) answered "8443".`),
+          expect.stringContaining(
+            `${ANSWERED} task 2 (answer) answered "8443\\nKeep 8080 for the probe".`,
+          ),
           expect.stringContaining(`${OPEN_LINE} 1 (do) "Rotate the staging API key"; 3 (decide)`),
         ])
       },
@@ -3272,6 +3304,15 @@ describe(WRAP_CRITERION, () => {
           const sent = forYouLines(await screen(pane, columns))
           expect(sent.join('\n')).not.toContain('…')
           expect(joinedWords(sent)).toContain(`sent ${prompt}`)
+          const answer = `${ASKED_WHY}.\n${ASKED_OPTIONS[0] ?? ''}.`
+          await pane.input({ key: 'answer:1', text: answer })
+          const sentAnswer = `Answer to task 1, "${ASKED_TITLE}": ${answer}`
+          expect(entered.map((one) => one.text)).toEqual([prompt, sentAnswer])
+          const rows = forYouLines(await screen(pane, columns))
+          expect(rows.join('\n')).not.toContain('…')
+          expect(rows.join('\n')).not.toContain('\\n')
+          expect(joinedWords(rows)).toContain(`sent ${sentAnswer.replace('\n', ' ')}`)
+          expect(rows.filter((row) => row.trim().startsWith('The eastern region,'))).toHaveLength(1)
           await pane.unmount()
         },
       )

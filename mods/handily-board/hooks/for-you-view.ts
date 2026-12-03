@@ -157,9 +157,10 @@ function wrappedLines(
   room: number,
   style: TextStyle = {},
 ): RenderElement[] {
-  return wrappedText(text, Math.max(room, 1)).map((line) =>
-    elements.Text({ ...style, children: line }),
-  )
+  return text
+    .split('\n')
+    .flatMap((line) => wrappedText(line, Math.max(room, 1)))
+    .map((line) => elements.Text({ ...style, children: line }))
 }
 
 function hanging(
@@ -554,7 +555,7 @@ function whoPhrase(result: BoardResult): string {
 
 function valueText(result: BoardResult): string | undefined {
   if (result.text === null || result.verb === 'done') return undefined
-  return `"${escaped(result.text)}"`
+  return `"${result.text.split('\n').map(escaped).join('\n')}"`
 }
 
 function heardTexts(result: BoardResult): string[] {

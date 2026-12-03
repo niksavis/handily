@@ -1175,8 +1175,9 @@ Decisions of the person (2026-10-29):
    press. A list under a heading named "Steps" was the rejected choice, because it is fragile.
 9. After the approval, when Claude adds tasks with `task_add`, the button stays and a warning
    line says that the steps may repeat (8.11f). The board never removes a repeat by itself.
-10. An answer is one line of at most 1000 characters. The control and bidi rules of
-    `titleRefusal` refuse it by name.
+10. An answer or a reject reason has at most 4000 characters and can have line feeds
+    (handily-htdnl7). The control and bidi rules of `titleRefusal` refuse every other control
+    character by name.
 
 The band reads `stalled` before a stalled time since handily-crupjy.2. The pane task row reads
 the same word since handily-y8t3v. Both take it from `runTime` in `hooks/activity.ts`.
@@ -2343,7 +2344,7 @@ hook, so it goes first.
     not `you: answered` and `your answer:`. A `do` task closed with a prompt adds
     `you said: "…"`.
   - The close masks credentials and joins the lines of the prompt into one line. It refuses by
-    name a prompt of more than 1000 characters or with a control character, and names
+    name a prompt of more than 4000 characters or with a control character, and names
     `/board answer N your words` or `/board done N`.
   - The count is in memory, per task, from the first prompt of the person while the task is open.
     It has no limit of 20. The board file of C1 writes it later.

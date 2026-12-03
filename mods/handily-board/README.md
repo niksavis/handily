@@ -553,8 +553,11 @@ For you  ◆ 3 open
   any width, and so does the text that a press sent. None of these is cut. When an option does
   not fit on a button, its button shows its number, such as `[ 1 ]`, and the full option wraps
   beside it.
-- An empty answer, an answer of more than 1000 characters and an answer with a line break or a
-  bidi control character are refused on the row, by name. Nothing is sent.
+- An answer or a reject reason has at most 4000 characters and can have several lines. A closed
+  answer draws each of its lines on its own row.
+- An empty answer, an answer of more than 4000 characters and an answer with a bidi control
+  character or a control character other than a line feed are refused on the row, by name.
+  Nothing is sent.
 - Claude closes a task for you with `task_close`: when it did the task itself (`claude_did`,
   only for `do`), when you say in the chat that you did, answered or decided it, or ran its
   command (`person_did`), when you say that you reject it (`person_rejected`), or when the task
@@ -638,7 +641,7 @@ For you  ◆ 3 open
   when Claude sees it, as for `[ done ]`, and the note for Claude quotes the prompt, such as
   `task 3 (do) done, saying "done, I rotated it …"`.
 - `/board said` refuses by name, and changes nothing, for a task that is not for you, a
-  `decide` task, a task with no prompt since the ask, and a last prompt of more than 1000
+  `decide` task, a task with no prompt since the ask, and a last prompt of more than 4000
   characters or with a control character. The reply names `/board answer`, `/board done` or
   `/board pick` instead.
 
