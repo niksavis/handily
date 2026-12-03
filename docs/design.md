@@ -1181,8 +1181,9 @@ Decisions of the person (2026-10-29):
 11. The engine field shows only part of a long answer, so `[ write in prompt box ]` puts
     `/board answer N` and the typed text in the prompt box (handily-269q4g). It replaces no draft,
     because a command works only at the start of the prompt. Measured on Claude Code 2.1.336: the
-    prompt box takes a fill of 4026 characters whole, and a fill of 50046 characters reaches the
-    command whole.
+    prompt box shows a fill of 9997 characters whole and folds one of 10017. A folded fill of
+    50046 characters reaches the command whole. A long paste folds too, and the same paste a
+    second time shows its text.
 
 The band reads `stalled` before a stalled time since handily-crupjy.2. The pane task row reads
 the same word since handily-y8t3v. Both take it from `runTime` in `hooks/activity.ts`.
