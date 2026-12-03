@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.54.0 - 2026-12-03
+
+An answer and a reject reason on the board can be longer.
+
+### Changed
+
+- **An answer and a reject reason on the board take up to 4000 characters and several lines.**
+  Before, the limit was 1000 characters and one line. A closed answer draws each of its lines on
+  its own row. (handily-htdnl7)
+
 ## handily-reply-view 0.39.0 - 2026-12-03
 
 The diagram hint tells Claude how wide the reply is.
