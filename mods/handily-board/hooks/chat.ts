@@ -1,4 +1,4 @@
-import type { BoardList, BoardTask } from '../types'
+import type { BoardList, BoardPersonLine, BoardPersonWords, BoardTask } from '../types'
 import { askedTasks, quoted } from './tasks'
 
 const MINUTE_MS = 60_000
@@ -15,7 +15,7 @@ const ACCEPT_WORDS: ReadonlySet<string> = new Set(['go', 'yes', 'ok'])
 const OPTION_NUMBER = /^[1-9][0-9]*$/u
 const FINAL_PERIOD = /\.$/u
 
-export type KeptPrompt = { text: string; after: number; at: number; seq: number }
+export type KeptPrompt = BoardPersonLine
 
 export type KeptCommand = KeptPrompt
 
@@ -68,6 +68,28 @@ export function newPersonWords(): PersonWords {
     commands: [],
     ranOpen: new Map(),
   }
+}
+
+export function storedWords(words: PersonWords): BoardPersonWords {
+  return {
+    kept: words.kept,
+    commands: words.commands,
+    seq: words.seq,
+    prompts: words.prompts,
+    asks: [...words.asks],
+    keptOpen: [...words.keptOpen],
+    ranOpen: [...words.ranOpen],
+  }
+}
+
+export function restoreWords(words: PersonWords, stored: BoardPersonWords): void {
+  words.kept = [...stored.kept]
+  words.commands = [...stored.commands]
+  words.seq = stored.seq
+  words.prompts = stored.prompts
+  words.asks = new Map(stored.asks)
+  words.keptOpen = new Map(stored.keptOpen)
+  words.ranOpen = new Map(stored.ranOpen)
 }
 
 type Span = { start: number; end: number }

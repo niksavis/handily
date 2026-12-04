@@ -260,6 +260,8 @@ import {
   forgetPersonWords,
   keepChatOpen,
   newPersonWords,
+  restoreWords,
+  storedWords,
   noteChatMarks,
 } from './chat'
 import { personSaid } from './said'
@@ -437,6 +439,7 @@ const AGENT_IDS = { plugin: 'handily-board', key: 'agentIds' } as const
 const AGENT_PLANS = { plugin: 'handily-board', key: 'agentPlans' } as const
 const ACTIVITY = { plugin: 'handily-board', key: 'activity' } as const
 const PERSON_CHANGES = { plugin: 'handily-board', key: 'personChanges' } as const
+const PERSON_WORDS = { plugin: 'handily-board', key: 'personWords' } as const
 const AGENTS = { plugin: 'handily-board', key: 'agents' } as const
 const PLAN_ID = { plugin: 'handily-board', key: 'planId' } as const
 const PANE_CHANGES = { plugin: 'handily-board', key: 'paneChanges' } as const
@@ -2336,12 +2339,14 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
     }),
     keepChatOpen: async (id, now) => {
       keepChatOpen(words, id)
+      await storeWords($, words)
       holdByPerson(words, await readList(hostOf($)), id, now)
       $.ui.invalidate('ui.render')
     },
     keepRanOpen: async (id, now) => {
       const list = await readList(hostOf($))
       keepRanOpen(words, list, id)
+      await storeWords($, words)
       holdByPerson(words, list, id, now)
       $.ui.invalidate('ui.render')
     },
@@ -2802,6 +2807,28 @@ async function noteTurnRunning($: EngineInterface, isRunning: boolean): Promise<
   }
 }
 
+async function storeWords($: EngineInterface, words: PersonWords): Promise<void> {
+  try {
+    await $.state.set(PERSON_WORDS, storedWords(words))
+  } catch (error) {
+    $.ui.log(`handily-board: the words of the person were not stored: ${String(error)}`, {
+      to: 'debug',
+    })
+  }
+}
+
+async function wordsAfterReload($: EngineInterface, words: PersonWords): Promise<void> {
+  if (words.seq > 0) return
+  try {
+    const { value } = await $.state.get(PERSON_WORDS)
+    if (value !== undefined) restoreWords(words, value)
+  } catch (error) {
+    $.ui.log(`handily-board: the words of the person were not read: ${String(error)}`, {
+      to: 'debug',
+    })
+  }
+}
+
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
   try {
     words.seq += 1
@@ -2809,6 +2836,7 @@ async function keepPersonWords($: EngineInterface, words: PersonWords, text: str
     const list = await readList(hostOf($))
     countPrompt(words, list)
     words.kept = keptSinceAsked(words.kept, said, list)
+    await storeWords($, words)
   } catch (error) {
     $.ui.log(`handily-board: the prompt was not kept for task_close: ${String(error)}`, {
       to: 'debug',
@@ -2838,6 +2866,7 @@ async function keepPersonCommand(
     words.seq += 1
     const ran = { text, at: await $.clock.now(), seq: words.seq }
     words.commands = keptSinceAsked(words.commands, ran, list)
+    await storeWords($, words)
     $.ui.invalidate('ui.render')
   } catch (error) {
     $.ui.log(`handily-board: the command was not kept for task_close: ${String(error)}`, {
@@ -2955,6 +2984,7 @@ export const register: Register = (on, options) => {
   }
 
   on('session.start', async ($, e, next) => {
+    await wordsAfterReload($, words)
     await Promise.all(TOOLS.map((tool) => $.tool.register(tool)))
     await $.command.register({
       name: 'board',
@@ -3129,6 +3159,7 @@ export const register: Register = (on, options) => {
     }
     if (e.reason === 'clear') {
       forgetPersonWords(words)
+      await storeWords($, words)
       cue.noteAt = undefined
       attention.asks.clear()
       await refreshStatus($, attention)
@@ -3201,19 +3232,20 @@ export const register: Register = (on, options) => {
     const answered = await takeAnswered($, isPersonOrigin)
     const enter = async (sent: PromptSubmitInput) => {
       const { kept, prompts } = words
-      const putBack = () => {
+      const putBack = async () => {
         words.kept = kept
         words.prompts = prompts
+        await storeWords($, words)
       }
       if (isPersonPrompt(e)) await keepPersonWords($, words, e.text)
       let entered: PromptSubmitResult
       try {
         entered = await next(sent)
       } catch (error) {
-        putBack()
+        await putBack()
         throw error
       }
-      if (entered.drop !== undefined) putBack()
+      if (entered.drop !== undefined) await putBack()
       if (entered.drop === undefined) {
         front.isTyped = isPersonPrompt(e) && front.prompts > 0
         front.prompts += 1

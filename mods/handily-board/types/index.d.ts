@@ -59,6 +59,18 @@ export type BoardList = {
   nextId: number
 }
 
+export type BoardPersonLine = { text: string; after: number; at: number; seq: number }
+
+export type BoardPersonWords = {
+  kept: readonly BoardPersonLine[]
+  commands: readonly BoardPersonLine[]
+  seq: number
+  prompts: number
+  asks: readonly (readonly [number, number])[]
+  keptOpen: readonly (readonly [number, number])[]
+  ranOpen: readonly (readonly [number, number])[]
+}
+
 export type BoardFinding = { id: number; text: string; at: number }
 
 export type BoardFindings = { findings: readonly BoardFinding[]; nextId: number }
@@ -217,6 +229,7 @@ declare module 'claude-code' {
     'handily-board': {
       list: BoardList
       personChanges: readonly BoardPersonChange[]
+      personWords: BoardPersonWords
       findings: BoardFindings
       agentList: StateFamily<BoardList>
       agentIds: readonly string[]

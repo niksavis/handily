@@ -2110,6 +2110,7 @@ starts and after a change of it or of the theme in `/config`.
 ## Lifetime
 
 - The list and the tool calls live in `$.state`, so they survive a hot reload of the mod.
+- Your words in the chat and the commands that you ran, which `task_close` checks, also survive it.
 - The figures of the Session line and of its details live in memory. A hot reload or a new
   process asks `$.session.usage()` again at session start, and counts the compactions and the
   last turn from zero. `/clear` and a resume empty them, because each starts a new session id.
