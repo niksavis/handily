@@ -6,6 +6,23 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.57.1 - 2026-12-04
+
+The board shows every open task of eight other sessions, and the digit keys press their recommended
+options.
+
+### Added
+
+- **Press the recommended option of another session with a digit key.** The keys `6` to `9` that your
+  own tasks leave free go to the tasks in `For you in other sessions`. The button shows its key. A
+  task that stays read-only has no key. (handily-wluv57)
+
+### Changed
+
+- **The board shows every open task of eight other sessions.** It hid the tasks after the tenth. Now
+  it shows up to 160, and Tab scrolls to the last one. The README names the keys that answer a task
+  of another session. (handily-92fe9o)
+
 ## handily-board 0.57.0 - 2026-12-04
 
 You can answer the open tasks of every session on one board.
