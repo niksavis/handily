@@ -161,6 +161,7 @@ export type World = {
 export const TEST_SNAPSHOT_DIR = '/test-state/usage-snapshots'
 export const TEST_DECISIONS_DIR = '/test-state/decisions'
 export const TEST_HISTORY_DIR = '/test-state/history'
+export const TEST_BOARDS_DIR = '/test-state/boards'
 
 export type SnapshotWorld = {
   env?: Readonly<Partial<Record<string, string>>>
@@ -367,6 +368,7 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
   const env: Readonly<Partial<Record<string, string>>> = {
     HANDILY_DECISIONS_DIR: TEST_DECISIONS_DIR,
     HANDILY_HISTORY_DIR: TEST_HISTORY_DIR,
+    HANDILY_BOARDS_DIR: TEST_BOARDS_DIR,
     ...(snapshot.env ?? { BASICLY_USAGE_SNAPSHOT_DIR: TEST_SNAPSHOT_DIR }),
   }
   const { platform } = snapshot
@@ -376,7 +378,9 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
   if (platform !== undefined) {
     on('session.info', () => ({ value: { transcriptPath: '', platform } }))
   }
+  const isBoardsPath = (path: string) => path.startsWith(`${TEST_BOARDS_DIR}/`)
   const isSnapshotPath = (path: string) =>
+    isBoardsPath(path) ||
     path.endsWith('/handily-board.json') ||
     path.startsWith(`${TEST_DECISIONS_DIR}/`) ||
     path.startsWith(`${TEST_HISTORY_DIR}/`)
@@ -393,9 +397,25 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
   on('fs.write', (_$, e, next) => {
     if (!isSnapshotPath(e.path)) return next(e)
     if (snapshot.writeDenial !== undefined) return { deny: snapshot.writeDenial }
-    state.writes.push({ path: e.path, text: e.text })
+    if (!isBoardsPath(e.path)) state.writes.push({ path: e.path, text: e.text })
     state.files.set(e.path, e.text)
     return { value: undefined }
+  })
+  on('fs.list', (_$, e, next) => {
+    if (e.path !== TEST_BOARDS_DIR) return next(e)
+    const entries = [...state.files].filter(([path]) => isBoardsPath(path))
+    if (entries.length === 0) {
+      return { deny: `ENOENT: no such file or directory, scandir '${e.path}'` }
+    }
+    return {
+      value: entries.map(([path, text]) => ({
+        name: path.slice(TEST_BOARDS_DIR.length + 1),
+        kind: 'file' as const,
+        size: text.length,
+        mtimeMs: state.clock.now(),
+        isLink: false,
+      })),
+    }
   })
 }
 

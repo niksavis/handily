@@ -59,6 +59,8 @@ import {
   sendAnswer,
 } from './for-you'
 import { drawForYou } from './for-you-view'
+import type { SharedBoard } from './shared'
+import { drawShared } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1123,6 +1125,7 @@ export async function drawPane(
   ui: PaneUi,
   work: PaneWork,
   findingsHost: FindingsHost,
+  shared: readonly SharedBoard[],
 ): Promise<RenderElement> {
   const { Box, Text } = elements
   const act = actor(ui)
@@ -1201,6 +1204,7 @@ export async function drawPane(
       ...session,
       ...plan,
       ...forYou,
+      ...drawShared(elements, shared, work.now),
       ...findings,
       ...tasksOf(fit),
       work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,

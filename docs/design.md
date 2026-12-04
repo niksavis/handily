@@ -2485,6 +2485,21 @@ One line, version 1, one JSON object, with the keys in this order:
 
 A new key keeps version 1. A changed or removed key raises `v`.
 
+#### Open tasks of other sessions (handily-rsqa0k)
+
+The Orchestrator accepted the design on 2026-12-04 in two deliveries. This is delivery 1, read-only.
+Delivery 2, the answers, is handily-s84gjh.
+
+- **File.** `hooks/shared.ts` writes `<session id>.json` in the folder of `HANDILY_BOARDS_DIR`, else
+  `handily-board/boards` of the state folder, by the folder rule of the decisions file. One session
+  writes one file. It is the board file of "The board file" cut to `for_person`, with times in
+  milliseconds.
+- **When.** After each change of the list, and every 60 seconds while a task is open. The end of the
+  session writes an empty list. A reader drops a file older than 3 minutes.
+- **Trust.** Every program of this user can write such a file. So the block only shows text, escaped,
+  and it has no button.
+- **Name.** `session_title` of the classic hooks, else the last folder of the session path.
+
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 
 Proposed for the record handily-h4zh9h. The owner has not approved it. The idea is credited to

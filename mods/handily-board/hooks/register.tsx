@@ -31,6 +31,17 @@ import {
   statusLineSetting,
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
+import {
+  SHARED_READ_EVERY_MS,
+  SHARE_EVERY_MS,
+  type SharedBoard,
+  type SharedReadHost,
+  type SharedVariable,
+  type ShareHost,
+  readShared,
+  shareKeep,
+  shareTasks,
+} from './shared'
 import { type StepTokens, withCost, withTokens } from './spend'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
 import {
@@ -822,13 +833,15 @@ async function keepHistory($: EngineInterface, before: BoardList): Promise<void>
 
 function decisionVariable(
   $: EngineInterface,
-  name: DecisionVariable | HistoryVariable,
+  name: DecisionVariable | HistoryVariable | SharedVariable,
 ): Promise<string | undefined> {
   switch (name) {
     case 'HANDILY_DECISIONS_DIR':
       return $.env.get('HANDILY_DECISIONS_DIR')
     case 'HANDILY_HISTORY_DIR':
       return $.env.get('HANDILY_HISTORY_DIR')
+    case 'HANDILY_BOARDS_DIR':
+      return $.env.get('HANDILY_BOARDS_DIR')
     case 'XDG_STATE_HOME':
       return $.env.get('XDG_STATE_HOME')
     case 'HOME':
@@ -866,6 +879,78 @@ async function keepDecisions($: EngineInterface): Promise<void> {
   }
 }
 
+type SharedView = {
+  timer: Timer | undefined
+  boards: readonly SharedBoard[]
+  at: number | undefined
+  isReading: boolean
+}
+
+const sharedKeep = shareKeep()
+const sharedView: SharedView = { timer: undefined, boards: [], at: undefined, isReading: false }
+
+function shareHost($: EngineInterface): ShareHost {
+  return {
+    variable: (name) => decisionVariable($, name),
+    isWindows: async () => (await $.session.info()).platform === 'windows',
+    now: () => $.clock.now(),
+    session: async () => ({
+      id: await $.session.id(),
+      name: lastSegment(await $.session.cwd()),
+    }),
+    write: (path, text) => $.fs.write(path, text),
+    debug: (line) => {
+      $.ui.log(line, { to: 'debug' })
+    },
+  }
+}
+
+function sharedReadHost($: EngineInterface): SharedReadHost {
+  return {
+    variable: (name) => decisionVariable($, name),
+    isWindows: async () => (await $.session.info()).platform === 'windows',
+    list: (path) => $.fs.list(path),
+    read: (path) => $.fs.read(path),
+    debug: (line) => {
+      $.ui.log(line, { to: 'debug' })
+    },
+  }
+}
+
+async function shareOpenTasks($: EngineInterface, isEnded = false): Promise<void> {
+  try {
+    const list = isEnded ? undefined : ((await $.state.get(LIST)).value ?? EMPTY_LIST)
+    await shareTasks(shareHost($), sharedKeep, list)
+  } catch (error) {
+    $.ui.log(`handily-board: the open tasks were not shared: ${String(error)}`, { to: 'debug' })
+  }
+  if (!sharedKeep.hasOpen) {
+    sharedView.timer?.cancel()
+    sharedView.timer = undefined
+    return
+  }
+  sharedView.timer ??= $.clock.every(SHARE_EVERY_MS, () => {
+    void shareOpenTasks($)
+  })
+}
+
+async function refreshShared($: EngineInterface, now: number): Promise<void> {
+  const { at, isReading } = sharedView
+  if (isReading || (at !== undefined && now - at < SHARED_READ_EVERY_MS)) return
+  sharedView.isReading = true
+  sharedView.at = now
+  try {
+    const boards = await readShared(sharedReadHost($), await $.session.id(), now)
+    const isChanged = JSON.stringify(boards) !== JSON.stringify(sharedView.boards)
+    sharedView.boards = boards
+    if (isChanged) $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`handily-board: the shared tasks were not read: ${String(error)}`, { to: 'debug' })
+  } finally {
+    sharedView.isReading = false
+  }
+}
+
 function hostOf($: EngineInterface): TaskHost {
   const editList = listEditor((step) => update($, LIST, step))
   return {
@@ -878,6 +963,7 @@ function hostOf($: EngineInterface): TaskHost {
       const value = await editList(change)
       await keepClocks($)
       await keepHistory($, before)
+      await shareOpenTasks($)
       return value
     },
     snapshot: async () => {
@@ -2618,6 +2704,7 @@ export const register: Register = (on, options) => {
     await readUsage($, vitals, snapshots)
     await warnFromVitals($, warnings, vitals.current)
     await trendOf($, trend)
+    await shareOpenTasks($)
     return started
   })
 
@@ -2777,12 +2864,15 @@ export const register: Register = (on, options) => {
       await resetAgentLists($)
       await resetActivity($)
     }
+    await shareOpenTasks($, true)
     return next(e)
   })
 
   on('classic.SessionStart', ($, e, next) => {
     noteMode($, request, e)
     if (e.agent_id === undefined) {
+      if (e.session_title !== undefined) sharedKeep.title = e.session_title
+      void shareOpenTasks($)
       if (e.source === 'resume') resume.isNoteDue = true
       const wasIdle = background.current.kind === 'idle'
       noteStartSource(background, e.source)
@@ -2793,6 +2883,9 @@ export const register: Register = (on, options) => {
 
   on('classic.UserPromptSubmit', ($, e, next) => {
     noteMode($, request, e)
+    if (e.agent_id === undefined && e.session_title !== undefined) {
+      sharedKeep.title = e.session_title
+    }
     return next(e)
   })
 
@@ -3369,7 +3462,16 @@ export const register: Register = (on, options) => {
     clearStatus($, attention)
     startRedraw($, redraw, attention)
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
-    return drawPane(elements, hostOf($), plansOf($), uiOf($, uiKeeps), work, findingsOf($))
+    void refreshShared($, work.now)
+    return drawPane(
+      elements,
+      hostOf($),
+      plansOf($),
+      uiOf($, uiKeeps),
+      work,
+      findingsOf($),
+      sharedView.boards,
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: HISTORY_PANE.id }, async ($, e) => {

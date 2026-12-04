@@ -846,6 +846,33 @@ For you  ◆ 3 open
 - The open rows and the unfolded groups are kept in `$.state` under `expanded`. `/clear`
   closes them.
 
+### Tasks for you in other sessions
+
+The board also shows the open tasks for you of every other session on this machine that runs
+handily-board. A capture from the tests, docked at 60 columns:
+
+```text
+For you in other sessions  ◆ 1 open
+◆ steerly  decide  2m
+  Release steerly 0.2.0?
+  options: release | wait
+  answer in the session steerly
+```
+
+- The block is read-only. You answer a task in its own session.
+- The name is the title of the session, such as the one of `claude -n`, or else its folder. When
+  two sessions have the same name, the first 4 characters of the session id follow it.
+- The board reads the tasks every 10 seconds while the tab is shown. It shows at most 10 tasks and
+  counts the rest.
+- A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
+  stopped with no end.
+- With one session, or with no open task elsewhere, the block is not shown.
+- Each session writes its open tasks to its own file, `<session id>.json`, in
+  `$XDG_STATE_HOME/handily-board/boards/`, or `~/.local/state/handily-board/boards/`, or
+  `%LOCALAPPDATA%\handily-board\boards\` on Windows. `HANDILY_BOARDS_DIR` sets another absolute
+  folder. The file holds the titles and the options of the tasks. A session that never had an open
+  task for you writes no file.
+
 ### The decisions file
 
 Each decide task that you answer adds one JSON line to a file outside the repository, so another

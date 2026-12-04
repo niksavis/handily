@@ -1,0 +1,139 @@
+import type { On } from 'claude-code'
+import { describe, expect, test } from 'claude-code/testing'
+import {
+  OWN_SESSION_ID,
+  PANE,
+  TEST_BOARDS_DIR,
+  TOOL_ASSIGN,
+  TOOL_CLOSE,
+  mountTab,
+  screen,
+  start,
+  withWorkitems,
+  world,
+  type World,
+} from './fixtures/board-kit'
+import { SHARED_FOR_MS, parseShared } from './hooks/shared'
+
+const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
+const OWN_FILE = `${TEST_BOARDS_DIR}/${OWN_SESSION_ID}.json`
+const HEAD = 'For you in other sessions'
+const SURFACES = ['terminal', 'desktop'] as const
+
+function otherFile(now: number, name = 'steerly', title = 'Release steerly 0.2.0?'): string {
+  return JSON.stringify({
+    format: 'handily.board',
+    v: 1,
+    session: OTHER_ID,
+    name,
+    updated_at: now,
+    for_person: [
+      { id: 3, kind: 'decide', title, options: ['release', 'wait'], asked_at: now - 120_000 },
+    ],
+  })
+}
+
+function sharedWorld(on: On): World {
+  on('session.id', () => ({ value: OWN_SESSION_ID }))
+  return world(on)
+}
+
+function putOther(seen: World, text: string): void {
+  seen.files.set(`${TEST_BOARDS_DIR}/${OTHER_ID}.json`, text)
+}
+
+async function pane(
+  $: Parameters<typeof mountTab>[0],
+  seen: World,
+  surface: (typeof SURFACES)[number] = 'terminal',
+): Promise<string[]> {
+  const first = await mountTab($, surface, PANE, 'dock', 60)
+  await seen.clock.settle()
+  await first.unmount()
+  const ui = await mountTab($, surface, PANE, 'dock', 60)
+  const lines = await screen(ui, 60)
+  await ui.unmount()
+  return lines
+}
+
+describe('When two sessions each have one open task for the person, each board shows both tasks', () => {
+  for (const surface of SURFACES) {
+    test(
+      `the task of the other session has its session name and takes no answer here, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the key' })
+        putOther(seen, otherFile(seen.clock.now()))
+        const lines = await pane($, seen, surface)
+        const text = lines.join('\n')
+        expect(text).toContain('Rotate the key')
+        const at = lines.findIndex((line) => line.startsWith(HEAD))
+        expect(lines.slice(at, at + 5)).toEqual([
+          `${HEAD}  ◆ 1 open`,
+          '◆ steerly  decide  2m',
+          '  Release steerly 0.2.0?',
+          '  options: release | wait',
+          '  answer in the session steerly',
+        ])
+      },
+    )
+  }
+})
+
+describe('When a session has an open task for the person, it shares the task in its own file', () => {
+  test(
+    'the file holds the open task, and a closed task leaves it',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the key' })
+      const shared = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+      expect(shared?.tasks.map((task) => [task.id, task.kind, task.title])).toEqual([
+        [1, 'do', 'Rotate the key'],
+      ])
+      await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'done elsewhere' })
+      const after = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+      expect(after?.tasks).toEqual([])
+    },
+  )
+})
+
+describe('When only one session runs, the board looks as it does today', () => {
+  test(
+    'a session with no open task writes no file, and the board shows no other session',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      expect((await pane($, seen)).join('\n')).not.toContain(HEAD)
+      expect(seen.files.has(OWN_FILE)).toBe(false)
+    },
+  )
+})
+
+describe('When a session ends or its file is not usable, the other boards stop showing its tasks', () => {
+  test('an old file, another version, a wrong session and broken JSON are refused', () => {
+    const now = 10 * SHARED_FOR_MS
+    expect(parseShared(OTHER_ID, otherFile(now), now)?.tasks).toHaveLength(1)
+    expect(parseShared(OTHER_ID, otherFile(now - SHARED_FOR_MS - 1), now)).toBeUndefined()
+    expect(parseShared('someone-else', otherFile(now), now)).toBeUndefined()
+    expect(parseShared(OTHER_ID, otherFile(now).replace('"v":1', '"v":2'), now)).toBeUndefined()
+    expect(parseShared(OTHER_ID, '{', now)).toBeUndefined()
+  })
+
+  test(
+    'a control character in the title of another session is drawn as an escape',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      putOther(seen, otherFile(seen.clock.now(), 'steerly', 'a\u{1b}[2Jb'))
+      const text = (await pane($, seen)).join('\n')
+      expect(text).toContain(HEAD)
+      expect(text).not.toContain('\u{1b}')
+    },
+  )
+})

@@ -1,0 +1,214 @@
+import type { FsEntry } from 'claude-code'
+import type { BoardList, BoardTask, BoardTaskKind } from '../types'
+import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './decisions'
+import { isGoneError } from './liveness'
+import { isRecord } from './store'
+import { isForPerson } from './tasks'
+
+export const SHARE_EVERY_MS = 60_000
+export const SHARED_FOR_MS = 3 * SHARE_EVERY_MS
+export const SHARED_READ_EVERY_MS = 10_000
+export const SHARED_RULE: StateRule = {
+  variable: 'HANDILY_BOARDS_DIR',
+  folder: 'handily-board/boards',
+}
+const SHARED_FORMAT = 'handily.board'
+const SHARED_VERSION = 1
+const FILES_AT_MOST = 50
+const BYTES_AT_MOST = 64 * 1024
+const TASKS_AT_MOST = 20
+const OPTIONS_AT_MOST = 4
+const TEXT_AT_MOST = 200
+const NAME_AT_MOST = 40
+const SHORT_ID = 4
+const FILE_NAME = /^[A-Za-z0-9_-]{1,128}\.json$/u
+const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
+
+export type SharedVariable = 'HANDILY_BOARDS_DIR' | 'XDG_STATE_HOME' | 'HOME' | 'LOCALAPPDATA'
+
+export type SharedTask = {
+  id: number
+  kind: BoardTaskKind
+  title: string
+  options: readonly string[]
+  askedAt: number | null
+}
+
+export type SharedBoard = { id: string; name: string; tasks: readonly SharedTask[] }
+
+export type ShareHost = StateEnvHost<SharedVariable> & {
+  now: () => Promise<number>
+  session: () => Promise<{ id: string; name: string }>
+  write: (path: string, text: string) => Promise<void>
+  debug: (line: string) => void
+}
+
+export type SharedReadHost = StateEnvHost<SharedVariable> & {
+  list: (path: string) => Promise<readonly FsEntry[]>
+  read: (path: string) => Promise<string>
+  debug: (line: string) => void
+}
+
+export type ShareKeep = {
+  title: string | undefined
+  text: string
+  at: number
+  hasOpen: boolean
+  queue: Promise<void>
+}
+
+export function shareKeep(): ShareKeep {
+  return { title: undefined, text: '', at: 0, hasOpen: false, queue: Promise.resolve() }
+}
+
+function cut(text: string, atMost: number): string {
+  return Array.from(text).slice(0, atMost).join('')
+}
+
+function isOpenForPerson(task: BoardTask): boolean {
+  return isForPerson(task) && task.result === undefined && task.isWithdrawn !== true
+}
+
+function openTasks(list: BoardList): SharedTask[] {
+  return list.tasks
+    .filter(isOpenForPerson)
+    .slice(0, TASKS_AT_MOST)
+    .map((task) => ({
+      id: task.id,
+      kind: task.kind ?? 'do',
+      title: task.title,
+      options: task.options ?? [],
+      askedAt: task.askedAt ?? null,
+    }))
+}
+
+async function writeShared(
+  host: ShareHost,
+  keep: ShareKeep,
+  tasks: readonly SharedTask[],
+): Promise<void> {
+  if (tasks.length === 0 && !keep.hasOpen) return
+  const now = await host.now()
+  const text = JSON.stringify(tasks)
+  if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
+  const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
+  if ('refusal' in rule) {
+    host.debug(`handily-board: the open tasks are not shared: ${rule.refusal}`)
+    return
+  }
+  const { id, name } = await host.session()
+  const file = `${id}.json`
+  if (!FILE_NAME.test(file)) {
+    host.debug('handily-board: the open tasks are not shared: the session id is not a plain name')
+    return
+  }
+  await host.write(
+    `${rule.folder}/${file}`,
+    JSON.stringify({
+      format: SHARED_FORMAT,
+      v: SHARED_VERSION,
+      session: id,
+      name: keep.title ?? name,
+      updated_at: now,
+      for_person: tasks.map(({ askedAt, ...task }) => ({ ...task, asked_at: askedAt })),
+    }),
+  )
+  keep.text = text
+  keep.at = now
+  keep.hasOpen = tasks.length > 0
+}
+
+export async function shareTasks(
+  host: ShareHost,
+  keep: ShareKeep,
+  list: BoardList | undefined,
+): Promise<void> {
+  const tasks = list === undefined ? [] : openTasks(list)
+  const run = async () => {
+    try {
+      await writeShared(host, keep, tasks)
+    } catch (error) {
+      host.debug(`handily-board: the open tasks were not shared: ${String(error)}`)
+    }
+  }
+  const done = keep.queue.then(run, run)
+  keep.queue = done
+  await done
+}
+
+function taskOf(value: unknown): SharedTask | undefined {
+  if (!isRecord(value) || typeof value.title !== 'string') return undefined
+  const { id, asked_at: askedAt } = value
+  const kind = KINDS.find((one) => one === value.kind)
+  if (kind === undefined || typeof id !== 'number' || !Number.isInteger(id)) return undefined
+  const raw: readonly unknown[] = Array.isArray(value.options) ? value.options : []
+  const options = raw.flatMap((one) => (typeof one === 'string' ? [cut(one, TEXT_AT_MOST)] : []))
+  return {
+    id,
+    kind,
+    title: cut(value.title, TEXT_AT_MOST),
+    options: options.slice(0, OPTIONS_AT_MOST),
+    askedAt: typeof askedAt === 'number' && Number.isFinite(askedAt) ? askedAt : null,
+  }
+}
+
+export function parseShared(id: string, text: string, now: number): SharedBoard | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (!isRecord(value) || value.format !== SHARED_FORMAT || value.v !== SHARED_VERSION) {
+    return undefined
+  }
+  const { name, updated_at: at, for_person: tasks } = value
+  if (value.session !== id || typeof name !== 'string' || typeof at !== 'number') return undefined
+  if (Math.abs(now - at) > SHARED_FOR_MS || !Array.isArray(tasks)) return undefined
+  const listed: readonly unknown[] = tasks.slice(0, TASKS_AT_MOST)
+  return { id, name: cut(name, NAME_AT_MOST), tasks: listed.flatMap((one) => taskOf(one) ?? []) }
+}
+
+function named(boards: readonly SharedBoard[]): SharedBoard[] {
+  const counts = new Map<string, number>()
+  for (const board of boards) counts.set(board.name, (counts.get(board.name) ?? 0) + 1)
+  return boards.map((board) =>
+    (counts.get(board.name) ?? 0) > 1
+      ? { ...board, name: `${board.name} ${board.id.slice(0, SHORT_ID)}` }
+      : board,
+  )
+}
+
+export async function readShared(
+  host: SharedReadHost,
+  ownId: string,
+  now: number,
+): Promise<readonly SharedBoard[]> {
+  const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
+  if ('refusal' in rule) return []
+  let entries: readonly FsEntry[]
+  try {
+    entries = await host.list(rule.folder)
+  } catch (error) {
+    if (!isGoneError(error)) {
+      host.debug(`handily-board: the shared tasks were not listed: ${String(error)}`)
+    }
+    return []
+  }
+  const fresh = entries
+    .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
+    .filter((entry) => entry.name !== `${ownId}.json` && entry.size <= BYTES_AT_MOST)
+    .filter((entry) => now - entry.mtimeMs <= SHARED_FOR_MS)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+  const boards: SharedBoard[] = []
+  for (const entry of fresh.slice(0, FILES_AT_MOST)) {
+    try {
+      const id = entry.name.replace(/\.json$/u, '')
+      const board = parseShared(id, await host.read(`${rule.folder}/${entry.name}`), now)
+      if (board !== undefined && board.tasks.length > 0) boards.push(board)
+    } catch (error) {
+      host.debug(`handily-board: the shared tasks of ${entry.name} were not read: ${String(error)}`)
+    }
+  }
+  return named(boards).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+}
