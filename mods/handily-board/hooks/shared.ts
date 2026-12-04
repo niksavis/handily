@@ -7,7 +7,7 @@ import { isForPerson } from './tasks'
 
 export const SHARE_EVERY_MS = 60_000
 export const SHARED_FOR_MS = 3 * SHARE_EVERY_MS
-export const SHARED_READ_EVERY_MS = 10_000
+export const SHARED_READ_EVERY_MS = 5_000
 export const SHARED_RULE: StateRule = {
   variable: 'HANDILY_BOARDS_DIR',
   folder: 'handily-board/boards',
