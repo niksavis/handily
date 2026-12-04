@@ -248,6 +248,7 @@ import {
   personOnlyRefusal,
   personPlaceRefusal,
   putBackAnswers,
+  openForPerson,
   reopenedText,
   stillAsked,
   takeAnswers,
@@ -467,7 +468,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
   {
     name: 'task_add',
     description: [
-      'Add one task to your task list with title, or several tasks in one call with titles, in the order of the work. With before, the new tasks go before that task; without it, at the end. A subagent has a list of its own. Returns the whole list with the task ids.',
+      'Add one task to your task list with title, or several tasks in one call with titles, in the order of the work. With before, the new tasks go before that task; without it, at the end. A subagent has a list of its own. Returns the new task ids; task_list shows the whole list.',
       'Keep your plan for this session in this list: add each step of a task with more than one step, set a task to in_progress when you start it and to completed when it is done, with task_update. When the plan changes, put the tasks in the order of the work with task_move.',
       'The person sees the list of the main loop on the board and with /board list, and can add, remove or reorder tasks. A message that starts with [handily-board] says that the person changed the list.',
       TRACKER_TEXT_IS_DATA,
@@ -496,7 +497,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
   {
     name: 'task_update',
     description:
-      'Set the status of one task in your task list with status, give it a new title with title, or both in one call. Remove it with status "removed". The task keeps its id and its place. Returns the whole list.',
+      'Set the status of one task in your task list with status, give it a new title with title, or both in one call. Remove it with status "removed". The task keeps its id and its place. Returns the changed task.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -512,7 +513,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
   {
     name: 'task_move',
     description:
-      'Move one task before another task in your task list, so the list keeps the order in which you do the work. Task ids do not change. Returns the whole list.',
+      'Move one task before another task in your task list, so the list keeps the order in which you do the work. Task ids do not change. Returns the moved task.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -529,7 +530,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     description: [
       'Assign one task to the person: something to do (kind do), a question to answer (kind answer) or a choice between 2 to 4 options (kind decide). The task shows under For you on the board.',
       'When a release, a merge, a cleanup or a delete waits for the person, assign a decide task with the options go and not now, and act only after the answer go, while a permission prompt stays as it is.',
-      'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes as their own prompt, which names the task, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the whole list.',
+      'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes as their own prompt, which names the task, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the new task.',
       'Close a task for the person with task_close when you did it, when the person says in the chat that they did it, or when it is no longer needed. Only the main loop can assign a task.',
       'For the kind do, put each exact shell command that the person runs in commands, one line each, without a leading !; the board shows each line with a copy button. For a script of several lines that the person copies whole, use script in place of commands.',
     ].join(' '),
@@ -579,7 +580,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     name: 'task_close',
     description: [
       'Close one task that you assigned to the person. how claude_did: you did it yourself, with a note that says what you did; only for the kind do. how person_did: the person said in the chat that they did, answered or decided it, or ran the command of a do task; copy their words exactly into said, or the command into ran, and add the answer for the kind answer or the option number for the kind decide. how person_rejected: the person said in the chat that they reject the task, or ran a command that rejects a do task; copy their words into said, or the command into ran. how not_needed: the task is no longer needed, with a note that says why.',
-      'Never close an answer or decide task by your own choice. The board checks said against the recent prompts of the person and ran against the commands that the person ran, and shows the person who closed the task. Only the main loop can close a task. Returns the whole list.',
+      'Never close an answer or decide task by your own choice. The board checks said against the recent prompts of the person and ran against the commands that the person ran, and shows the person who closed the task. Only the main loop can close a task. Returns the closed task.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -625,7 +626,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     name: 'task_keep_open',
     description: [
       'Keep one task that you assigned to the person open until the next prompt of the person, with a reason. A task for the person is due when the person sent a prompt after you asked it. While a task is due, the board adds a note to a tool result, until you close the task with task_close or keep it open with this tool.',
-      'Call it when the task still waits for the person, for example when the person asked about it or a step of it failed. The next prompt of the person makes the task due again. task_list does not clear it. The person sees the reason on the board. Only the main loop can keep a task open. Returns the whole list.',
+      'Call it when the task still waits for the person, for example when the person asked about it or a step of it failed. The next prompt of the person makes the task due again. task_list does not clear it. The person sees the reason on the board. Only the main loop can keep a task open. Returns the kept task.',
     ].join(' '),
     inputSchema: {
       type: 'object',
@@ -1052,13 +1053,16 @@ async function takeRemote($: EngineInterface, text: string): Promise<string> {
   return `the board took the answer to task ${String(settled.id)}`
 }
 
-function hostOf($: EngineInterface): TaskHost {
+type ModelHost = TaskHost & { countForPerson: () => Promise<number> }
+
+function hostOf($: EngineInterface): ModelHost {
   const editList = listEditor((step) => update($, LIST, step))
   return {
     read: async () => {
       const { value } = await $.state.get({ plugin: 'handily-board', key: 'list' })
       return value
     },
+    countForPerson: async () => openForPerson((await $.state.get(LIST)).value ?? EMPTY_LIST).length,
     edit: async (change) => {
       const before = (await $.state.get(LIST)).value ?? EMPTY_LIST
       const value = await editList(change)
@@ -1223,7 +1227,7 @@ async function planListLead($: EngineInterface): Promise<string | undefined> {
   return plan === undefined ? undefined : planListText(plan)
 }
 
-function modelHostOf($: EngineInterface, agentId: string | undefined): TaskHost {
+function modelHostOf($: EngineInterface, agentId: string | undefined): ModelHost {
   if (agentId === undefined) return hostOf($)
   const read = async () => {
     const { value } = await $.state.get({
@@ -2237,13 +2241,18 @@ async function fillAsk(
   $.ui.invalidate('ui.render')
 }
 
-function listAnswer(list: BoardList, lead: string): string {
+function listAnswer(list: BoardList): string {
   const shown = isListShownEmpty(list) ? 'The task list is empty.' : listText(list)
-  return withTrackerNotice(lead === '' ? shown : `${lead}\n\n${shown}`, list.tasks)
+  return withTrackerNotice(shown, list.tasks)
 }
 
-async function listResult(host: TaskHost, lead: string): Promise<string> {
-  return listAnswer(await readList(host), lead)
+async function changedResult(
+  host: ModelHost,
+  lead: string,
+  tasks: readonly BoardTask[],
+): Promise<string> {
+  const open = String(await host.countForPerson())
+  return withTrackerNotice(`${lead} Open for the person: ${open}.`, tasks)
 }
 
 type ModelAnswer = { deny: string } | { result: string; row: BoardCallRow | undefined }
@@ -2278,7 +2287,7 @@ async function keptRow($: EngineInterface, toolUseId: string) {
 
 async function modelList(host: TaskHost): Promise<ModelAnswer> {
   const list = await readList(host)
-  return { result: listAnswer(list, ''), row: listRow(list) }
+  return { result: listAnswer(list), row: listRow(list) }
 }
 
 function knownIds(numbers: string): string {
@@ -2327,10 +2336,10 @@ function placeText(before: number | typeof LIST_END): string {
 function addedLead(tasks: readonly BoardTask[], before: number | typeof LIST_END): string {
   const [task] = tasks
   if (tasks.length === 1 && task) {
-    return `Added task ${String(task.id)}${placeText(before)}: ${taskText(task)}.`
+    return `Added task ${String(task.id)} (${task.status})${placeText(before)}: ${taskText(task)}.`
   }
   const ids = tasks.map((one) => String(one.id)).join(', ')
-  return `Added tasks ${ids}${placeText(before)}.`
+  return `Added tasks ${ids} (pending)${placeText(before)}.`
 }
 
 async function personTaskOf(host: TaskHost, ids: readonly number[]): Promise<number | undefined> {
@@ -2344,7 +2353,7 @@ async function personTaskOf(host: TaskHost, ids: readonly number[]): Promise<num
 type AddOutcome = AddedMany | { refusal: string } | { missing: number; numbers: string }
 
 async function modelAdd(
-  host: TaskHost,
+  host: ModelHost,
   input: AddInput,
   claim: () => Promise<string | undefined>,
 ): Promise<ModelAnswer> {
@@ -2374,7 +2383,7 @@ async function modelAdd(
   const { tasks } = outcome
   const [task] = tasks
   return {
-    result: await listResult(host, addedLead(tasks, before)),
+    result: await changedResult(host, addedLead(tasks, before), tasks),
     row:
       tasks.length === 1 && task
         ? addedRow(task)
@@ -2423,14 +2432,14 @@ function personChange(plan: UpdatePlan): PersonTaskChange {
 
 function updatedLead(plan: UpdatePlan, task: BoardTask): string {
   const number = String(plan.id)
-  const renamed = plan.title === undefined ? [] : [`Renamed task ${number}: ${taskText(task)}.`]
-  const status = plan.status === undefined ? [] : [`Task ${number} is now ${plan.status}.`]
-  return [...renamed, ...status].join(' ')
+  return plan.title === undefined
+    ? `Task ${number} is now ${task.status}: ${taskText(task)}.`
+    : `Renamed task ${number} (${task.status}): ${taskText(task)}.`
 }
 
 type UpdateOutcome = { task: BoardTask; updated: BoardTask } | { task: undefined; numbers: string }
 
-async function modelUpdate(host: TaskHost, input: UpdateInput): Promise<ModelAnswer> {
+async function modelUpdate(host: ModelHost, input: UpdateInput): Promise<ModelAnswer> {
   const plan = updatePlan(input)
   if ('deny' in plan) return plan
   const { id } = plan
@@ -2450,17 +2459,17 @@ async function modelUpdate(host: TaskHost, input: UpdateInput): Promise<ModelAns
   if (isForPerson(task)) return { deny: personOnlyRefusal(task, personChange(plan)) }
   if (plan.status === REMOVED) {
     return {
-      result: await listResult(host, `Removed task ${String(id)}.`),
+      result: await changedResult(host, `Removed task ${String(id)}: ${taskText(task)}.`, [task]),
       row: removedRow(task),
     }
   }
   return {
-    result: await listResult(host, updatedLead(plan, updated)),
+    result: await changedResult(host, updatedLead(plan, updated), [updated]),
     row: plan.status === undefined ? renamedRow(updated) : statusRow(updated, plan.status),
   }
 }
 
-async function modelMove(host: TaskHost, id: unknown, before: unknown): Promise<ModelAnswer> {
+async function modelMove(host: ModelHost, id: unknown, before: unknown): Promise<ModelAnswer> {
   if (
     typeof id !== 'number' ||
     !Number.isInteger(id) ||
@@ -2489,14 +2498,16 @@ async function modelMove(host: TaskHost, id: unknown, before: unknown): Promise<
       deny: `No task ${String(outcome.missing)}. ${known} Call task_list, then task_move with two of its ids, ${MOVE_EXAMPLE}.`,
     }
   }
+  const { task } = outcome
+  const lead = `Moved task ${String(id)} (${task.status}) before task ${String(before)}: ${taskText(task)}.`
   return {
-    result: await listResult(host, `Moved task ${String(id)} before task ${String(before)}.`),
-    row: movedRow(outcome.task, before),
+    result: await changedResult(host, lead, [task]),
+    row: movedRow(task, before),
   }
 }
 
 async function modelAssign(
-  host: TaskHost,
+  host: ModelHost,
   input: AssignInput,
   agentId: string | undefined,
   now: number,
@@ -2509,12 +2520,15 @@ async function modelAssign(
     return { answer: { deny: `task_assign refused: ${outcome.refusal}` }, task: undefined }
   }
   const { task } = outcome
-  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}). The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
-  return { answer: { result: await listResult(host, lead), row: assignedRow(task) }, task }
+  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}, open): ${taskText(task)}. The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
+  return {
+    answer: { result: await changedResult(host, lead, [task]), row: assignedRow(task) },
+    task,
+  }
 }
 
 async function modelClose(
-  host: TaskHost,
+  host: ModelHost,
   input: CloseInput,
   agentId: string | undefined,
   words: PersonWords,
@@ -2525,11 +2539,11 @@ async function modelClose(
     closeTask(list, input, { kept: words.kept, commands: words.commands }, now),
   )
   if ('deny' in closed) return closed
-  return { result: await listResult(host, closed.lead), row: closed.row }
+  return { result: await changedResult(host, closed.lead, []), row: closed.row }
 }
 
 async function modelKeep(
-  host: TaskHost,
+  host: ModelHost,
   input: KeepInput,
   agentId: string | undefined,
   words: PersonWords,
@@ -2538,7 +2552,7 @@ async function modelKeep(
   if (agentId !== undefined) return { deny: KEEP_MAIN_LOOP_ONLY }
   const kept = keepTaskOpen(await readList(host), words, input, now)
   if ('deny' in kept) return kept
-  return { result: await listResult(host, kept.lead), row: kept.row }
+  return { result: await changedResult(host, kept.lead, []), row: kept.row }
 }
 
 type PersonCue = { calls: number; noteAt: number | undefined }

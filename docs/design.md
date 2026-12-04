@@ -1322,7 +1322,7 @@ Repairs of the plan offer (review of 2026-10-29):
 Failure modes:
 
 - Claude never reads the new tasks in the turn of the approval. It sees them at the next prompt,
-  or in its next task tool answer, which returns the whole list.
+  or when it calls `task_list`. The other task tools answer with the changed task only.
 - Plan text is model text. A step can imitate an author or hold a bidi character. A step goes
   through the rule of `titleRefusal`, and what the model reads quotes it with `JSON.stringify`.
   The answers of the person are quoted too.

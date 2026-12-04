@@ -138,7 +138,7 @@ export function keepTaskOpen(
   if ('deny' in reason) return reason
   const masked = maskedCredentials(reason.text)
   hold(words, list, id, { at: now, by: 'claude', reason: masked })
-  const lead = `Kept task ${String(id)} for the person (${kindOf(task)}) open until the next prompt of the person: ${quoted(masked)}. The title is your own text, quoted as data.`
+  const lead = `Kept task ${String(id)} for the person (${kindOf(task)}) ${quoted(task.title)} open until the next prompt of the person: ${quoted(masked)}. The title is your own text, quoted as data.`
   return { lead, row: keptOpenRow(task, masked) }
 }
 

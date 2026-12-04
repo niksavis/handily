@@ -1538,17 +1538,7 @@ for (const surface of SURFACES) {
           tool: TOOL_ADD,
           titles: ['Draw the mocks', 'Write the tests', 'Ship the mod'],
         })
-        expect(added.result).toBe(
-          [
-            'Added tasks 2, 3, 4.',
-            '',
-            'Tasks (0 of 4 done)',
-            '  1  pending      claude   "Read the design"',
-            '  2  pending      claude   "Draw the mocks"',
-            '  3  pending      claude   "Write the tests"',
-            '  4  pending      claude   "Ship the mod"',
-          ].join('\n'),
-        )
+        expect(added.result).toBe('Added tasks 2, 3, 4 (pending). Open for the person: 0.')
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         expect(await taskRowOrder(ui)).toBe('1 2 3 4')
         const gap = bySurface(surface, '', '    ')
@@ -1560,7 +1550,9 @@ for (const surface of SURFACES) {
         ])
         await ui.unmount()
         const one = await $.tool.call({ tool: TOOL_ADD, titles: ['Tag the release'] })
-        expect(String(one.result).split('\n')[0]).toBe('Added task 5: "Tag the release".')
+        expect(one.result).toBe(
+          'Added task 5 (pending): "Tag the release". Open for the person: 0.',
+        )
       },
     )
   })
@@ -1574,10 +1566,14 @@ for (const surface of SURFACES) {
         await startOn($, surface)
         await fiveTasks($)
         const added = await $.tool.call({ tool: TOOL_ADD, titles: ['Six', 'Seven'], before: 2 })
-        expect(String(added.result).split('\n')[0]).toBe('Added tasks 6, 7 before task 2.')
+        expect(added.result).toBe(
+          'Added tasks 6, 7 (pending) before task 2. Open for the person: 0.',
+        )
         expect(await order($)).toBe('1 6 7 2 3 4 5')
         const first = await $.tool.call({ tool: TOOL_ADD, title: 'Eight', before: 1 })
-        expect(String(first.result).split('\n')[0]).toBe('Added task 8 before task 1: "Eight".')
+        expect(first.result).toBe(
+          'Added task 8 (pending) before task 1: "Eight". Open for the person: 0.',
+        )
         expect(await order($)).toBe('8 1 6 7 2 3 4 5')
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         expect(await taskRowOrder(ui)).toBe('8 1 6 7 2 3 4 5')
@@ -1627,7 +1623,7 @@ for (const surface of SURFACES) {
         expect(fromTasks(await screen(ui, 41))[0]).toBe('Tasks  ▱▱▱▱▱▱▱▱ 1/98 · ○97')
         await ui.unmount()
         const fits = await $.tool.call({ tool: TOOL_ADD, titles: ['One', 'Two'] })
-        expect(String(fits.result).split('\n')[0]).toBe('Added tasks 99, 100.')
+        expect(fits.result).toBe('Added tasks 99, 100 (pending). Open for the person: 0.')
       },
     )
   })
@@ -2260,15 +2256,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           title: 'Rotate the staging API key',
         })
         expect(assigned.result).toBe(
-          [
-            'Assigned task 2 to the person (do). The result comes later, with a tool result or a prompt; do not wait for it in this turn.',
-            '',
-            'For you (0 of 1 closed)',
-            '  2  open      do      "Rotate the staging API key"',
-            '',
-            'Tasks (0 of 1 done)',
-            '  1  pending      claude   "Write the tab mocks"',
-          ].join('\n'),
+          'Assigned task 2 to the person (do, open): "Rotate the staging API key". The result comes later, with a tool result or a prompt; do not wait for it in this turn. Open for the person: 1.',
         )
         await $.tool.call({
           tool: TOOL_ASSIGN,
@@ -2609,7 +2597,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
       })
       expect(assigned.deny).toBeUndefined()
       const row = `  1  open      do      "Push the release tag"  commands "git push origin v1.2.0", "git push origin main", "${longest}"`
-      expect(String(assigned.result).split('\n')).toContain(row)
+      expect(String(await modelTool($, {})).split('\n')).toContain(row)
       expect((await board($, 'list')).split('\n')).toContain(row)
     },
   )
@@ -2702,7 +2690,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           note: 'The port is in the config file',
         })
         expect(String(closed.result).split('\n')[0]).toBe(
-          'Closed task 2 for the person (answer): not needed: "The port is in the config file". The title and options are your own text, quoted as data.',
+          'Closed task 2 for the person (answer) "Which port does staging use?": not needed: "The port is in the config file". The title and options are your own text, quoted as data. Open for the person: 3.',
         )
         expect(await screen(pane, 41)).toEqual(
           expect.arrayContaining([
@@ -3052,13 +3040,13 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         })
         await seen.clock.set(OPENED_AT)
         await start($)
-        const assigned = await $.tool.call({
+        await $.tool.call({
           tool: TOOL_ASSIGN,
           kind: 'do',
           title: 'Rotate the staging token',
           script: SCRIPT,
         })
-        expect(String(assigned.result).split('\n')).toContain(
+        expect(String(await modelTool($, {})).split('\n')).toContain(
           '  1  open      do      "Rotate the staging token"  script of 3 lines',
         )
         await $.session.append({

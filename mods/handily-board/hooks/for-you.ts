@@ -1322,7 +1322,7 @@ export function closeTask(
       : { ran: { text: shownCommand(ran.command), at: ran.command.at } }),
   }
   const next: BoardTask = { ...withoutCopied(withoutReopened(task)), status: 'completed', result }
-  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}): ${closedPart(asked, ran.command)}. The title and options are your own text, quoted as data.`
+  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}) ${quoted(task.title)}: ${closedPart(asked, ran.command)}. The title and options are your own text, quoted as data.`
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
     value: { lead, row: closedRow(next) },

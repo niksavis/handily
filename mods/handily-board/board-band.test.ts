@@ -1233,12 +1233,7 @@ describe('review repairs of the tasks for you (handily-9uj3n.8)', () => {
           note: 'The port is in the config file',
         })
         expect(closed.result).toBe(
-          [
-            'The person already closed task 1, and no later note repeats it: task 1 (answer) answered "8443". Nothing changed. The title and options are your own text, quoted as data.',
-            '',
-            'For you (1 of 1 closed)',
-            '  1  answered  answer  "Which port does staging use?"  answer "8443"',
-          ].join('\n'),
+          'The person already closed task 1, and no later note repeats it: task 1 (answer) answered "8443". Nothing changed. The title and options are your own text, quoted as data. Open for the person: 0.',
         )
         expect((await pane.find({ key: 'for-answered' }))?.text).toBe('+1 closed')
         expect(await pane.find({ type: 'Text', text: '✓ all 1 closed' })).toBeDefined()
@@ -1461,25 +1456,25 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       expect(
         await close({ id: 1, how: 'person_did', said: 'I rotated the staging API key myself' }),
       ).toBe(
-        'Closed task 1 for the person (do): the person did it, saying "I rotated the staging API key myself". The title and options are your own text, quoted as data.',
+        'Closed task 1 for the person (do) "Rotate the staging API key": the person did it, saying "I rotated the staging API key myself". The title and options are your own text, quoted as data. Open for the person: 4.',
       )
       expect(
         await close({ id: 2, how: 'person_did', answer: ' 8443 ', said: 'Port is 8443' }),
       ).toBe(
-        'Closed task 2 for the person (answer): the person answered "8443", saying "Port is 8443". The title and options are your own text, quoted as data.',
+        'Closed task 2 for the person (answer) "Which port does staging use?": the person answered "8443", saying "Port is 8443". The title and options are your own text, quoted as data. Open for the person: 3.',
       )
       expect(
         await close({ id: 3, how: 'person_did', option: 2, said: 'Take SQLite for now' }),
       ).toBe(
-        'Closed task 3 for the person (decide): the person chose "SQLite", saying "Take SQLite for now". The title and options are your own text, quoted as data.',
+        'Closed task 3 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "Take SQLite for now". The title and options are your own text, quoted as data. Open for the person: 2.',
       )
       expect(await close({ id: 4, how: 'not_needed', note: 'The bucket is gone already' })).toBe(
-        'Closed task 4 for the person (do): not needed: "The bucket is gone already". The title and options are your own text, quoted as data.',
+        'Closed task 4 for the person (do) "Delete the old bucket": not needed: "The bucket is gone already". The title and options are your own text, quoted as data. Open for the person: 1.',
       )
       expect(
         await close({ id: 5, how: 'claude_did', note: 'Restarted it with the deploy script' }),
       ).toBe(
-        'Closed task 5 for the person (do): you did it: "Restarted it with the deploy script". The title and options are your own text, quoted as data.',
+        'Closed task 5 for the person (do) "Restart the probe": you did it: "Restarted it with the deploy script". The title and options are your own text, quoted as data. Open for the person: 0.',
       )
       expect(await modelTool($, {})).toBe(
         [
@@ -1630,7 +1625,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         said: '  I Rotated the key  ',
       })
       expect(leadOf(rotated.result)).toBe(
-        'Closed task 1 for the person (do): the person did it, saying "I Rotated the key". The title and options are your own text, quoted as data.',
+        'Closed task 1 for the person (do) "Rotate the staging API key": the person did it, saying "I Rotated the key". The title and options are your own text, quoted as data. Open for the person: 0.',
       )
       await $.tool.call({
         tool: TOOL_ASSIGN,
@@ -1663,7 +1658,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         said: 'SQLite is fine',
       })
       expect(leadOf(chosen.result)).toBe(
-        'Closed task 3 for the person (decide): the person chose "SQLite", saying "SQLite is fine". The title and options are your own text, quoted as data.',
+        'Closed task 3 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "SQLite is fine". The title and options are your own text, quoted as data. Open for the person: 0.',
       )
     },
   )
@@ -3318,7 +3313,7 @@ describe('a recommended option or answer that the person accepts with one click 
       )
       const closed = await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'go.' })
       expect(leadOf(closed.result)).toBe(
-        'Closed task 1 for the person (decide): the person chose "SQLite", saying "go.". The title and options are your own text, quoted as data.',
+        'Closed task 1 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "go.". The title and options are your own text, quoted as data. Open for the person: 1.',
       )
     },
   )
@@ -3774,7 +3769,7 @@ describe('tasks for the person stay due until Claude closes them or keeps them o
         })
         const masked = 'the script failed with token=*** and I asked again'
         expect(leadOf((kept.answer as { result?: unknown }).result)).toBe(
-          `Kept task 1 for the person (do) open until the next prompt of the person: "${masked}". The title is your own text, quoted as data.`,
+          `Kept task 1 for the person (do) "Run the cleanup script" open until the next prompt of the person: "${masked}". The title is your own text, quoted as data. Open for the person: 1.`,
         )
         const marker = surface === 'terminal' ? '● ' : ''
         const indent = surface === 'terminal' ? '  ' : ''
@@ -4390,7 +4385,7 @@ describe('the commands that the person runs as evidence for a do task (handily-e
           ran: '/reload-plugins',
         })
         expect(leadOf((reloaded.answer as { result?: unknown }).result)).toBe(
-          'Closed task 1 for the person (do): the person did it, running "/reload-plugins". The title and options are your own text, quoted as data.',
+          `Closed task 1 for the person (do) "${RELOAD}": the person did it, running "/reload-plugins". The title and options are your own text, quoted as data. Open for the person: 2.`,
         )
         const marker = surface === 'terminal' ? '● ' : ''
         const indent = surface === 'terminal' ? '  ' : ''
@@ -4405,7 +4400,7 @@ describe('the commands that the person runs as evidence for a do task (handily-e
           said: 'no, skip the tag today',
         })
         expect(leadOf((rejected.answer as { result?: unknown }).result)).toBe(
-          `Closed task 3 for the person (decide): the person rejected it, saying "no, skip the tag today". The title and options are your own text, quoted as data.`,
+          `Closed task 3 for the person (decide) "${PUSH_TAG}": the person rejected it, saying "no, skip the tag today". The title and options are your own text, quoted as data. Open for the person: 1.`,
         )
         expect(await callRowLines($, surface, rejected, 80)).toEqual([
           `${marker}Task 3 ■ closed by Claude  ${PUSH_TAG}`,

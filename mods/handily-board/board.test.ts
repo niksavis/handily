@@ -171,14 +171,14 @@ describe('model tools and the prompt section', () => {
       await start($)
       const added = await $.tool.call({ tool: TOOL_ADD, title: 'Read the design doc' })
       expect(added.result).toBe(
-        'Added task 1: "Read the design doc".\n\nTasks (0 of 1 done)\n  1  pending      claude   "Read the design doc"',
+        'Added task 1 (pending): "Read the design doc". Open for the person: 0.',
       )
       await $.tool.call({ tool: TOOL_ADD, title: 'Draw the mocks' })
       await $.tool.call({ tool: TOOL_ADD, title: 'Drop the old pane' })
       await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed' })
       await $.tool.call({ tool: TOOL_UPDATE, id: 2, status: 'in_progress' })
       const removed = await $.tool.call({ tool: TOOL_UPDATE, id: 3, status: 'removed' })
-      expect(removed.result).toContain('Removed task 3.')
+      expect(removed.result).toBe('Removed task 3: "Drop the old pane". Open for the person: 0.')
       const listed = await modelTool($, {})
       expect(listed).toBe(
         'Tasks (1 of 2 done)\n  1  done         claude   "Read the design doc"\n  2  in progress  claude   "Draw the mocks"',
@@ -212,7 +212,7 @@ describe('model tools and the prompt section', () => {
       await $.tool.call({ tool: TOOL_UPDATE, id: 2, status: 'in_progress' })
       const renamed = await $.tool.call({ tool: TOOL_UPDATE, id: 2, title: '  Write   the tests ' })
       expect(renamed.result).toBe(
-        'Renamed task 2: "Write the tests".\n\nTasks (0 of 3 done)\n  1  pending      claude   "Read"\n  2  in progress  claude   "Write the tests"\n  3  pending      claude   "Ship"',
+        'Renamed task 2 (in_progress): "Write the tests". Open for the person: 0.',
       )
       const both = await $.tool.call({
         tool: TOOL_UPDATE,
@@ -220,8 +220,8 @@ describe('model tools and the prompt section', () => {
         title: 'Ship the release',
         status: 'completed',
       })
-      expect(String(both.result).split('\n')[0]).toBe(
-        'Renamed task 3: "Ship the release". Task 3 is now completed.',
+      expect(both.result).toBe(
+        'Renamed task 3 (completed): "Ship the release". Open for the person: 0.',
       )
       expect(await modelTool($, {})).toBe(
         'Tasks (1 of 3 done)\n  1  pending      claude   "Read"\n  2  in progress  claude   "Write the tests"\n  3  done         claude   "Ship the release"',
@@ -1074,7 +1074,7 @@ describe('session life', () => {
       await $.session.end({ reason: 'clear', ...resume })
       expect(await modelTool($, {})).toBe('The task list is empty.')
       expect((await $.tool.call({ tool: TOOL_ADD, title: 'Fresh' })).result).toContain(
-        'Added task 1: "Fresh".',
+        'Added task 1 (pending): "Fresh".',
       )
     },
   )
@@ -1136,9 +1136,7 @@ describe('one task list per agent', () => {
       await start($)
       await $.tool.call({ tool: TOOL_ADD, title: 'Plan the release' })
       const added = await $.tool.call({ tool: TOOL_ADD, title: 'Read the logs', agentId: 'a1' })
-      expect(added.result).toBe(
-        'Added task 1: "Read the logs".\n\nTasks (0 of 1 done)\n  1  pending      claude   "Read the logs"',
-      )
+      expect(added.result).toBe('Added task 1 (pending): "Read the logs". Open for the person: 0.')
       await $.tool.call({ tool: TOOL_ADD, title: 'Fix the parser', agentId: 'a2' })
       await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'completed', agentId: 'a1' })
       expect(await modelTool($, { agentId: 'a1' })).toBe(
@@ -1221,7 +1219,7 @@ describe('one task list per agent', () => {
       expect(await modelTool($, { agentId: 'a101' })).toBe('The task list is empty.')
       expect(
         (await $.tool.call({ tool: TOOL_ADD, title: 'More', agentId: 'a100' })).result,
-      ).toContain('Added task 2: "More".')
+      ).toContain('Added task 2 (pending): "More".')
     },
   )
 
@@ -1254,7 +1252,7 @@ describe('task_move', () => {
     for (const title of ['Read', 'Write', 'Ship']) await $.tool.call({ tool: TOOL_ADD, title })
     const moved = await $.tool.call({ tool: TOOL_MOVE, id: 3, before: 1 })
     expect(moved.result).toBe(
-      'Moved task 3 before task 1.\n\nTasks (0 of 3 done)\n  3  pending      claude   "Ship"\n  1  pending      claude   "Read"\n  2  pending      claude   "Write"',
+      'Moved task 3 (pending) before task 1: "Ship". Open for the person: 0.',
     )
     await $.tool.call({ tool: TOOL_MOVE, id: 1, before: 2 })
     expect(await modelTool($, {})).toBe(
@@ -1421,7 +1419,7 @@ describe('review repairs', () => {
         'Not added: the title has 201 characters. The limit is 200.',
       )
       expect((await $.tool.call({ tool: TOOL_ADD, title: 'x'.repeat(200) })).result).toContain(
-        'Added task 1:',
+        'Added task 1 (pending):',
       )
     },
   )
@@ -3270,22 +3268,27 @@ describe('each task tool call is one row in the transcript', () => {
     ])
   })
 
-  test('the model still receives the whole list in each answer', withToolIds, async ($, on) => {
-    const seen = world(on)
-    await start($)
-    await called($, seen, { tool: TOOL_ADD, title: 'Read the design doc' })
-    await called($, seen, { tool: TOOL_ADD, title: 'Draw the mocks' })
-    const list =
-      'Tasks (0 of 2 done)\n  1  pending      claude   "Read the design doc"\n  2  in progress  claude   "Draw the mocks"'
-    const started = await called($, seen, { tool: TOOL_UPDATE, id: 2, status: 'in_progress' })
-    expect(started.answer).toEqual({ result: `Task 2 is now in_progress.\n\n${list}` })
-    const moved =
-      'Tasks (0 of 2 done)\n  2  in progress  claude   "Draw the mocks"\n  1  pending      claude   "Read the design doc"'
-    expect((await called($, seen, { tool: TOOL_MOVE, id: 2, before: 1 })).answer).toEqual({
-      result: `Moved task 2 before task 1.\n\n${moved}`,
-    })
-    expect((await called($, seen, { tool: TOOL_LIST })).answer).toEqual({ result: moved })
-  })
+  test(
+    'the model receives only the changed task in an answer, and the whole list from task_list',
+    withToolIds,
+    async ($, on) => {
+      const seen = world(on)
+      await start($)
+      await called($, seen, { tool: TOOL_ADD, title: 'Read the design doc' })
+      await called($, seen, { tool: TOOL_ADD, title: 'Draw the mocks' })
+      const started = await called($, seen, { tool: TOOL_UPDATE, id: 2, status: 'in_progress' })
+      expect(started.answer).toEqual({
+        result: 'Task 2 is now in_progress: "Draw the mocks". Open for the person: 0.',
+      })
+      const moved =
+        'Tasks (0 of 2 done)\n  2  in progress  claude   "Draw the mocks"\n  1  pending      claude   "Read the design doc"'
+      expect((await called($, seen, { tool: TOOL_MOVE, id: 2, before: 1 })).answer).toEqual({
+        result:
+          'Moved task 2 (in_progress) before task 1: "Draw the mocks". Open for the person: 0.',
+      })
+      expect((await called($, seen, { tool: TOOL_LIST })).answer).toEqual({ result: moved })
+    },
+  )
 
   test(
     'a title is escaped as the pane shows it, and a tracker task names its item',
@@ -3414,7 +3417,7 @@ describe('a task tool row the mod cannot draw is the engine row', () => {
       await start($)
       const added = await called($, seen, { tool: TOOL_ADD, title: 'One' })
       expect(added.answer).toEqual({
-        result: 'Added task 1: "One".\n\nTasks (0 of 1 done)\n  1  pending      claude   "One"',
+        result: 'Added task 1 (pending): "One". Open for the person: 0.',
       })
       expectEngineRow(await callRow($, 'terminal', useOf(added)))
     },

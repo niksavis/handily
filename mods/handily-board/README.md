@@ -285,9 +285,11 @@ drag goes to Claude Code, not to the selection of your terminal. The board canno
 | `finding_add`    | `text`: one line                                                                         | Lists a finding for you                                 |
 
 - The mod registers the tools at `session.start`. The model calls them as
-  `mcp__handily-board__<name>`. Each answer is the whole list, in the order of the work.
+  `mcp__handily-board__<name>`. `task_list` returns the whole list, in the order of the work.
+  Every other task tool answers with the changed task and the count of open tasks for you, such
+  as `Task 2 is now in_progress: "Draw the mocks". Open for the person: 1.`
 - `task_add` with `titles` adds several tasks in one call, in the given order, and the answer
-  names the new ids: `Added tasks 2, 3, 4.` With `before`, the new tasks go before that task;
+  names the new ids: `Added tasks 2, 3, 4 (pending).` With `before`, the new tasks go before that task;
   without it, they go at the end. A batch that would pass the limit of 100 tasks, or that holds
   one bad title, is refused whole, and no task is added. The refusal names the title by its
   place, such as `title 2`. A call of several titles draws one transcript row: `Tasks`, the
