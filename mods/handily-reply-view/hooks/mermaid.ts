@@ -376,6 +376,8 @@ const SHAPE_PATTERNS: readonly ShapePattern[] = SHAPE_SYNTAX.map(({ opening, clo
   shape,
 }))
 
+const SHAPE_OPENINGS = new Set(SHAPE_SYNTAX.map(({ opening }) => opening.charAt(0)))
+
 export type LinkSyntax = { stroke: Stroke; arrow: boolean }
 
 const LINKS: Readonly<Record<string, LinkSyntax>> = {
@@ -493,6 +495,10 @@ export class Cursor {
     const taken = this.text.slice(this.at, end)
     this.at = end + closing.length
     return taken
+  }
+
+  get next(): string {
+    return this.text.charAt(this.at)
   }
 
   get done(): boolean {
@@ -724,6 +730,7 @@ export function takeNodeId(cursor: Cursor): string {
 }
 
 export function takeShape(cursor: Cursor): { shape: FlowShape; label: string[] } | null {
+  if (!SHAPE_OPENINGS.has(cursor.next)) return null
   for (const { pattern, shape } of SHAPE_PATTERNS) {
     const found = cursor.take(pattern)
     if (found !== null) {
@@ -1060,6 +1067,7 @@ function labelEnd(text: string, at: number): number | null {
 }
 
 export function flowStatementTexts(text: string): string[] {
+  if (!text.includes(STATEMENT_END)) return [text.trim()].filter((one) => one !== '')
   const texts: string[] = []
   let start = 0
   let at = 0
