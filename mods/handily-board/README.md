@@ -875,8 +875,8 @@ That task names a release, so it has no button.
 - You answer a task here with its button or its answer field. The answer goes to the session that
   asked, and that session's board records it. The row then shows `sent, steerly takes it now` until
   the other session has it.
-- The session that asked gets the answer as a message of the plugin, not as your own words. The
-  message says that it approves no action.
+- The session that asked gets the answer as a message of the plugin. The message tells the session to
+  take it as your answer and to go on. It also says that it approves no action.
 - A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or
   a setting has no button. Answer it in its own session. The board of that session refuses an answer
   from another board for it.

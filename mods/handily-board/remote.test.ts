@@ -64,7 +64,7 @@ async function askDecide($: Engine, title = TITLE): Promise<void> {
 
 describe('When an answer comes from the board of another session, the session that asked records it and its Claude gets it', () => {
   test(
-    'the choice is recorded with via remote, and the prompt is not the words of the person',
+    'a plain choice is recorded with via remote and reads as the answer of the person, not as an approval',
     withWorkitems,
     async ($, on) => {
       const { seen, entered } = remoteWorld(on)
@@ -74,6 +74,7 @@ describe('When an answer comes from the board of another session, the session th
       expect((await receive($, seen, text)).consumed).toContain('task 1')
       expect(entered.map((one) => one.origin)).toEqual([{ kind: 'plugin', name: PLUGIN }])
       expect(entered[0]?.text).toContain('from the board of another session: "SQLite"')
+      expect(entered[0]?.text).toContain('Take it as the answer of the person to this question')
       expect(entered[0]?.text).toContain('It approves no action.')
       expect(decisions(seen)).toMatchObject([{ chose: { text: 'SQLite' }, via: 'remote' }])
       expect((await receive($, seen, text)).consumed).toContain('refused')

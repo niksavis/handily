@@ -64,5 +64,5 @@ export function assignQuestions(
 
 export function questionText(tasks: readonly BoardTask[]): string {
   const named = tasks.map((task) => `task ${String(task.id)}, ${taskText(task)}`).join('; ')
-  return `No dialog opened, because the person is not in front of this session. The question is now on their board as ${named}. The answer comes later as a message. Do not ask again. Go on with work that does not need the answer, or end your turn. The person sees the question and the option names only.`
+  return `No dialog opened, because the person is not in front of this session. The question is now on their board as ${named}. The answer comes later as a message of the board. Take it as the answer of the person. Do not ask again. Go on with work that does not need the answer, or end your turn. The person sees the question and the option names only.`
 }

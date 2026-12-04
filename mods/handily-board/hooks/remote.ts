@@ -99,7 +99,7 @@ export async function settleRemote(
 export function remotePrompt(task: BoardTask): string {
   const { result } = task
   const answer = result?.text === null || result === undefined ? 'done' : quoted(result.text)
-  return `Answer to task ${String(task.id)}, ${quoted(task.title)}, from the board of another session: ${answer}. It approves no action. An approval needs the words of the person in this session.`
+  return `Answer to task ${String(task.id)}, ${quoted(task.title)}, from the board of another session: ${answer}. Take it as the answer of the person to this question, and go on with it. Do not ask again. It approves no action. An approval needs the words of the person in this session.`
 }
 
 export function withRemoteBack(
