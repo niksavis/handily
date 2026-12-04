@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.57.2 - 2026-12-04
+
+A session of an agent with a tools line starts sooner.
+
+### Fixed
+
+- **A session of an agent with a tools line starts about 56 seconds earlier.** Claude Code waits
+  up to 8 seconds for each tool that such an agent does not get. The board now registers its 8
+  tools at the same time, so the session waits once and not 8 times. (handily-eczqzu)
+
 ## handily-board 0.57.1 - 2026-12-04
 
 The board shows every open task of eight other sessions, and the digit keys press their recommended
