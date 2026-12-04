@@ -13,7 +13,7 @@ const FOLDER_AT_MOST = 40
 const TEXT_AT_MOST = 200
 const MS_PER_SECOND = 1000
 
-const STATES = ['waiting', 'unknown', 'idle', 'stopped'] as const
+const STATES = ['waiting', 'working', 'unknown', 'idle', 'stopped'] as const
 const TOOLS: readonly Vendor[] = ['claude', 'codex', 'copilot']
 
 type NeedsState = (typeof STATES)[number]
@@ -55,15 +55,15 @@ function sinceOf(value: unknown): number | null | undefined {
 }
 
 function sessionOf(value: unknown): NeedsSession | undefined {
-  if (!isRecord(value)) return undefined
-  const state = STATES.find((one) => one === value.state)
+  if (!isRecord(value) || typeof value.state !== 'string') return undefined
+  const state = STATES.find((one) => one === value.state) ?? 'unknown'
   const tool = TOOLS.find((one) => one === value.tool)
   const id = textOf(value.id, TEXT_AT_MOST)
   const name = textOf(value.name, NAME_AT_MOST)
   const folder = textOf(value.folder, FOLDER_AT_MOST)
   const text = textOf(value.text, TEXT_AT_MOST)
   const since = sinceOf(value.since)
-  if (state === undefined || tool === undefined || since === undefined) return undefined
+  if (tool === undefined || since === undefined) return undefined
   if (id === undefined || name === undefined || folder === undefined || text === undefined) {
     return undefined
   }

@@ -310,6 +310,8 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
         ])
         seen.needs = needs(
           waits(now, '', '', { state: 'unknown', tool: 'codex', folder: '', text: '' }),
+          waits(now, '', '', { state: 'working', tool: 'copilot', folder: '', text: '' }),
+          waits(now, '', '', { state: 'resting', tool: 'codex', folder: '', text: '' }),
           waits(now, 's-2', 'front', { state: 'idle', text: 'All done.' }),
         )
         putOther(
@@ -322,9 +324,11 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
         )
         const lines = await pane($, seen, surface)
         const at = lines.findIndex((line) => line.startsWith('Other sessions'))
-        expect(lines.slice(at, at + 4)).toEqual([
-          'Other sessions  3 open',
+        expect(lines.slice(at, at + 6)).toEqual([
+          'Other sessions  5 open',
+          '▶ copilot  working',
           '▶ [ lane-a ]  working  Fix the parser',
+          '○ codex  may wait',
           '○ codex  may wait',
           '○ front  idle  All done.',
         ])
