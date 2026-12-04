@@ -113,9 +113,20 @@ function terminalOnlySnapshot(): Snapshot {
 
 describe('model tools and the prompt section', () => {
   test(
-    'registers task_add, task_update, task_move, task_assign, task_close, task_keep_open, task_list, finding_add and /board at session start',
+    'registers task_add, task_update, task_move, task_assign, task_close, task_keep_open, task_list, finding_add at the same time, and /board, at session start',
     withWorkitems,
     async ($, on) => {
+      let allArrived = (): void => undefined
+      const all = new Promise<void>((resolve) => {
+        allArrived = resolve
+      })
+      let waiting = 0
+      on('tool.register', { name: /^(task|finding)_/ }, async (_$, e, next) => {
+        waiting += 1
+        if (waiting === 8) allArrived()
+        await all
+        return next(e)
+      })
       const seen = world(on)
       await start($)
       expect(seen.tools).toEqual([

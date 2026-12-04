@@ -2787,7 +2787,7 @@ export const register: Register = (on, options) => {
   }
 
   on('session.start', async ($, e, next) => {
-    for (const tool of TOOLS) await $.tool.register(tool)
+    await Promise.all(TOOLS.map((tool) => $.tool.register(tool)))
     await $.command.register({
       name: 'board',
       description: 'handily · Show the board: the tasks of this session and this machine',
