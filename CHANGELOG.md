@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.57.0 - 2026-12-04
+
+You can answer the open tasks of every session on one board.
+
+### Added
+
+- **Answer the tasks of every session from one board.** The block `For you in other sessions` has a
+  button for each option, a `done` button and an answer field. The answer goes to the session that
+  asked. A task that names a push, a release, a delete, a permission, a goal or a rule stays
+  read-only: answer it in its own session. (handily-s84gjh)
+
 ## handily-board 0.56.0 - 2026-12-04
 
 One board shows what every session on this machine waits for.
