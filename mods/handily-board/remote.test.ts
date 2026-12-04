@@ -7,6 +7,8 @@ import {
   TEST_BOARDS_DIR,
   TEST_DECISIONS_DIR,
   TOOL_ASSIGN,
+  TOOL_CLOSE,
+  TOOL_LIST,
   enteredPrompts,
   joinedWords,
   mountTab,
@@ -76,6 +78,29 @@ describe('When an answer comes from the board of another session, the session th
       expect(decisions(seen)).toMatchObject([{ chose: { text: 'SQLite' }, via: 'remote' }])
       expect((await receive($, seen, text)).consumed).toContain('refused')
       expect(entered).toHaveLength(1)
+    },
+  )
+
+  test(
+    'the answer is not the words of the person, so Claude cannot close a task with them',
+    withWorkitems,
+    async ($, on) => {
+      const { seen, entered } = remoteWorld(on)
+      await start($)
+      await askDecide($)
+      await askDecide($, 'Which queue for now?')
+      await receive($, seen, chose(seen, 'SQLite'))
+      expect(entered.map((one) => one.context)).toEqual([[]])
+      const close = async (id: number) =>
+        JSON.stringify(
+          await $.tool.call({ tool: TOOL_CLOSE, id, how: 'person_did', option: 2, said: 'SQLite' }),
+        )
+      expect(await close(1)).toContain('an answer from another board already closed task 1')
+      expect(await close(2)).toContain('no prompt of the person')
+      const listed = JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))
+      expect(listed).toContain('from another board')
+      expect(decisions(seen)).toMatchObject([{ task: { id: 1 }, via: 'remote' }])
+      expect(decisions(seen)).toHaveLength(1)
     },
   )
 

@@ -1077,6 +1077,9 @@ function closedTaskRefusal(task: BoardTask): string | undefined {
   if (isClosedByClaude(task)) {
     return `task_close refused: task ${number} is already closed. You closed it (${result.how ?? 'claude_did'}). Nothing changed.`
   }
+  if (result.isRemote === true) {
+    return `task_close refused: an answer from another board already closed task ${number}, and it reached you. Nothing changed.`
+  }
   if (result.isSent) {
     return `task_close refused: the person already closed task ${number}, and the result reached you. Nothing changed.`
   }

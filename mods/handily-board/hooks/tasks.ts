@@ -391,7 +391,15 @@ function openDetail(task: BoardTask): string | undefined {
   return parts.length === 0 ? undefined : parts.join('; ')
 }
 
+const REMOTE_DETAIL = 'from another board'
+
 function resultDetail(task: BoardTask): string | undefined {
+  const detail = ownDetail(task)
+  if (task.result?.isRemote !== true) return detail
+  return detail === undefined ? REMOTE_DETAIL : `${detail}, ${REMOTE_DETAIL}`
+}
+
+function ownDetail(task: BoardTask): string | undefined {
   const { result } = task
   if (result?.by === 'claude') return closedDetail(result)
   if (result === undefined) return openDetail(task)

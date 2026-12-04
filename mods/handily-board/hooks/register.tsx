@@ -266,6 +266,7 @@ import { CHANGE_FAILED, refusedParts } from './replies'
 import {
   REMOTE_PLUGIN,
   type RemoteAnswer,
+  canApprove,
   isRemoteText,
   parseRemote,
   remotePrompt,
@@ -981,6 +982,10 @@ async function sendRemote(
   }
   if (answer.verb === 'answered' && (answer.text ?? '').trim() === '') {
     refused('the answer is empty')
+    return
+  }
+  if (answer.verb === 'answered' && canApprove(answer.text ?? '')) {
+    refused(`it can be an approval; answer in ${board.name}`)
     return
   }
   const key = sharedKey(board, task)

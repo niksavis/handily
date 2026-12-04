@@ -29,10 +29,14 @@ const KIND_OF: Record<RemoteVerb, BoardTaskKind> = {
 }
 const VERBS: readonly RemoteVerb[] = ['done', 'answered', 'chose']
 
+export function canApprove(text: string): boolean {
+  return OWNER_ONLY.test(text)
+}
+
 export function needsOwnWindow(task: BoardTask): boolean {
   const { title, why, options = [], commands = [], script } = task
   const texts = [title, why ?? '', ...options, JSON.stringify([commands, script ?? ''])]
-  return texts.some((text) => OWNER_ONLY.test(text))
+  return texts.some(canApprove)
 }
 
 export function remoteText(answer: RemoteAnswer): string {
@@ -80,7 +84,7 @@ export async function settleRemote(
       const text = (answer.text ?? '').trim()
       const fault = answerRefusal('answer', text)
       if (fault !== undefined) return refused(fault)
-      if (answer.verb === 'answered' && OWNER_ONLY.test(text)) {
+      if (answer.verb === 'answered' && canApprove(text)) {
         return refused('the answer can be an approval')
       }
       if (answer.verb === 'chose' && task.options?.includes(text) !== true) {
