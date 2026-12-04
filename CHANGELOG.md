@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.59.0 - 2026-12-04
+
+The board shows the sessions that wait for you and opens them.
+
+### Added
+
+- **Open a session that waits for you from one board.** The block `For you in other sessions` also
+  shows each other session that steerly reports as waiting, such as at a permission prompt. Press its
+  button or key, and a new Herdr tab opens the session, where you answer. Outside Herdr, the button
+  copies the command. (handily-d5pcrw)
+
 ## handily-board 0.58.0 - 2026-12-04
 
 A task tool answers with one short line, not with the whole board.
