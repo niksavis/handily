@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.62.0 - 2026-12-04
+
+One press and Enter answer a task that approves an action.
+
+### Added
+
+- **One press and Enter answer a task that approves an action.** The press puts your
+  answer and the exact action in the prompt box and sends nothing. Enter sends it as your own
+  message. (handily-228scs)
+
 ## handily-board 0.61.3 - 2026-12-04
 
 A command that you ran still counts after a plugin reload.
