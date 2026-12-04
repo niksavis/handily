@@ -6,6 +6,15 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.61.2 - 2026-12-04
+
+A choice pressed on another board counts as your answer.
+
+### Fixed
+
+- **A choice pressed on another board counts as your answer.** The session that asked takes it as your
+  answer and goes on. It still approves no action. (handily-2l9wzn)
+
 ## handily-reply-view 0.39.1 - 2026-12-04
 
 A flowchart parses faster.
