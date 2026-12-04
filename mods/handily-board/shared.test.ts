@@ -238,6 +238,32 @@ describe('When steerly reports sessions that wait, the block shows each one and 
   }
 
   test(
+    'a session that a Herdr tab already shows gets the newest of its tabs and no new one',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      seen.herdrPane = 'w1:p1'
+      const agent = { agent: 'claude', agent_session: null }
+      seen.herdrAgents = [
+        { ...agent, tab_id: 'w1:t5' },
+        { ...agent, tab_id: 'w1:t6' },
+      ]
+      await start($)
+      const now = seen.clock.now()
+      seen.claude = JSON.stringify([runs(OTHER_ID, 'lane-a', 'background', 'busy')])
+      seen.needs = needs(waits(now, 's-1', 'lane-a'))
+      await pane($, seen)
+      const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
+      await ui.press({ key: `waits:claude:s-1:lane-a:${String(now - 120_000)}` })
+      await ui.press({ key: `runs:claude:${OTHER_ID}` })
+      await seen.clock.settle()
+      const focus = ['herdr', 'tab', 'focus', 'w1:t6']
+      expect(seen.herdr).toEqual([focus, focus])
+      await ui.unmount()
+    },
+  )
+
+  test(
     'outside Herdr the press copies the command, and a hostile name has no button',
     withWorkitems,
     async ($, on) => {

@@ -266,7 +266,7 @@ import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
-import { answerHere, readPlaces } from './attach'
+import { answerHere, focusHerdrTab, readPlaces } from './attach'
 import { type ClaudeSession, readClaude, runningSessions } from './running'
 import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
 import {
@@ -1078,6 +1078,10 @@ async function openWaiting(
   const { run, home, every, debug } = sessionsHost($)
   const pane = () => $.env.get('HERDR_PANE_ID')
   note('opening')
+  if ((await pane()) !== undefined && (await focusHerdrTab({ run, debug }, session))) {
+    note('shown in its Herdr tab')
+    return
+  }
   const { id, attachId } = session
   if (surface === 'terminal' && attachId !== undefined) {
     const ownPid = async () => (await $.process.hookEnv()).CLAUDE_PID

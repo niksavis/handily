@@ -1,6 +1,6 @@
 import type { ProcessRunInit, ProcessRunResult, Timer } from 'claude-code'
 import { type ClaudeSession, readClaude } from './running'
-import type { NeedsHost } from './steerly'
+import type { NeedsHost, NeedsSession } from './steerly'
 import { isRecord } from './store'
 
 export const ATTACH_CHECK_MS = 1_000
@@ -9,6 +9,7 @@ const PROCESS_ARGV = ['ps', '-eww', '-o', 'pid=', '-o', 'ppid=', '-o', 'args='] 
 const IN_TERMINAL: ProcessRunInit & { terminal: true } = { terminal: true }
 const PROCESS_LINE = /^\s*(\d+)\s+(\d+)\s+(.*)$/u
 const LABEL_AT_MOST = 40
+const HERDR_TAB = /^\w[\w:.-]{0,63}$/u
 
 export type AttachHost = NeedsHost & {
   every: (ms: number, fn: () => void) => Timer
@@ -97,16 +98,50 @@ function listOf(stdout: string, field: string): readonly Record<string, unknown>
   return entries.filter(isRecord)
 }
 
-async function herdrTabs(host: PlaceHost): Promise<ReadonlyMap<string, string>> {
+async function herdrLists(host: PlaceHost) {
   const init = { timeoutMs: RUN_TIMEOUT_MS }
   const [agents, tabs] = await Promise.all([
     host.run(['herdr', 'agent', 'list'], init),
     host.run(['herdr', 'tab', 'list'], init),
   ])
-  const labels = new Map(listOf(tabs.stdout, 'tabs').map((tab) => [tab.tab_id, tab.label]))
+  return { agents: listOf(agents.stdout, 'agents'), tabs: listOf(tabs.stdout, 'tabs') }
+}
+
+function sessionOf(agent: Record<string, unknown>): unknown {
+  return isRecord(agent.agent_session) ? agent.agent_session.value : undefined
+}
+
+export async function focusHerdrTab(
+  host: PlaceHost,
+  session: Pick<NeedsSession, 'tool' | 'id' | 'name'>,
+): Promise<boolean> {
+  try {
+    const { agents, tabs } = await herdrLists(host)
+    const open = tabs.filter((tab) =>
+      agents.some((agent) => {
+        if (agent.tab_id !== tab.tab_id || agent.agent !== session.tool) return false
+        const shown = sessionOf(agent)
+        return typeof shown === 'string' ? shown === session.id : tab.label === session.name
+      }),
+    )
+    const newest = open.sort((a, b) => Number(b.number) - Number(a.number))[0]?.tab_id
+    if (typeof newest !== 'string' || !HERDR_TAB.test(newest)) return false
+    const { exitCode } = await host.run(['herdr', 'tab', 'focus', newest], {
+      timeoutMs: RUN_TIMEOUT_MS,
+    })
+    return exitCode === 0
+  } catch (error) {
+    host.debug(`handily-board: the open Herdr tab was not found: ${String(error)}`)
+    return false
+  }
+}
+
+async function herdrTabs(host: PlaceHost): Promise<ReadonlyMap<string, string>> {
+  const { agents, tabs } = await herdrLists(host)
+  const labels = new Map(tabs.map((tab) => [tab.tab_id, tab.label]))
   return new Map(
-    listOf(agents.stdout, 'agents').flatMap((agent) => {
-      const id = isRecord(agent.agent_session) ? agent.agent_session.value : undefined
+    agents.flatMap((agent) => {
+      const id = sessionOf(agent)
       const label = labels.get(agent.tab_id)
       return typeof id === 'string' && typeof label === 'string' && label !== ''
         ? [[id, Array.from(label).slice(0, LABEL_AT_MOST).join('')] as const]

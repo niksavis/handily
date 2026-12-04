@@ -299,7 +299,11 @@ export function world(on: On, options: WorldOptions = {}): World {
     }
     if (program !== 'herdr') return next(e)
     if (e.argv[2] === 'list') {
-      const tabs = [{ tab_id: 'w1:t4', label: 'docs' }]
+      const tabs = [
+        { tab_id: 'w1:t4', label: 'docs', number: 4 },
+        { tab_id: 'w1:t5', label: 'lane-a', number: 5 },
+        { tab_id: 'w1:t6', label: 'lane-a', number: 6 },
+      ]
       return done(JSON.stringify({ result: { agents: state.herdrAgents, tabs } }))
     }
     state.herdr.push(e.argv)

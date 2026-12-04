@@ -914,6 +914,8 @@ For you in other sessions  ◆ 1 open
   has its own key. Ctrl+Z brings the board back without an answer.
 - The board never answers a question dialog or a permission prompt. It starts a program only when
   you press.
+- When a Herdr tab already shows the session, the press goes to that tab, and no second tab opens.
+  With two such tabs, it goes to the newest. You return by yourself.
 - When Claude Code cannot open the session here, such as in the desktop app, the button opens a new
   [Herdr](https://herdr.dev) tab with `steerly attach`. Outside Herdr it
   copies a command to run in a terminal.
@@ -954,8 +956,8 @@ Other sessions  3 open
   and Copilot. The board reads it every 15 seconds while the tab is shown.
 - A row shows the name, the state and what the session does: the task in progress on its board, the
   reason why it waits, or its last line. The task needs this version of handily-board in that session.
-- Click a background session, or press Tab to reach it and Enter, to open it in a new Herdr tab. A
-  session that waits for you opens over the board, as in the block above. The digit keys stay with
+- Click a background session, or press Tab to reach it and Enter, to open it in its Herdr tab, or
+  in a new one. A session that waits for you opens as in the block above. The digit keys stay with
   the sessions that wait for you. A session of another kind has no button.
 - The list shows 12 sessions, the waiting ones first, and counts the rest.
 

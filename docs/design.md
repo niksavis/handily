@@ -2540,6 +2540,9 @@ steerly reports as `waiting`, and a press opens it.
   that can approve an action keeps its dialog. `claude agents --json` tells a background session. The
   prompt origin cannot, because the launch prompt of `claude --bg` reads as typed. So the first
   prompt does not count as typed.
+- **Open tab first (handily-5pjhgz).** A press first looks for a Herdr tab that shows the session.
+  Herdr gives no session id for an attached background session, so the tab label and the tool match.
+  A tab with another session id never matches.
 - **Fallback.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
   `hooks/waiting.ts` creates a tab with the session name in the variable `HANDILY_ATTACH` and runs
   one fixed line there. The name is never part of shell text. A name that steerly refuses gets no
