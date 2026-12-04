@@ -401,8 +401,7 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
     state.files.set(e.path, e.text)
     return { value: undefined }
   })
-  on('fs.list', (_$, e, next) => {
-    if (e.path !== TEST_BOARDS_DIR) return next(e)
+  on('fs.list', { path: TEST_BOARDS_DIR }, (_$, e) => {
     const entries = [...state.files].filter(([path]) => isBoardsPath(path))
     if (entries.length === 0) {
       return { deny: `ENOENT: no such file or directory, scandir '${e.path}'` }
