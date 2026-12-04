@@ -8,6 +8,7 @@ export const ATTENTION_ORDER: readonly RowRank[] = [
   'approved',
   'withdrawn',
   'needsYou',
+  'mayWait',
   'dead',
   'working',
   'quiet',

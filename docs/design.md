@@ -132,8 +132,8 @@ dots, `2▶`, `⌀` and `↻` are not built yet. In their place, the time of a t
 | Blocked | none | `failed` | `dead`, a file not read, a fill not done |
 | Waits for you | none | none | `needs you`, an open ask (`decide`) |
 
-The this machine tab draws `stale` and `old ask` with `?` in `inactive`, and the this session tab
-draws `not listed` the same way (handily-cjsdh1). It is not a signal.
+The this machine tab draws `stale`, `may wait` and `old ask` with `?` in `inactive`, and the this
+session tab draws `not listed` the same way (handily-cjsdh1). It is not a signal.
 
 On 2026-10-09 the person also asked the task pane to drop the author `claude` from each row.
 The pane shows the author only for `you` and `tracker`.
@@ -1636,6 +1636,22 @@ Inbox (handily-fwkt.8.28), the poll of `claude agents --json`, the per-session p
   rejection keeps the last good read, shows its age in `warning` and draws the rows dim. The
   desktop surface does not read the store, because `$.fs` on the desktop app is not measured.
 - **Escaping.** Every text from a file goes through `escaped`.
+
+#### Sessions that wait for you, from steerly (handily-97qahr)
+
+Order of the Orchestrator on 2026-12-04. The this machine tab also shows the sessions that
+`steerly needs --json` reports. steerly is optional, and no second view was added.
+
+- **The run.** `hooks/steerly.ts` runs `steerly` from `PATH` with the home folder as the working
+  directory, in the poll of `hooks/sessions.ts`. No repository file names the command, so it needs
+  no approval. It changes nothing, so the rule of no child process for a write stays.
+- **The format.** `version` 1, agreed with the steerly session on 2026-12-04. A session with a wrong
+  type is skipped with a debug line. Another version is refused.
+- **The merge.** `withNeeds` matches by session id. `waiting` becomes `needsYou` and wins over every
+  state but `dead`. `unknown` becomes the new state `mayWait`. `idle` and `stopped` are left out,
+  because they do not wait for an answer.
+- **Failures.** A rejection with `ENOENT` is a missing steerly. Exit code 2 is a steerly with no
+  `--json`. Both were seen live on 2026-12-04 on Claude Code 2.1.336.
 
 #### For you, the goal tree, the usage block and the board file (handily-bx84cu)
 

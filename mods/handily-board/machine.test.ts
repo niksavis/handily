@@ -11,6 +11,7 @@ import {
 import { isEnded, startOfStat } from './hooks/liveness'
 import { refusalText } from './hooks/machine'
 import { readAsk, readSession, sessionRow, storeSetting, type FiledSession } from './hooks/store'
+import { NEEDS_ARGV, parseNeeds } from './hooks/steerly'
 import { displayWidth } from './hooks/width'
 
 const SECOND = 1000
@@ -30,7 +31,11 @@ const SELF_START = 7
 
 type FakeFile = { text: string; mtimeMs: number; size?: number }
 
+type Needs = { stdout: string; exitCode: number } | { deny: string }
+
 type World = {
+  needs: Needs
+  runs: (readonly string[])[]
   clock: MockClock
   files: Map<string, FakeFile>
   folders: Set<string>
@@ -148,10 +153,33 @@ type WorldOptions = {
   files?: readonly [string, FakeFile][]
   surfaces?: RenderSurface[]
   folders?: readonly string[]
+  needs?: Needs
+}
+
+function needsOf(sessions: readonly unknown[], problems: readonly string[] = []): Needs {
+  return {
+    stdout: JSON.stringify({ version: 1, sessions, notes: [], problems }),
+    exitCode: 0,
+  }
+}
+
+function needing(agoMs: number, fields: Fields = {}): Fields {
+  return {
+    state: 'waiting',
+    tool: 'claude',
+    id: 'wait-1',
+    name: 'lane-c',
+    folder: 'handily',
+    text: 'input needed',
+    since: (NOW - agoMs) / SECOND,
+    ...fields,
+  }
 }
 
 function world(on: On, options: WorldOptions = {}): World {
   const state: World = {
+    needs: options.needs ?? needsOf([]),
+    runs: [],
     clock: mock.clock(on, { now: NOW }),
     files: new Map(options.files ?? FULL_STORE),
     folders: new Set(options.folders ?? [`${STORE}/sessions`, `${STORE}/asks`]),
@@ -246,6 +274,13 @@ function world(on: On, options: WorldOptions = {}): World {
     return found === undefined
       ? { deny: `ENOENT: no such file or directory, open '${e.path}'` }
       : { value: found.text }
+  })
+  on('process.run', (_$, e) => {
+    state.runs.push(e.argv)
+    if ('deny' in state.needs) return { deny: state.needs.deny }
+    return {
+      value: { ...state.needs, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+    }
   })
   on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
   on('prompt.fill', (_$, e) => {
@@ -1471,4 +1506,127 @@ describe('the current item, step and last result of each session', () => {
       expect(lines).toContain('+2 dead for 2 hours or more')
     },
   )
+})
+
+describe('When steerly reports a session that waits for the person, the this machine tab shows it as needs you', () => {
+  for (const surface of SURFACES) {
+    test(`with no store option the tab shows the waiting session and a Codex session that may wait, on ${surface}`, async ($, on) => {
+      const seen = world(on, {
+        needs: needsOf([
+          needing(2 * MINUTE),
+          needing(5 * MINUTE, {
+            state: 'unknown',
+            tool: 'codex',
+            id: '',
+            name: '',
+            folder: '',
+            text: '',
+          }),
+          needing(MINUTE, { state: 'idle', id: 'idle-1', name: 'resting' }),
+        ]),
+      })
+      await showMachine($, seen)
+      expect(await screenAt($, surface, 'dock', 41)).toEqual([
+        'Sessions  2 · 1 needs you · 0s',
+        '◆ lane-c  needs you                    2m',
+        '  handily · claude',
+        '  waits on: input needed',
+        RULE_41,
+        '? codex  may wait                      5m',
+        '  codex',
+      ])
+      expect(seen.runs).toEqual([NEEDS_ARGV])
+      expect(seen.lists).toEqual([])
+    })
+  }
+
+  test('a session with no known start time shows a question mark as its age', async ($, on) => {
+    const seen = world(on, { needs: needsOf([needing(0, { since: null })]) })
+    await showMachine($, seen)
+    expect(await screenAt($, 'terminal', 'dock', 41)).toContain(
+      '◆ lane-c  needs you                     ?',
+    )
+  })
+})
+
+describe('When a session is in the store and in the steerly report, the tab shows it once', () => {
+  test(
+    'a waiting state of steerly wins over working, and an idle one changes nothing',
+    WITH_STORE,
+    async ($, on) => {
+      const seen = world(on, {
+        needs: needsOf([
+          needing(MINUTE, { id: 'lane-b', name: 'other name' }),
+          needing(MINUTE, { id: 'docs-pass', state: 'idle' }),
+        ]),
+      })
+      await showMachine($, seen)
+      const lines = await screenAt($, 'terminal', 'dock', 41)
+      expect(lines[0]).toBe('Sessions  6 · 3 need you · 1 dead · 0s')
+      expect(lines.filter((line) => line.includes('lane-b'))).toEqual([
+        '◆ lane-b  needs you                    1m',
+      ])
+      expect(lines).toContain('  waits on: input needed')
+      expect(lines).toContain('○ docs-pass  quiet                    40m')
+      expect(lines.join('\n')).not.toContain('other name')
+    },
+  )
+})
+
+describe('When steerly is missing or too old, the tab shows its store rows as before and names the problem in one line', () => {
+  test('a missing steerly adds one line under the store rows', WITH_STORE, async ($, on) => {
+    const seen = world(on, {
+      needs: { deny: 'ENOENT: Executable not found in $PATH: "steerly"' },
+    })
+    await shownAfterRead($, seen)
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
+      ...MOCK_41,
+      'steerly is not installed.',
+    ])
+  })
+
+  test('a steerly with no --json adds one line under the store rows', WITH_STORE, async ($, on) => {
+    const seen = world(on, { needs: { stdout: '', exitCode: 2 } })
+    await shownAfterRead($, seen)
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
+      ...MOCK_41,
+      'steerly is too old for this board.',
+    ])
+  })
+
+  test('a tool that steerly could not read is named in one line', WITH_STORE, async ($, on) => {
+    const seen = world(on, { needs: needsOf([], ['codex: no session folder.']) })
+    await shownAfterRead($, seen)
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
+      ...MOCK_41,
+      'steerly: codex: no session folder.',
+    ])
+  })
+})
+
+describe('When the steerly output has a wrong version, a wrong type or a control character, the board refuses or escapes it', () => {
+  test('another version or no JSON is refused, and a session with a wrong type is skipped', () => {
+    const lines: string[] = []
+    const debug = (line: string) => {
+      lines.push(line)
+    }
+    expect(parseNeeds('{"version":2,"sessions":[]}', debug)).toEqual({ kind: 'failed' })
+    expect(parseNeeds('no json', debug)).toEqual({ kind: 'failed' })
+    const mixed = JSON.stringify({
+      version: 1,
+      sessions: [needing(0), needing(0, { since: '3' }), needing(0, { tool: 'other' }), 7],
+      problems: [],
+    })
+    const read = parseNeeds(mixed, debug)
+    expect(read.kind === 'read' && read.sessions.map((one) => one.id)).toEqual(['wait-1'])
+    expect(lines).toHaveLength(3)
+  })
+
+  test('a control character in a name is drawn as an escape', async ($, on) => {
+    const seen = world(on, { needs: needsOf([needing(0, { name: 'a\u{1b}[2J' })]) })
+    await showMachine($, seen)
+    const drawn = (await screenAt($, 'terminal', 'dock', 41)).join('\n')
+    expect(drawn).not.toContain('\u{1b}')
+    expect(drawn).toContain('[2J')
+  })
 })

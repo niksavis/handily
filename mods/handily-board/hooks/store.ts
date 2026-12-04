@@ -66,7 +66,7 @@ export function storeSetting(value: unknown, home: string | undefined): StoreSet
   return { kind: 'set', path: withoutTrailingSeparator(path), shown: value }
 }
 
-export type Vendor = 'claude' | 'codex'
+export type Vendor = 'claude' | 'codex' | 'copilot'
 
 export type WrittenState = 'working' | 'needs-you' | 'idle'
 
@@ -108,7 +108,7 @@ type Field<T> = { key: string; read: (value: unknown) => T | undefined; why: str
 
 export type Dropped = (key: string, why: string) => void
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -503,7 +503,7 @@ export async function readStore(host: StoreHost, path: string, now: number): Pro
   }
 }
 
-export type DerivedState = 'dead' | 'stale' | 'needsYou' | 'working' | 'quiet'
+export type DerivedState = 'dead' | 'stale' | 'needsYou' | 'mayWait' | 'working' | 'quiet'
 
 export type AskLook = 'decide' | 'oldAsk' | 'approved' | 'withdrawn'
 

@@ -9,7 +9,7 @@ import type {
 } from 'claude-code'
 import { elapsedText } from './activity'
 import { wrappedText } from './frame'
-import type { FillShown, MachineView } from './sessions'
+import type { FillShown, MachineView, NeedsView } from './sessions'
 import { needsYouText, type SignalLook, type SignalLooks } from './signals'
 import {
   POLL_INTERVAL_MS,
@@ -88,6 +88,7 @@ const STATE_WORDS: Readonly<Record<DerivedState, string>> = {
   dead: 'dead',
   stale: 'stale',
   needsYou: 'needs you',
+  mayWait: 'may wait',
   working: 'working',
   quiet: 'quiet',
 }
@@ -112,6 +113,7 @@ function stateLook(state: DerivedState, signals: SignalLooks): SignalLook {
     case 'dead':
       return signals.blocked
     case 'stale':
+    case 'mayWait':
       return STALE_LOOK
     case 'needsYou':
       return signals.waitsForYou
@@ -223,7 +225,7 @@ function joined(parts: readonly Part[]): Part[] {
 }
 
 function ageOf(ms: number): string {
-  return elapsedText(ms)
+  return Number.isFinite(ms) ? elapsedText(ms) : '?'
 }
 
 function title(elements: MachineElements): RenderElement {
@@ -248,7 +250,10 @@ function readAge(view: RowsView, now: number, layout: Layout): string {
 }
 
 function countFacts(view: RowsView): Part[] {
-  const count: Part = { text: String(view.snapshot.sessions.length), dimColor: true }
+  const count: Part = {
+    text: String(view.rows.filter((row) => row.kind === 'session').length),
+    dimColor: true,
+  }
   if (view.failure !== null) return [count]
   const needYou = needYouCount(view.rows)
   const dead = deadCount(view.rows)
@@ -778,7 +783,7 @@ export function foldedRows(rows: readonly StoreRow[], isOpen: boolean): Folded {
 function foldText(hidden: readonly StoreRow[], isOpen: boolean, isRow: boolean): string {
   const count = String(hidden.length)
   if (isOpen) return `hide ${count}`
-  const states: DerivedState[] = ['working', 'quiet', 'stale']
+  const states: DerivedState[] = ['mayWait', 'working', 'quiet', 'stale']
   const counts = states.flatMap((state) => {
     const many = hidden.filter((row) => row.kind === 'session' && row.state === state).length
     return many === 0 ? [] : [`${String(many)} ${STATE_WORDS[state]}`]
@@ -1090,6 +1095,24 @@ export function drawMachine(
   elements: MachineElements,
   view: MachineView,
   now: number,
+  needs: NeedsView,
 ): RenderElement {
-  return elements.Box({ flexDirection: 'column', children: bodyOf(elements, view, now) })
+  const layout = layoutOf(elements, view)
+  return elements.Box({
+    flexDirection: 'column',
+    children: [
+      ...bodyOf(elements, view, now),
+      ...rowLines(elements, needs.rows, layout),
+      ...(needs.note === null
+        ? []
+        : [
+            lineOf(
+              elements,
+              'steerly',
+              [{ text: escaped(needs.note), dimColor: true }],
+              layout.columns,
+            ),
+          ]),
+    ],
+  })
 }

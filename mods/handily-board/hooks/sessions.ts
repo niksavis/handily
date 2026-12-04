@@ -1,4 +1,4 @@
-import type { RenderSurface, Timer } from 'claude-code'
+import type { ProcessRunInit, ProcessRunResult, RenderSurface, Timer } from 'claude-code'
 import type { OpenPane } from './board'
 import {
   ownSession,
@@ -11,6 +11,7 @@ import {
   type StoreOutcome,
   type StoreRow,
 } from './store'
+import { needsNote, readNeeds, withNeeds, type NeedsOutcome } from './steerly'
 
 export type SessionsHost = {
   now: () => Promise<number>
@@ -19,6 +20,7 @@ export type SessionsHost = {
   home: () => Promise<string | undefined>
   panes: () => Promise<readonly OpenPane[]>
   store: StoreHost
+  run: (argv: readonly string[], init: ProcessRunInit) => Promise<ProcessRunResult>
   redraw: () => void
   every: (ms: number, fn: () => void) => Timer
   after: (ms: number, fn: () => void) => Timer
@@ -37,6 +39,7 @@ export type Machine = {
   readAt: number | undefined
   outcome: StoreOutcome | undefined
   snapshot: Snapshot | undefined
+  needs: NeedsOutcome | undefined
   fills: Map<string, FillShown>
 }
 
@@ -49,6 +52,7 @@ export function newMachine(paneId: string): Machine {
     readAt: undefined,
     outcome: undefined,
     snapshot: undefined,
+    needs: undefined,
     fills: new Map(),
   }
 }
@@ -68,11 +72,27 @@ export type MachineView =
       canAnswer: boolean
     }
 
-export type MachineRead = { view: MachineView; now: number }
+export type NeedsView = { rows: readonly StoreRow[]; note: string | null }
+
+export type MachineRead = { view: MachineView; now: number; needs: NeedsView }
 
 function stopPolling(machine: Machine): void {
   machine.poll?.cancel()
   machine.poll = undefined
+}
+
+async function readPath(
+  host: SessionsHost,
+  machine: Machine,
+  path: string,
+  now: number,
+): Promise<void> {
+  const outcome = await readStore(host.store, path, now)
+  if (machine.path !== path) return
+  machine.outcome = outcome
+  if (outcome.kind === 'read') machine.snapshot = outcome.snapshot
+  if (outcome.kind === 'missing') machine.snapshot = undefined
+  host.redraw()
 }
 
 async function readShownPane(host: SessionsHost, machine: Machine): Promise<void> {
@@ -81,15 +101,11 @@ async function readShownPane(host: SessionsHost, machine: Machine): Promise<void
     stopPolling(machine)
     return
   }
-  const { path } = machine
-  if (!pane.isShown || path === undefined) return
+  if (!pane.isShown) return
   const now = await host.now()
   machine.readAt = now
-  const outcome = await readStore(host.store, path, now)
-  if (machine.path !== path) return
-  machine.outcome = outcome
-  if (outcome.kind === 'read') machine.snapshot = outcome.snapshot
-  if (outcome.kind === 'missing') machine.snapshot = undefined
+  if (machine.path !== undefined) await readPath(host, machine, machine.path, now)
+  machine.needs = await readNeeds(host)
   host.redraw()
 }
 
@@ -115,7 +131,7 @@ function startPolling(host: SessionsHost, machine: Machine): void {
   machine.poll = host.every(POLL_INTERVAL_MS, readTick(host, machine))
 }
 
-function keepPath(machine: Machine, path: string): void {
+function keepPath(machine: Machine, path: string | undefined): void {
   if (machine.path === path) return
   machine.path = path
   machine.readAt = undefined
@@ -172,17 +188,50 @@ function shownView(
   return rowsView(snapshot, outcome.reason, read)
 }
 
+function emptySnapshot(at: number): Snapshot {
+  return {
+    at,
+    sessions: [],
+    asks: [],
+    bad: [],
+    overSessions: 0,
+    overAsks: 0,
+    canCheck: true,
+  }
+}
+
+function mergedView(
+  machine: Machine,
+  view: MachineView,
+  read: { now: number; ownId: string },
+): { view: MachineView; needs: NeedsView } {
+  const { needs } = machine
+  const sessions = needs?.kind === 'read' ? needs.sessions : []
+  const note = needsNote(needs)
+  if (view.kind === 'rows') {
+    const rows = withNeeds(view.rows, sessions, read.now, read.ownId)
+    return { view: { ...view, rows }, needs: { rows: [], note } }
+  }
+  const rows = withNeeds([], sessions, read.now, read.ownId)
+  if (view.kind !== 'unset' || rows.length === 0) return { view, needs: { rows, note } }
+  const snapshot = emptySnapshot(machine.readAt ?? read.now)
+  return {
+    view: { kind: 'rows', snapshot, rows, failure: null, canAnswer: false },
+    needs: { rows: [], note },
+  }
+}
+
 export async function readMachine(
   host: SessionsHost,
   machine: Machine,
   options: StoreOptions,
 ): Promise<MachineRead> {
   const now = await host.now()
-  if (!(await host.surfaces()).includes('terminal')) return { view: { kind: 'desktop' }, now }
+  if (!(await host.surfaces()).includes('terminal')) {
+    return { view: { kind: 'desktop' }, now, needs: { rows: [], note: null } }
+  }
   const setting = storeSetting(options.store, await homeFor(host, options.store))
-  if (setting.kind === 'unset') return { view: { kind: 'unset' }, now }
-  if (setting.kind === 'refused') return { view: { kind: 'refused', reason: setting.reason }, now }
-  keepPath(machine, setting.path)
+  keepPath(machine, setting.kind === 'set' ? setting.path : undefined)
   startPolling(host, machine)
   if (isDue(machine, now)) host.after(0, readTick(host, machine))
   const read = {
@@ -190,5 +239,6 @@ export async function readMachine(
     ownId: await host.sessionId(),
     answerWindow: answerWindowOf(options.answerWindow),
   }
-  return { view: shownView(machine, setting.shown, read), now }
+  const view = setting.kind === 'set' ? shownView(machine, setting.shown, read) : setting
+  return { ...mergedView(machine, view, read), now }
 }

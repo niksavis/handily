@@ -1730,8 +1730,9 @@ and the band draws even with no open task. Captures from the tests, at a band bo
 
 The tab reads the session store: a folder that another tool writes, with one JSON file for each
 session and one for each open owner ask. The tab lists the open asks first and then every
-session with its state. The board reads the store and never writes it. A capture from the
-tests, docked at 41 columns:
+session with its state. The board reads the store and never writes it. The tab also shows the
+sessions that wait for you from [steerly](#sessions-from-steerly), when it is installed. A
+capture from the tests, docked at 41 columns:
 
 ```text
 Sessions  6 · 2 need you · 1 dead · 12s
@@ -1783,8 +1784,8 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
 - The header counts the sessions, the asks and sessions that need you, the dead sessions, and
   the age of the read. Below 36 columns, or when it does not fit, the age drops first.
 - Asks come first: `decide`, then `old ask`, `approved` and `withdrawn`. Sessions follow by
-  state: `needs you`, `dead`, `working`, `quiet` and `stale`. This session goes first in its
-  group and has the badge `this`.
+  state: `needs you`, `may wait`, `dead`, `working`, `quiet` and `stale`. This session goes first
+  in its group and has the badge `this`.
 - The first line of a card is the mark, the name, the state word and the age. These four are never
   cut. When they do not fit on one line, the state and the age go on a second line.
 - A session file with no `name`, or a name of only spaces, shows the first 8 characters of its
@@ -1807,14 +1808,14 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
   tab draws the cards.
 - The board escapes each control and bidi character in a text from a file.
 
-| Mark | Word                    | Colour     |
-| ---- | ----------------------- | ---------- |
-| `◆`  | `decide`, `needs you`   | `warning`  |
-| `■`  | `dead`, a file not read | `error`    |
-| `▶`  | `working`               | `claude`   |
-| `○`  | `quiet`, `withdrawn`    | `subtle`   |
-| `?`  | `stale`, `old ask`      | `inactive` |
-| `✓`  | `approved`              | `success`  |
+| Mark | Word                           | Colour     |
+| ---- | ------------------------------ | ---------- |
+| `◆`  | `decide`, `needs you`          | `warning`  |
+| `■`  | `dead`, a file not read        | `error`    |
+| `▶`  | `working`                      | `claude`   |
+| `○`  | `quiet`, `withdrawn`           | `subtle`   |
+| `?`  | `stale`, `old ask`, `may wait` | `inactive` |
+| `✓`  | `approved`                     | `success`  |
 
 ### Asks
 
@@ -1861,9 +1862,40 @@ becomes `hide 58`. The fold never hides an ask, a session that needs you or a de
   `/proc/<pid>/stat`. They come together and only with `platform` `linux`. Otherwise the tab
   drops both, and the session is never dead.
 
+### Sessions from steerly
+
+steerly is an optional command line tool that lists the agent sessions that wait for you, from
+Claude Code, Codex and GitHub Copilot CLI. The tab runs `steerly needs --json` every 15 seconds
+and only while the tab is shown. It needs no setting `store`. A capture from the tests, docked at
+41 columns, with no store:
+
+```text
+Sessions  2 · 1 needs you · 0s
+◆ lane-c  needs you                    2m
+  handily · claude
+  waits on: input needed
+─────────────────────────────────────────
+? codex  may wait                      5m
+  codex
+```
+
+- A session that waits for you shows `needs you`. A session that works or waits shows `may wait`,
+  because its tool does not say which. The tab does not show the idle and the stopped sessions of
+  steerly.
+- A session that is also in the store shows once, with the name of the store. When steerly says that
+  it waits, it shows `needs you`, unless its process is gone.
+- steerly hides the name, the folder and the text of Codex and Copilot sessions from other programs.
+  Such a row shows the name of the tool.
+- An unknown age shows `?`.
+- A session that you answer leaves the tab at the next read, within 15 seconds.
+- When steerly does not work, the store rows stay as they are, and one line at the end says why:
+  `steerly is not installed.`, `steerly is too old for this board.` or
+  `steerly gave no list of sessions.` A tool that steerly could not read shows after `steerly:`.
+- The tab runs steerly from your `PATH`, in your home folder, and only in a terminal session.
+
 ### States
 
-The tab derives the state of a session in this order:
+The tab derives the state of a session of the store in this order:
 
 | State       | Rule                                                                                      |
 | ----------- | ----------------------------------------------------------------------------------------- |
@@ -1878,7 +1910,7 @@ the tab says once: `No process check on this system; a session that ended shows 
 
 | State of the tab                     | The tab shows                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| The setting `store` is not set       | `No store folder is set.` and the option to set                                    |
+| The setting `store` is not set       | `No store folder is set.` and the option to set, or the sessions of steerly        |
 | The setting `store` is not usable    | `The handily-board option store in /config is not usable:` and the reason          |
 | The first read has not answered      | `Reading the store…`                                                               |
 | The folder is missing                | `The store folder is missing:`, the folder and `retry in 15s`                      |
