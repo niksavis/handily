@@ -8,13 +8,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## handily-board 0.61.0 - 2026-12-04
 
-The board opens a waiting session in its own dialog and comes back by itself.
+The board shows the questions of background sessions with their options, and opens waiting dialogs.
 
 ### Added
 
 - **Answer a waiting session from the board.** A press on a session that waits for you opens its real
   question or permission prompt over the board. You answer there, and the board comes back by itself.
   A session in another window shows where it is open. (handily-6pancn)
+- **Questions of background sessions show as tasks.** When a background session asks a question, the
+  question and its options show on every board, and one press answers it. Set `questions` to `dialog`
+  in `/config` to keep the dialogs. (handily-6pancn)
 
 ## handily-board 0.60.0 - 2026-12-04
 
