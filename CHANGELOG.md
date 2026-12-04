@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.61.0 - 2026-12-04
+
+The board opens a waiting session in its own dialog and comes back by itself.
+
+### Added
+
+- **Answer a waiting session from the board.** A press on a session that waits for you opens its real
+  question or permission prompt over the board. You answer there, and the board comes back by itself.
+  A session in another window shows where it is open. (handily-6pancn)
+
 ## handily-board 0.60.0 - 2026-12-04
 
 The board lists the other running sessions.
