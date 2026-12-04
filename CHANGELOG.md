@@ -6,6 +6,15 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.39.1 - 2026-12-04
+
+A flowchart parses faster.
+
+### Fixed
+
+- **A flowchart parses faster.** The reply view reads a long flowchart line with fewer steps, so a slow
+  machine draws it sooner. (handily-lpc0kq)
+
 ## handily-board 0.61.1 - 2026-12-04
 
 A press on a session goes to its open tab, and a working Codex or Copilot session reads as working.
