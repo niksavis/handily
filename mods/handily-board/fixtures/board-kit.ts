@@ -156,6 +156,9 @@ export type World = {
   glyphs: unknown[]
   files: Map<string, string>
   writes: { path: string; text: string }[]
+  needs: string | undefined
+  herdrPane: string | undefined
+  herdr: (readonly string[])[]
 }
 
 export const TEST_SNAPSHOT_DIR = '/test-state/usage-snapshots'
@@ -250,8 +253,31 @@ export function world(on: On, options: WorldOptions = {}): World {
     glyphs: [],
     files: new Map(Object.entries(options.snapshot?.files ?? {})),
     writes: [],
+    needs: undefined,
+    herdrPane: undefined,
+    herdr: [],
   }
   snapshotWorld(on, state, options.snapshot ?? {})
+  on('process.run', (_$, e, next) => {
+    const [program] = e.argv
+    const done = (stdout: string) => ({
+      value: {
+        stdout,
+        stderr: '',
+        exitCode: 0,
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      },
+    })
+    if (program === 'steerly') {
+      return state.needs === undefined ? { deny: 'ENOENT: no steerly' } : done(state.needs)
+    }
+    if (program !== 'herdr') return next(e)
+    state.herdr.push(e.argv)
+    return done(
+      JSON.stringify({ result: { root_pane: { pane_id: 'w1:p2' }, tab: { tab_id: 'w1:t2' } } }),
+    )
+  })
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => ({ value: options.surfaces ?? ['terminal'] }))
   on('config.list', () => ({ value: state.config }))
@@ -372,9 +398,13 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
     ...(snapshot.env ?? { BASICLY_USAGE_SNAPSHOT_DIR: TEST_SNAPSHOT_DIR }),
   }
   const { platform } = snapshot
-  on('env.get', (_$, e, next) =>
-    SNAPSHOT_VARIABLES.has(e.name) || env[e.name] !== undefined ? { value: env[e.name] } : next(e),
-  )
+  on('env.get', (_$, e, next) => {
+    if (e.name === 'HERDR_PANE_ID') return { value: state.herdrPane }
+    if (e.name === 'HOME' && state.needs !== undefined) return { value: '/home/person' }
+    return SNAPSHOT_VARIABLES.has(e.name) || env[e.name] !== undefined
+      ? { value: env[e.name] }
+      : next(e)
+  })
   if (platform !== undefined) {
     on('session.info', () => ({ value: { transcriptPath: '', platform } }))
   }

@@ -888,12 +888,36 @@ That task names a release, so it has no button.
   tasks of each session and 160 in all, and counts the rest.
 - A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
   stopped with no end.
-- With one session, or with no open task elsewhere, the block is not shown.
+- With no open task and no waiting session elsewhere, the block is not shown.
 - Each session writes its open tasks to its own file, `<session id>.json`, in
   `$XDG_STATE_HOME/handily-board/boards/`, or `~/.local/state/handily-board/boards/`, or
   `%LOCALAPPDATA%\handily-board\boards\` on Windows. `HANDILY_BOARDS_DIR` sets another absolute
   folder. The file holds the titles and the options of the tasks. A session that never had an open
   task for you writes no file.
+
+### Sessions that wait for you
+
+The block also shows each other session that [steerly](#sessions-from-steerly) reports as waiting,
+such as at a permission prompt. A capture from the tests, docked at 60 columns:
+
+```text
+For you in other sessions  ◆ 1 open
+◆ lane-a  waits  2m
+  permission prompt
+  [ 6: open lane-a ]
+```
+
+- Press the button, or its key `6` to `9`, to open the session. When the board runs inside
+  [Herdr](https://herdr.dev), it opens a new Herdr tab with `steerly attach` for that session, and
+  you answer there. The tab closes when you leave the session.
+- The board never answers a permission prompt. It starts a program only when you press.
+- Outside Herdr the button copies the `steerly attach` command. Run it in a terminal.
+- steerly attaches only to background sessions of Claude Code. For another session the new tab shows
+  the refusal of steerly. Answer such a session in its own window.
+- A session of Codex or Copilot has no button. Nor has a session with a name that steerly refuses.
+- The board asks steerly every 15 seconds while the tab is shown. A session that you answered leaves
+  the block at the next read.
+- With no steerly, the block shows only the tasks.
 
 ### The decisions file
 

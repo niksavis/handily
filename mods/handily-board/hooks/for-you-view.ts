@@ -337,11 +337,11 @@ export function recommendedButton(
   }
 }
 
-function hotkeyLead(hotkey: string | undefined): string {
+export function hotkeyLead(hotkey: string | undefined): string {
   return hotkey === undefined ? '' : `${hotkey}: `
 }
 
-function hotkeyProp(hotkey: string | undefined): { hotkey?: string } {
+export function hotkeyProp(hotkey: string | undefined): { hotkey?: string } {
   return hotkey === undefined ? {} : { hotkey }
 }
 

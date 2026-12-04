@@ -1,0 +1,85 @@
+import type { ProcessRunInit, ProcessRunResult } from 'claude-code'
+import type { NeedsOutcome, NeedsSession } from './steerly'
+import { isRecord } from './store'
+
+export const ATTACH_VARIABLE = 'HANDILY_ATTACH'
+export const ATTACH_LINE = `steerly attach -- "$${ATTACH_VARIABLE}" && exit`
+const ATTACH_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
+const HERDR_ID = /^\w[\w:.-]{0,63}$/u
+const HERDR_TIMEOUT_MS = 10_000
+
+export type HerdrHost = {
+  run: (argv: readonly string[], init: ProcessRunInit) => Promise<ProcessRunResult>
+  pane: () => Promise<string | undefined>
+  debug: (line: string) => void
+}
+
+export function waitingSessions(
+  outcome: NeedsOutcome | undefined,
+  ownId: string,
+): readonly NeedsSession[] {
+  if (outcome?.kind !== 'read') return []
+  return outcome.sessions.filter((one) => one.state === 'waiting' && one.id !== ownId)
+}
+
+export function isNeedsFault(outcome: NeedsOutcome | undefined): boolean {
+  return outcome?.kind === 'old' || outcome?.kind === 'failed'
+}
+
+export function waitingKey(session: NeedsSession): string {
+  return `waits:${session.tool}:${session.id}:${session.name}:${String(session.since)}`
+}
+
+export function canAttach(session: NeedsSession): boolean {
+  return session.tool === 'claude' && ATTACH_NAME.test(session.name)
+}
+
+export function attachCommand(session: NeedsSession): string {
+  return `steerly attach ${session.name}`
+}
+
+function idOf(value: unknown, field: string): string | undefined {
+  const id = isRecord(value) ? value[field] : undefined
+  return typeof id === 'string' && HERDR_ID.test(id) ? id : undefined
+}
+
+function createdTab(stdout: string): { pane: string; tab: string } | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(stdout)
+  } catch {
+    return undefined
+  }
+  const result = isRecord(value) && isRecord(value.result) ? value.result : {}
+  const pane = idOf(result.root_pane, 'pane_id')
+  const tab = idOf(result.tab, 'tab_id')
+  return pane === undefined || tab === undefined ? undefined : { pane, tab }
+}
+
+export async function openInHerdr(host: HerdrHost, session: NeedsSession): Promise<boolean> {
+  if (!canAttach(session)) return false
+  const herdr = async (...args: readonly string[]) => {
+    const result = await host.run(['herdr', ...args], { timeoutMs: HERDR_TIMEOUT_MS })
+    if (result.exitCode !== 0) throw new Error(`herdr ${args.slice(0, 2).join(' ')} failed`)
+    return result.stdout
+  }
+  try {
+    if ((await host.pane()) === undefined) return false
+    const { name } = session
+    const env = `${ATTACH_VARIABLE}=${name}`
+    const created = createdTab(
+      await herdr('tab', 'create', '--focus', '--label', name, '--env', env),
+    )
+    if (created === undefined) throw new Error('herdr named no new tab')
+    try {
+      await herdr('pane', 'run', created.pane, ATTACH_LINE)
+    } catch (error) {
+      await herdr('tab', 'close', created.tab)
+      throw error
+    }
+    return true
+  } catch (error) {
+    host.debug(`handily-board: the session was not opened in Herdr: ${String(error)}`)
+    return false
+  }
+}

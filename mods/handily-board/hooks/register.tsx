@@ -171,6 +171,7 @@ import { openedKeys, shownNames, stepText } from './agent-rows'
 import { DEFAULT_PALETTE } from './palette'
 import { drawMachine, drawMachineGlance } from './machine'
 import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
+import { POLL_INTERVAL_MS } from './store'
 import {
   type WarnHost,
   type WarnKeep,
@@ -263,7 +264,9 @@ import {
 } from './chat'
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
-import { CHANGE_FAILED, refusedParts } from './replies'
+import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
+import { type NeedsSession, needsNote, readNeeds } from './steerly'
+import { attachCommand, isNeedsFault, openInHerdr, waitingKey, waitingSessions } from './waiting'
 import {
   REMOTE_PLUGIN,
   type RemoteAnswer,
@@ -275,7 +278,7 @@ import {
   settleRemote,
   withRemoteBack,
 } from './remote'
-import { type SharedPane, sharedKey } from './shared-view'
+import { type Opened, type SharedPane, type WaitingPane, sharedKey } from './shared-view'
 import {
   DUE_NOTE_CALLS,
   type KeepInput,
@@ -900,6 +903,12 @@ type SharedView = {
   isReading: boolean
   sentAt: Map<string, number>
   hotkeys: Map<string, string>
+  waits: {
+    at: number | undefined
+    isReading: boolean
+    read: Pick<WaitingPane, 'sessions' | 'note' | 'isInHerdr'>
+    opened: Map<string, Opened>
+  }
 }
 
 const sharedKeep = shareKeep()
@@ -910,6 +919,12 @@ const sharedView: SharedView = {
   isReading: false,
   sentAt: new Map(),
   hotkeys: new Map(),
+  waits: {
+    at: undefined,
+    isReading: false,
+    read: { sessions: [], note: null, isInHerdr: false },
+    opened: new Map(),
+  },
 }
 
 function shareHost($: EngineInterface): ShareHost {
@@ -974,6 +989,71 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   }
 }
 
+async function refreshWaiting($: EngineInterface, now: number): Promise<void> {
+  const { waits } = sharedView
+  if (waits.isReading || (waits.at !== undefined && now - waits.at < POLL_INTERVAL_MS)) return
+  waits.isReading = true
+  waits.at = now
+  const { run, home, surfaces, debug } = sessionsHost($)
+  try {
+    if (!(await surfaces()).includes('terminal')) return
+    const needs = await readNeeds({ run, home, debug })
+    const read = {
+      sessions: waitingSessions(needs, await $.session.id()),
+      note: isNeedsFault(needs) ? needsNote(needs) : null,
+      isInHerdr: (await $.env.get('HERDR_PANE_ID')) !== undefined,
+    }
+    const isChanged = JSON.stringify(read) !== JSON.stringify(waits.read)
+    waits.read = read
+    if (isChanged) $.ui.invalidate('ui.render')
+  } catch (error) {
+    debug(`handily-board: the waiting sessions were not read: ${String(error)}`)
+  } finally {
+    waits.isReading = false
+  }
+}
+
+async function copyAttach(
+  $: EngineInterface,
+  session: NeedsSession,
+  surface: RenderSurface,
+): Promise<boolean> {
+  try {
+    const copied = await $.ui.copy({ text: attachCommand(session), surface })
+    showGlyphToast($, copyParts(copied))
+    return copied.isCopied
+  } catch (error) {
+    $.ui.log(`handily-board: the command was not copied: ${String(error)}`, { to: 'debug' })
+    showGlyphToast($, COPY_FAILED)
+    return false
+  }
+}
+
+async function openWaiting(
+  $: EngineInterface,
+  session: NeedsSession,
+  surface: RenderSurface,
+): Promise<void> {
+  const { opened } = sharedView.waits
+  const key = waitingKey(session)
+  const at = await $.clock.now()
+  const note = (text: string) => {
+    opened.set(key, { at, text })
+    $.ui.invalidate('ui.render')
+  }
+  const { run, debug } = sessionsHost($)
+  const pane = () => $.env.get('HERDR_PANE_ID')
+  note('opening')
+  if (await openInHerdr({ run, debug, pane }, session)) {
+    note('opened in a new Herdr tab')
+  } else if (await copyAttach($, session, surface)) {
+    note('copied, run it in a terminal')
+  } else {
+    opened.delete(key)
+    $.ui.invalidate('ui.render')
+  }
+}
+
 async function sendRemote(
   $: EngineInterface,
   board: SharedBoard,
@@ -1013,6 +1093,13 @@ function sharedPaneOf($: EngineInterface): SharedPane {
     boards: sharedView.boards,
     sentAt: sharedView.sentAt,
     hotkeys: sharedView.hotkeys,
+    waiting: {
+      ...sharedView.waits.read,
+      opened: sharedView.waits.opened,
+      open: (session, surface) => {
+        void openWaiting($, session, surface)
+      },
+    },
     send: (board, task, verb, text) => {
       void sendRemote($, board, task, { verb, text })
     },
@@ -3589,6 +3676,7 @@ export const register: Register = (on, options) => {
     startRedraw($, redraw, attention)
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
     void refreshShared($, work.now)
+    void refreshWaiting($, work.now)
     return drawPane(
       elements,
       hostOf($),

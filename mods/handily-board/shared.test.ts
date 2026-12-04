@@ -173,3 +173,87 @@ describe('When a session ends or its file is not usable, the other boards stop s
     },
   )
 })
+
+function waits(now: number, id: string, name: string, fields: Record<string, unknown> = {}) {
+  const since = (now - 120_000) / 1000
+  const text = 'permission prompt'
+  return { state: 'waiting', tool: 'claude', id, name, folder: 'docs', text, since, ...fields }
+}
+
+function needs(...sessions: readonly unknown[]): string {
+  return JSON.stringify({ version: 1, sessions, notes: [], problems: [] })
+}
+
+describe('When steerly reports sessions that wait, the block shows each one and opens it on a press', () => {
+  for (const surface of SURFACES) {
+    test(
+      `1 session is drawn, opens in a new Herdr tab and leaves when it waits no more, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        seen.herdrPane = 'w1:p1'
+        await start($)
+        const now = seen.clock.now()
+        const own = waits(now, OWN_SESSION_ID, 'me')
+        seen.needs = needs(
+          waits(now, 's-1', 'lane-a'),
+          own,
+          waits(now, 's-2', 'b', { state: 'idle' }),
+        )
+        const lines = await pane($, seen, surface)
+        const at = lines.findIndex((line) => line.startsWith(HEAD))
+        expect(lines.slice(at, at + 3)).toEqual([
+          `${HEAD}  ◆ 1 open`,
+          '◆ lane-a  waits  2m',
+          '  permission prompt',
+        ])
+        expect(lines[at + 3]).toContain('6: open lane-a')
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        await ui.press({ key: `waits:claude:s-1:lane-a:${String(now - 120_000)}` })
+        await seen.clock.settle()
+        expect(seen.herdr).toEqual([
+          [
+            'herdr',
+            'tab',
+            'create',
+            '--focus',
+            '--label',
+            'lane-a',
+            '--env',
+            'HANDILY_ATTACH=lane-a',
+          ],
+          ['herdr', 'pane', 'run', 'w1:p2', 'steerly attach -- "$HANDILY_ATTACH" && exit'],
+        ])
+        seen.needs = needs()
+        await seen.clock.advance(20_000)
+        await ui.unmount()
+        expect((await pane($, seen, surface)).join('\n')).not.toContain('lane-a')
+      },
+    )
+  }
+
+  test(
+    'outside Herdr the press copies the command, and a hostile name has no button',
+    withWorkitems,
+    async ($, on) => {
+      const copied: string[] = []
+      on('ui.copy', (_$, e) => {
+        copied.push(e.text)
+        return { value: { isCopied: true as const } }
+      })
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      const names = ['lane-a', 'x; rm y', '--tool', 'n'.repeat(70)]
+      seen.needs = needs(...names.map((name, index) => waits(now, `s-${String(index)}`, name)))
+      const text = (await pane($, seen)).join('\n')
+      expect(text).toContain(`${HEAD}  ◆ 4 open`)
+      expect(text.match(/answer in the session/gu)).toHaveLength(3)
+      const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
+      await ui.press({ key: `waits:claude:s-0:lane-a:${String(now - 120_000)}` })
+      await seen.clock.settle()
+      expect(copied).toEqual(['steerly attach lane-a'])
+      expect(seen.herdr).toEqual([])
+    },
+  )
+})

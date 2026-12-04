@@ -84,6 +84,7 @@ function world(on: On, surface: Surface = 'terminal'): World {
   }
   on('session.surfaces', () => ({ value: [surface] }))
   on('process.run', async (_$, e) => {
+    if (e.argv[0] === 'steerly') return { deny: 'ENOENT: no steerly' }
     state.runs.push([...e.argv])
     await state.gate
     return {

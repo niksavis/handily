@@ -8,7 +8,8 @@ export const NEEDS_ARGV = ['steerly', 'needs', '--json'] as const
 export const NEEDS_SESSIONS_AT_MOST = 200
 const NEEDS_TIMEOUT_MS = 10_000
 const USAGE_ERROR = 2
-const NAME_AT_MOST = 40
+const NAME_AT_MOST = 65
+const FOLDER_AT_MOST = 40
 const TEXT_AT_MOST = 200
 const MS_PER_SECOND = 1000
 
@@ -59,7 +60,7 @@ function sessionOf(value: unknown): NeedsSession | undefined {
   const tool = TOOLS.find((one) => one === value.tool)
   const id = textOf(value.id, TEXT_AT_MOST)
   const name = textOf(value.name, NAME_AT_MOST)
-  const folder = textOf(value.folder, NAME_AT_MOST)
+  const folder = textOf(value.folder, FOLDER_AT_MOST)
   const text = textOf(value.text, TEXT_AT_MOST)
   const since = sinceOf(value.since)
   if (state === undefined || tool === undefined || since === undefined) return undefined
