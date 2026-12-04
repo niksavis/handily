@@ -6,6 +6,15 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.61.3 - 2026-12-04
+
+A command that you ran still counts after a plugin reload.
+
+### Fixed
+
+- **A command that you ran still counts after a plugin reload.** The board keeps what you said and the
+  commands that you ran with `!` when new plugin code loads. (handily-yer5hf)
+
 ## handily-board 0.61.2 - 2026-12-04
 
 A choice pressed on another board counts as your answer.
