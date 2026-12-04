@@ -214,6 +214,11 @@ You can press every button on both panes with the keyboard alone. A live check o
   folds the plan.
 - The `+N done` and `+N ended` folds add their rows after the button. The plan button adds only
   rows of text, which take no focus. So for these buttons the focus stays on the button.
+- The tasks in `For you in other sessions` take the same keys as your own tasks. Tab moves to an
+  option button, to the answer field or to `done`, and Enter presses it. In the answer field, type
+  the answer and press Enter to send it. When the tasks do not fit, the pane scrolls with the focus.
+  A live check in tmux on Claude Code 2.1.336 answered a task of each kind this way
+  (handily-92fe9o). The keys `6` to `9` do not reach these tasks.
 - The keys `6` to `9` go to the recommended buttons of the open tasks in `For you`: the
   recommended option of a `decide` task and `accept` of an `answer` task. The first shown
   recommendation takes `6`. A fifth recommendation gets no key, and so does a task behind the
@@ -873,8 +878,8 @@ That task names a release, so it has no button.
 - Both sessions need this version of handily-board. A task of an older version is read-only.
 - The name is the title of the session, such as the one of `claude -n`, or else its folder. When
   two sessions have the same name, the first 4 characters of the session id follow it.
-- The board reads the tasks every 10 seconds while the tab is shown. It shows at most 10 tasks and
-  counts the rest.
+- The board reads the tasks every 10 seconds while the tab is shown. It shows up to 20
+  tasks of each session and 160 in all, and counts the rest.
 - A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
   stopped with no end.
 - With one session, or with no open task elsewhere, the block is not shown.

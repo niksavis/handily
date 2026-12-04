@@ -82,6 +82,42 @@ describe('When two sessions each have one open task for the person, each board s
   }
 })
 
+describe('When 8 sessions have open tasks for the person, the board shows every task', () => {
+  test(
+    '8 other sessions with 20 tasks each are all drawn, and none is counted as more',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      for (const session of Array.from({ length: 8 }, (_, at) => `c000000${String(at)}`)) {
+        const tasks = Array.from({ length: 20 }, (_, at) => ({
+          id: at + 1,
+          kind: 'do',
+          title: `Task ${String(at + 1)} of ${session}`,
+          options: [],
+          asked_at: now,
+        }))
+        seen.files.set(
+          `${TEST_BOARDS_DIR}/${session}.json`,
+          JSON.stringify({
+            format: 'handily.board',
+            v: 1,
+            session,
+            name: session,
+            updated_at: now,
+            for_person: tasks,
+          }),
+        )
+      }
+      const text = (await pane($, seen)).join('\n')
+      expect(text).toContain(`${HEAD}  ◆ 160 open`)
+      expect(text).toContain('Task 20 of c0000007')
+      expect(text).not.toContain('more in other sessions')
+    },
+  )
+})
+
 describe('When a session has an open task for the person, it shares the task in its own file', () => {
   test(
     'the file holds the open task, and a closed task leaves it',

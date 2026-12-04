@@ -8,7 +8,7 @@ import { escaped } from './tasks'
 import { fitted } from './width'
 
 const TITLE = 'For you in other sessions'
-const ROWS_AT_MOST = 10
+const ROWS_AT_MOST = 160
 const INDENT = '  '
 
 type Row = { board: SharedBoard; task: SharedTask }
