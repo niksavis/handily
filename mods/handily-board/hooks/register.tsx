@@ -265,8 +265,15 @@ import {
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
-import { type NeedsSession, needsNote, readNeeds } from './steerly'
-import { attachCommand, isNeedsFault, openInHerdr, waitingKey, waitingSessions } from './waiting'
+import { type ClaudeSession, readClaude, runningSessions } from './running'
+import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
+import {
+  type Attachable,
+  attachCommand,
+  isNeedsFault,
+  openInHerdr,
+  waitingSessions,
+} from './waiting'
 import {
   REMOTE_PLUGIN,
   type RemoteAnswer,
@@ -897,6 +904,13 @@ async function keepDecisions($: EngineInterface): Promise<void> {
   }
 }
 
+type WaitingRead = {
+  needs: NeedsOutcome | undefined
+  claude: readonly ClaudeSession[] | null
+  isInHerdr: boolean
+  ownId: string
+}
+
 type SharedView = {
   timer: Timer | undefined
   boards: readonly SharedBoard[]
@@ -907,7 +921,7 @@ type SharedView = {
   waits: {
     at: number | undefined
     isReading: boolean
-    read: Pick<WaitingPane, 'sessions' | 'note' | 'isInHerdr'>
+    read: WaitingRead
     opened: Map<string, Opened>
   }
 }
@@ -923,7 +937,7 @@ const sharedView: SharedView = {
   waits: {
     at: undefined,
     isReading: false,
-    read: { sessions: [], note: null, isInHerdr: false },
+    read: { needs: undefined, claude: null, isInHerdr: false, ownId: '' },
     opened: new Map(),
   },
 }
@@ -995,10 +1009,14 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
   const { run, home, surfaces, debug } = sessionsHost($)
   try {
     if (!(await surfaces()).includes('terminal')) return
-    const needs = await readNeeds({ run, home, debug })
+    const [needs, claude] = await Promise.all([
+      readNeeds({ run, home, debug }),
+      readClaude({ run, home, debug }),
+    ])
     const read = {
-      sessions: waitingSessions(needs, await $.session.id()),
-      note: isNeedsFault(needs) ? needsNote(needs) : null,
+      needs,
+      claude,
+      ownId: await $.session.id(),
       isInHerdr: (await $.env.get('HERDR_PANE_ID')) !== undefined,
     }
     const isChanged = JSON.stringify(read) !== JSON.stringify(waits.read)
@@ -1023,7 +1041,7 @@ function readWaitingWhenDue($: EngineInterface, now: number): void {
 
 async function copyAttach(
   $: EngineInterface,
-  session: NeedsSession,
+  session: Attachable,
   surface: RenderSurface,
 ): Promise<boolean> {
   try {
@@ -1039,11 +1057,11 @@ async function copyAttach(
 
 async function openWaiting(
   $: EngineInterface,
-  session: NeedsSession,
+  session: Attachable,
+  key: string,
   surface: RenderSurface,
 ): Promise<void> {
   const { opened } = sharedView.waits
-  const key = waitingKey(session)
   const at = await $.clock.now()
   const note = (text: string) => {
     opened.set(key, { at, text })
@@ -1096,16 +1114,29 @@ async function sendRemote(
   }
 }
 
+function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
+  const { needs, isInHerdr, ownId } = read
+  const claude = read.claude ?? []
+  const foreground = new Set(claude.filter((one) => !one.isBackground).map((one) => one.id))
+  const listed = needs?.kind === 'read' ? needs.sessions : []
+  return {
+    sessions: waitingSessions(needs, ownId, foreground),
+    running: runningSessions(claude, listed, sharedView.boards, ownId),
+    note: isNeedsFault(needs) ? needsNote(needs) : null,
+    isInHerdr,
+  }
+}
+
 function sharedPaneOf($: EngineInterface): SharedPane {
   return {
     boards: sharedView.boards,
     sentAt: sharedView.sentAt,
     hotkeys: sharedView.hotkeys,
     waiting: {
-      ...sharedView.waits.read,
+      ...waitingOf(sharedView.waits.read),
       opened: sharedView.waits.opened,
-      open: (session, surface) => {
-        void openWaiting($, session, surface)
+      open: (session, key, surface) => {
+        void openWaiting($, session, key, surface)
       },
     },
     send: (board, task, verb, text) => {

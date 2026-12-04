@@ -14,12 +14,19 @@ export type HerdrHost = {
   debug: (line: string) => void
 }
 
+export type Attachable = Pick<NeedsSession, 'tool' | 'name'>
+
+export type WaitingSession = NeedsSession & { isAttachable: boolean }
+
 export function waitingSessions(
   outcome: NeedsOutcome | undefined,
   ownId: string,
-): readonly NeedsSession[] {
+  foreground: ReadonlySet<string>,
+): readonly WaitingSession[] {
   if (outcome?.kind !== 'read') return []
-  return outcome.sessions.filter((one) => one.state === 'waiting' && one.id !== ownId)
+  return outcome.sessions
+    .filter((one) => one.state === 'waiting' && one.id !== ownId)
+    .map((one) => ({ ...one, isAttachable: canAttach(one) && !foreground.has(one.id) }))
 }
 
 export function isNeedsFault(outcome: NeedsOutcome | undefined): boolean {
@@ -30,11 +37,11 @@ export function waitingKey(session: NeedsSession): string {
   return `waits:${session.tool}:${session.id}:${session.name}:${String(session.since)}`
 }
 
-export function canAttach(session: NeedsSession): boolean {
+export function canAttach(session: Attachable): boolean {
   return session.tool === 'claude' && ATTACH_NAME.test(session.name)
 }
 
-export function attachCommand(session: NeedsSession): string {
+export function attachCommand(session: Attachable): string {
   return `steerly attach ${session.name}`
 }
 
@@ -56,7 +63,7 @@ function createdTab(stdout: string): { pane: string; tab: string } | undefined {
   return pane === undefined || tab === undefined ? undefined : { pane, tab }
 }
 
-export async function openInHerdr(host: HerdrHost, session: NeedsSession): Promise<boolean> {
+export async function openInHerdr(host: HerdrHost, session: Attachable): Promise<boolean> {
   if (!canAttach(session)) return false
   const herdr = async (...args: readonly string[]) => {
     const result = await host.run(['herdr', ...args], { timeoutMs: HERDR_TIMEOUT_MS })

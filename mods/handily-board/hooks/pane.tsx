@@ -59,7 +59,7 @@ import {
   sendAnswer,
 } from './for-you'
 import { drawForYou, freeHotkeys } from './for-you-view'
-import { type SharedPane, drawShared } from './shared-view'
+import { type SharedPane, drawRunning, drawShared } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1209,6 +1209,7 @@ export async function drawPane(
       ...tasksOf(fit),
       work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,
       ...agents,
+      ...drawRunning(elements, shared, work.now),
       ...drawLog(elements, { ...log, rowsAtMost: fit.logRows }),
       Text({ children: ' ' }),
       footer,

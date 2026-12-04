@@ -893,7 +893,7 @@ That task names a release, so it has no button.
   `$XDG_STATE_HOME/handily-board/boards/`, or `~/.local/state/handily-board/boards/`, or
   `%LOCALAPPDATA%\handily-board\boards\` on Windows. `HANDILY_BOARDS_DIR` sets another absolute
   folder. The file holds the titles and the options of the tasks. A session that never had an open
-  task for you writes no file.
+  task for you or a task in progress writes no file.
 
 ### Sessions that wait for you
 
@@ -912,12 +912,33 @@ For you in other sessions  ◆ 1 open
   you answer there. The tab closes when you leave the session.
 - The board never answers a permission prompt. It starts a program only when you press.
 - Outside Herdr the button copies the `steerly attach` command. Run it in a terminal.
-- steerly attaches only to background sessions of Claude Code. For another session the new tab shows
-  the refusal of steerly. Answer such a session in its own window.
+- steerly attaches only to background sessions of Claude Code. Another session has no button. Answer
+  it in its own window.
 - A session of Codex or Copilot has no button. Nor has a session with a name that steerly refuses.
 - The board asks steerly every 15 seconds while the tab is shown. A session that you answered leaves
   the block at the next read.
 - With no steerly, the block shows only the tasks.
+
+### Other sessions in the Agents part
+
+Under the agents, the board lists the other running sessions of this machine. A capture from the
+tests, docked at 60 columns:
+
+```text
+Other sessions  3 open
+▶ [ lane-a ]  working  Fix the parser
+○ codex  may wait
+○ front  idle  All done.
+```
+
+- The list comes from `claude agents --json`, and from [steerly](#sessions-from-steerly) for Codex
+  and Copilot. The board reads it every 15 seconds while the tab is shown.
+- A row shows the name, the state and what the session does: the task in progress on its board, the
+  reason why it waits, or its last line. The task needs this version of handily-board in that session.
+- Click a background session, or press Tab to reach it and Enter, to open it in a new Herdr tab, as
+  in the block above. The digit keys stay with the sessions that wait for you. A session of another
+  kind has no button.
+- The list shows 12 sessions, the waiting ones first, and counts the rest.
 
 ### The decisions file
 

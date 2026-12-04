@@ -2533,6 +2533,14 @@ steerly reports as `waiting`, and a press opens it.
 - **Read.** Claude Code aborts a process that starts during a drawing. Measured on 2.1.336. So the
   read starts one second after the drawing.
 
+#### Other sessions in the Agents part (handily-o49th6)
+
+Asked by the owner on 2026-12-04. The board lists the running sessions of `claude agents --json`, and
+the Codex and Copilot sessions of steerly. Each board adds `doing`, the title of its task in progress,
+to its board file, so the other boards can show it. The rows have no digit key, so the keys `6` to `9`
+stay with the sessions and tasks that wait for the person. `kind` of `claude agents --json` also tells
+which waiting sessions `steerly attach` can open. Only those get a button.
+
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 
 Proposed for the record handily-h4zh9h. The owner has not approved it. The idea is credited to

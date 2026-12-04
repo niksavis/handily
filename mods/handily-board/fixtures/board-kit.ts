@@ -157,6 +157,7 @@ export type World = {
   files: Map<string, string>
   writes: { path: string; text: string }[]
   needs: string | undefined
+  claude: string | undefined
   herdrPane: string | undefined
   herdr: (readonly string[])[]
 }
@@ -254,6 +255,7 @@ export function world(on: On, options: WorldOptions = {}): World {
     files: new Map(Object.entries(options.snapshot?.files ?? {})),
     writes: [],
     needs: undefined,
+    claude: undefined,
     herdrPane: undefined,
     herdr: [],
   }
@@ -271,6 +273,9 @@ export function world(on: On, options: WorldOptions = {}): World {
     })
     if (program === 'steerly') {
       return state.needs === undefined ? { deny: 'ENOENT: no steerly' } : done(state.needs)
+    }
+    if (program === 'claude') {
+      return state.claude === undefined ? { deny: 'ENOENT: no claude' } : done(state.claude)
     }
     if (program !== 'herdr') return next(e)
     state.herdr.push(e.argv)

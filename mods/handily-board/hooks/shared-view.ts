@@ -5,10 +5,11 @@ import { wrappedText } from './frame'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
-import type { NeedsSession } from './steerly'
 import { escaped } from './tasks'
-import { attachCommand, canAttach, waitingKey } from './waiting'
-import { fitted } from './width'
+import type { RunningSession, RunningState } from './running'
+import { type Attachable, type WaitingSession, attachCommand, waitingKey } from './waiting'
+import type { Signal } from './signals'
+import { displayWidth, fitted } from './width'
 
 const TITLE = 'For you in other sessions'
 const ROWS_AT_MOST = 160
@@ -23,11 +24,12 @@ export const SENT_FOR_MS = 30_000
 export type Opened = { at: number; text: string }
 
 export type WaitingPane = {
-  sessions: readonly NeedsSession[]
+  sessions: readonly WaitingSession[]
+  running: readonly RunningSession[]
   note: string | null
   isInHerdr: boolean
   opened: ReadonlyMap<string, Opened>
-  open: (session: NeedsSession, surface: RenderSurface) => void
+  open: (session: Attachable, key: string, surface: RenderSurface) => void
 }
 
 export type SharedPane = {
@@ -44,7 +46,7 @@ export function sharedKey(board: SharedBoard, task: SharedTask): string {
 
 function hotkeyed(pane: SharedPane, rows: readonly Row[]): string[] {
   return [
-    ...pane.waiting.sessions.filter(canAttach).map(waitingKey),
+    ...pane.waiting.sessions.filter((one) => one.isAttachable).map(waitingKey),
     ...rows
       .filter(({ task }) => task.takesAnswer && task.recommended !== null)
       .map(({ board, task }) => sharedKey(board, task)),
@@ -158,7 +160,7 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
 
 function drawWaiting(
   elements: PaneElements,
-  session: NeedsSession,
+  session: WaitingSession,
   pane: SharedPane,
   now: number,
 ): RenderElement {
@@ -173,7 +175,7 @@ function drawWaiting(
   const label = pane.waiting.isInHerdr ? `open ${name}` : `copy ${attachCommand(session)}`
   const dim = (text: string) => Text({ dimColor: true, children: `${INDENT}${text}` })
   const action = () => {
-    if (!canAttach(session)) return dim(`answer in the session ${name}`)
+    if (!session.isAttachable) return dim(`answer in the session ${name}`)
     if (opened !== undefined && now - opened.at < SENT_FOR_MS) return dim(opened.text)
     return Box({
       flexDirection: 'row',
@@ -184,7 +186,7 @@ function drawWaiting(
           label: fitted(`${hotkeyLead(hotkey)}${label}`, Math.max(room - BUTTON_CHROME, 1)),
           ...hotkeyProp(hotkey),
           onPress: () => {
-            pane.waiting.open(session, elements.surface)
+            pane.waiting.open(session, key, elements.surface)
           },
         }),
       ],
@@ -223,11 +225,11 @@ export function drawShared(
   const note =
     pane.waiting.note === null ? [] : [Text({ dimColor: true, children: pane.waiting.note })]
   const count = rows.length + pane.waiting.sessions.length
+  const shown = rows.slice(0, ROWS_AT_MOST)
+  keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
   if (count === 0) return note
   const { mark, color } = elements.signals.waitsForYou
   const hidden = rows.length - ROWS_AT_MOST
-  const shown = rows.slice(0, ROWS_AT_MOST)
-  keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
   return [
     Box({
       key: 'shared-head',
@@ -245,5 +247,77 @@ export function drawShared(
       : []),
     ...note,
     Text({ dimColor: true, children: '─'.repeat(elements.bodyColumns) }),
+  ]
+}
+
+const RUNNING_AT_MOST = 12
+const RUNNING_LOOKS: Readonly<Record<RunningState, { signal: Signal; word: string }>> = {
+  waiting: { signal: 'waitsForYou', word: 'needs you' },
+  working: { signal: 'doing', word: 'working' },
+  unknown: { signal: 'toDo', word: 'may wait' },
+  idle: { signal: 'toDo', word: 'idle' },
+}
+
+function drawRunningRow(
+  elements: PaneElements,
+  session: RunningSession,
+  pane: SharedPane,
+  now: number,
+): RenderElement {
+  const { Box, Button, Text } = elements
+  const { signal, word } = RUNNING_LOOKS[session.state]
+  const { mark, color } = elements.signals[signal]
+  const name = session.name.trim() === '' ? session.tool : escaped(session.name)
+  const room = Math.max(elements.bodyColumns - INDENT.length, 1)
+  const chrome = session.isAttachable ? BUTTON_CHROME : 0
+  const label = fitted(name, Math.max(room - chrome - word.length - 2, 1))
+  const opened = pane.waiting.opened.get(session.key)
+  const isOpened = opened !== undefined && now - opened.at < SENT_FOR_MS
+  const text = isOpened ? opened.text : escaped(session.text)
+  const rest = text === '' ? `  ${word}` : `  ${word}  ${text}`
+  return Box({
+    key: `running:${session.key}`,
+    flexDirection: 'row',
+    children: [
+      Text({ color, children: `${mark} ` }),
+      session.isAttachable
+        ? Button({
+            key: session.key,
+            label,
+            onPress: () => {
+              pane.waiting.open(session, session.key, elements.surface)
+            },
+          })
+        : Text({ bold: true, children: label }),
+      Text({
+        dimColor: true,
+        children: fitted(rest, Math.max(room - displayWidth(label) - chrome, 1)),
+      }),
+    ],
+  })
+}
+
+export function drawRunning(
+  elements: PaneElements,
+  pane: SharedPane,
+  now: number,
+): RenderElement[] {
+  const { Box, Text } = elements
+  const { running } = pane.waiting
+  if (running.length === 0) return []
+  const hidden = running.length - RUNNING_AT_MOST
+  return [
+    Box({
+      key: 'running-head',
+      flexDirection: 'row',
+      children: [
+        Text({ bold: true, children: 'Other sessions' }),
+        Text({ dimColor: true, children: `${INDENT}${String(running.length)} open` }),
+      ],
+    }),
+    ...running
+      .slice(0, RUNNING_AT_MOST)
+      .map((session) => drawRunningRow(elements, session, pane, now)),
+    ...(hidden > 0 ? [Text({ dimColor: true, children: `+${String(hidden)} more sessions` })] : []),
   ]
 }

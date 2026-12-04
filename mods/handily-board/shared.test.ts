@@ -4,8 +4,10 @@ import {
   OWN_SESSION_ID,
   PANE,
   TEST_BOARDS_DIR,
+  TOOL_ADD,
   TOOL_ASSIGN,
   TOOL_CLOSE,
+  TOOL_UPDATE,
   mountTab,
   screen,
   start,
@@ -258,4 +260,62 @@ describe('When steerly reports sessions that wait, the block shows each one and 
       expect(seen.herdr).toEqual([])
     },
   )
+})
+
+function runs(id: string, name: string, kind: string, status: string) {
+  return { pid: 7, sessionId: id, name, kind, status }
+}
+
+describe('When other sessions run, the Agents part shows each one and opens a background one on a press', () => {
+  for (const surface of SURFACES) {
+    test(
+      `the rows show the name, the state and the current task, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        seen.herdrPane = 'w1:p1'
+        await start($)
+        const now = seen.clock.now()
+        seen.claude = JSON.stringify([
+          runs(OWN_SESSION_ID, 'me', 'background', 'busy'),
+          runs(OTHER_ID, 'lane-a', 'background', 'busy'),
+          runs('s-2', 'front', 'interactive', 'idle'),
+        ])
+        seen.needs = needs(
+          waits(now, '', '', { state: 'unknown', tool: 'codex', folder: '', text: '' }),
+          waits(now, 's-2', 'front', { state: 'idle', text: 'All done.' }),
+        )
+        putOther(
+          seen,
+          JSON.stringify({
+            ...JSON.parse(otherFile(now)),
+            for_person: [],
+            doing: 'Fix the parser',
+          }),
+        )
+        const lines = await pane($, seen, surface)
+        const at = lines.findIndex((line) => line.startsWith('Other sessions'))
+        expect(lines.slice(at, at + 4)).toEqual([
+          'Other sessions  3 open',
+          '▶ [ lane-a ]  working  Fix the parser',
+          '○ codex  may wait',
+          '○ front  idle  All done.',
+        ])
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        await ui.press({ key: `runs:claude:${OTHER_ID}` })
+        await seen.clock.settle()
+        expect(seen.herdr[0]).toContain('HANDILY_ATTACH=lane-a')
+        await ui.unmount()
+      },
+    )
+  }
+
+  test('a session shares the title of its task in progress', withWorkitems, async ($, on) => {
+    const seen = sharedWorld(on)
+    await start($)
+    await $.tool.call({ tool: TOOL_ADD, title: 'Fix the parser' })
+    await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'in_progress' })
+    const text = seen.files.get(OWN_FILE) ?? ''
+    expect(parseShared(OWN_SESSION_ID, text, seen.clock.now())?.doing).toBe('Fix the parser')
+  })
 })

@@ -37,7 +37,12 @@ export type SharedTask = {
   takesAnswer: boolean
 }
 
-export type SharedBoard = { id: string; name: string; tasks: readonly SharedTask[] }
+export type SharedBoard = {
+  id: string
+  name: string
+  doing: string | null
+  tasks: readonly SharedTask[]
+}
 
 export type ShareHost = StateEnvHost<SharedVariable> & {
   now: () => Promise<number>
@@ -87,14 +92,21 @@ function openTasks(list: BoardList): SharedTask[] {
     }))
 }
 
+function doingOf(list: BoardList): string | null {
+  const task = list.tasks.find((one) => one.status === 'in_progress' && !isForPerson(one))
+  return task === undefined ? null : task.title
+}
+
 async function writeShared(
   host: ShareHost,
   keep: ShareKeep,
   tasks: readonly SharedTask[],
+  doing: string | null,
 ): Promise<void> {
-  if (tasks.length === 0 && !keep.hasOpen) return
+  const hasOpen = tasks.length > 0 || doing !== null
+  if (!hasOpen && !keep.hasOpen) return
   const now = await host.now()
-  const text = JSON.stringify(tasks)
+  const text = JSON.stringify([doing, tasks])
   if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) {
@@ -115,6 +127,7 @@ async function writeShared(
       session: id,
       name: keep.title ?? name,
       updated_at: now,
+      doing,
       for_person: tasks.map(({ askedAt, takesAnswer, ...task }) => ({
         ...task,
         asked_at: askedAt,
@@ -124,7 +137,7 @@ async function writeShared(
   )
   keep.text = text
   keep.at = now
-  keep.hasOpen = tasks.length > 0
+  keep.hasOpen = hasOpen
 }
 
 export async function shareTasks(
@@ -133,9 +146,10 @@ export async function shareTasks(
   list: BoardList | undefined,
 ): Promise<void> {
   const tasks = list === undefined ? [] : openTasks(list)
+  const doing = list === undefined ? null : doingOf(list)
   const run = async () => {
     try {
-      await writeShared(host, keep, tasks)
+      await writeShared(host, keep, tasks, doing)
     } catch (error) {
       host.debug(`handily-board: the open tasks were not shared: ${String(error)}`)
     }
@@ -180,7 +194,12 @@ export function parseShared(id: string, text: string, now: number): SharedBoard 
   if (value.session !== id || typeof name !== 'string' || typeof at !== 'number') return undefined
   if (Math.abs(now - at) > SHARED_FOR_MS || !Array.isArray(tasks)) return undefined
   const listed: readonly unknown[] = tasks.slice(0, TASKS_AT_MOST)
-  return { id, name: cut(name, NAME_AT_MOST), tasks: listed.flatMap((one) => taskOf(one) ?? []) }
+  return {
+    id,
+    name: cut(name, NAME_AT_MOST),
+    doing: typeof value.doing === 'string' ? cut(value.doing, TEXT_AT_MOST) : null,
+    tasks: listed.flatMap((one) => taskOf(one) ?? []),
+  }
 }
 
 function named(boards: readonly SharedBoard[]): SharedBoard[] {
@@ -219,7 +238,8 @@ export async function readShared(
     try {
       const id = entry.name.replace(/\.json$/u, '')
       const board = parseShared(id, await host.read(`${rule.folder}/${entry.name}`), now)
-      if (board !== undefined && board.tasks.length > 0) boards.push(board)
+      if (board !== undefined && (board.tasks.length > 0 || board.doing !== null))
+        boards.push(board)
     } catch (error) {
       host.debug(`handily-board: the shared tasks of ${entry.name} were not read: ${String(error)}`)
     }

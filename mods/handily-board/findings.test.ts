@@ -84,7 +84,7 @@ function world(on: On, surface: Surface = 'terminal'): World {
   }
   on('session.surfaces', () => ({ value: [surface] }))
   on('process.run', async (_$, e) => {
-    if (e.argv[0] === 'steerly') return { deny: 'ENOENT: no steerly' }
+    if (e.argv[0] !== 'tracker-cli') return { deny: 'ENOENT: no such program' }
     state.runs.push([...e.argv])
     await state.gate
     return {
