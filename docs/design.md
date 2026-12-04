@@ -2518,6 +2518,21 @@ about 0.2 s, and a consumed message is not shown to the model.
   option. The free keys of `6` to `9` press it. An answer to another session has no undo, so a task
   keeps its key, and the key of an own task that you just answered stays unused for 30 seconds.
 
+#### Waiting sessions in the same block (handily-d5pcrw)
+
+Order of the Orchestrator on dev-j6oqo, 2026-12-04. The block also shows each other session that
+steerly reports as `waiting`, and a press opens it.
+
+- **No answer.** The board never answers a permission prompt and sends no key to another session. It
+  starts a program only on a press.
+- **Open.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
+  `hooks/waiting.ts` creates a tab with the session name in the variable `HANDILY_ATTACH` and runs
+  one fixed line there. The name is never part of shell text. A name that steerly refuses gets no
+  button.
+- **No Herdr.** With no `HERDR_PANE_ID`, or after a failed call, the press copies the command.
+- **Read.** Claude Code aborts a process that starts during a drawing. Measured on 2.1.336. So the
+  read starts one second after the drawing.
+
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 
 Proposed for the record handily-h4zh9h. The owner has not approved it. The idea is credited to
