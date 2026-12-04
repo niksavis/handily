@@ -440,6 +440,7 @@ const BOARD_NOT_OPENED = refusedParts(
   '/board list prints the tasks',
 )
 const REDRAW_INTERVAL_MS = 10_000
+const WAITING_READ_AFTER_MS = 1_000
 const CLOCK_INTERVAL_MS = 1_000
 const REJECTED_DECISION = 'reject'
 const PERSON_ORIGINS: ReadonlySet<PromptOrigin['kind']> = new Set<PromptOrigin['kind']>([
@@ -989,11 +990,8 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   }
 }
 
-async function refreshWaiting($: EngineInterface, now: number): Promise<void> {
+async function refreshWaiting($: EngineInterface): Promise<void> {
   const { waits } = sharedView
-  if (waits.isReading || (waits.at !== undefined && now - waits.at < POLL_INTERVAL_MS)) return
-  waits.isReading = true
-  waits.at = now
   const { run, home, surfaces, debug } = sessionsHost($)
   try {
     if (!(await surfaces()).includes('terminal')) return
@@ -1011,6 +1009,16 @@ async function refreshWaiting($: EngineInterface, now: number): Promise<void> {
   } finally {
     waits.isReading = false
   }
+}
+
+function readWaitingWhenDue($: EngineInterface, now: number): void {
+  const { waits } = sharedView
+  if (waits.isReading || (waits.at !== undefined && now - waits.at < POLL_INTERVAL_MS)) return
+  waits.isReading = true
+  waits.at = now
+  $.clock.after(WAITING_READ_AFTER_MS, () => {
+    void refreshWaiting($)
+  })
 }
 
 async function copyAttach(
@@ -3676,7 +3684,7 @@ export const register: Register = (on, options) => {
     startRedraw($, redraw, attention)
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
     void refreshShared($, work.now)
-    void refreshWaiting($, work.now)
+    readWaitingWhenDue($, work.now)
     return drawPane(
       elements,
       hostOf($),

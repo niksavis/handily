@@ -49,6 +49,8 @@ async function pane(
 ): Promise<string[]> {
   const first = await mountTab($, surface, PANE, 'dock', 60)
   await seen.clock.settle()
+  await seen.clock.advance(1_000)
+  await seen.clock.settle()
   await first.unmount()
   const ui = await mountTab($, surface, PANE, 'dock', 60)
   const lines = await screen(ui, 60)
