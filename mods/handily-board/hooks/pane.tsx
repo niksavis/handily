@@ -56,6 +56,7 @@ import {
   personReopen,
   personUndo,
   personUnneeded,
+  approvalText,
   sendAnswer,
 } from './for-you'
 import { drawForYou, freeHotkeys } from './for-you-view'
@@ -1018,7 +1019,13 @@ async function drawPlan(
   })
 }
 
-function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: number) {
+function forYouPress(
+  host: TaskHost,
+  ui: PaneUi,
+  act: Act,
+  { chat, list }: { chat: ChatView; list: BoardList },
+  now: number,
+) {
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
@@ -1033,6 +1040,18 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: 
       return reply.toastParts
     })
   }
+  const fillBox = (id: number, text: () => string) => {
+    act(async () => {
+      const filled = await ui.fillCommand(text())
+      ui.noteRow(
+        id,
+        filled.isFilled
+          ? undefined
+          : refusalText(filled.refusal ?? 'the prompt box did not take it'),
+      )
+      return undefined
+    })
+  }
   return {
     done: (id: number) => {
       settle(id, () => personDone(host, id, now))
@@ -1044,20 +1063,13 @@ function forYouPress(host: TaskHost, ui: PaneUi, act: Act, chat: ChatView, now: 
       ui.drafts().set(id, text)
     },
     write: (id: number) => {
-      act(async () => {
-        const typed = ui.drafts().get(id) ?? ''
-        const filled = await ui.fillCommand(`/board answer ${String(id)} ${typed}`)
-        ui.noteRow(
-          id,
-          filled.isFilled
-            ? undefined
-            : refusalText(filled.refusal ?? 'the prompt box did not take it'),
-        )
-        return undefined
-      })
+      fillBox(id, () => `/board answer ${String(id)} ${ui.drafts().get(id) ?? ''}`)
     },
     pick: (id: number, choice: number) => {
-      settle(id, () => personPick(host, id, choice, now), true)
+      const task = list.tasks.find((one) => one.id === id)
+      const approval = task === undefined ? undefined : approvalText(task, choice)
+      if (approval === undefined) settle(id, () => personPick(host, id, choice, now), true)
+      else fillBox(id, () => approval)
     },
     reject: (id: number, reason: string) => {
       settle(id, () => personReject(host, id, reason, now))
@@ -1155,7 +1167,7 @@ export async function drawPane(
       ? await host.isTurnRunning()
       : false,
     layout,
-    press: forYouPress(host, ui, act, chat, work.now),
+    press: forYouPress(host, ui, act, { chat, list: all }, work.now),
     fields,
   })
   for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)

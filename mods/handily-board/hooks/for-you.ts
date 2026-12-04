@@ -67,6 +67,7 @@ export type AssignInput = {
   recommended: unknown
   commands: unknown
   script: unknown
+  approves: unknown
 }
 
 export type Assignment = {
@@ -77,6 +78,7 @@ export type Assignment = {
   why: string | undefined
   commands: readonly string[] | undefined
   script: string | undefined
+  approves: string | undefined
 }
 
 function isKind(value: unknown): value is BoardTaskKind {
@@ -145,6 +147,21 @@ function commandsOf(kind: BoardTaskKind, commands: unknown): Commands {
     if (refusal !== undefined) return { deny: refusal }
   }
   return { value: lines }
+}
+
+type Approves = { value: string | undefined } | { deny: string }
+
+function approvesOf(kind: BoardTaskKind, approves: unknown): Approves {
+  if (approves === undefined) return { value: undefined }
+  if (kind !== 'decide') return { deny: 'task_assign takes approves only with the kind decide.' }
+  if (typeof approves !== 'string' || approves.trim() === '') {
+    return {
+      deny: 'task_assign needs approves as one line: the exact action, for example {"approves": "git push origin v0.40.0"}.',
+    }
+  }
+  const text = approves.trim()
+  const refusal = lineRefusal('approves', text, MAX_COMMAND_LENGTH)
+  return refusal === undefined ? { value: text } : { deny: `task_assign refused: ${refusal}` }
 }
 
 type Recommended = { value: number | string | undefined } | { deny: string }
@@ -219,6 +236,8 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
   if ('deny' in script) return script
   const commands = commandsOf(kind, input.commands)
   if ('deny' in commands) return commands
+  const approves = approvesOf(kind, input.approves)
+  if ('deny' in approves) return approves
   return {
     kind,
     title: title.trim(),
@@ -227,6 +246,7 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
     why: why === undefined || why.trim() === '' ? undefined : why.trim(),
     commands: commands.value,
     script: script.value,
+    approves: approves.value,
   }
 }
 
@@ -261,6 +281,7 @@ export function assignTask(
     ...(asked.why === undefined ? {} : { why: asked.why }),
     ...(asked.commands === undefined ? {} : { commands: asked.commands }),
     ...(asked.script === undefined ? {} : { script: asked.script }),
+    ...(asked.approves === undefined ? {} : { approves: asked.approves }),
   }
   return {
     list: {
@@ -386,6 +407,45 @@ export function answerPrompt(task: BoardTask): string | undefined {
     case 'dropped':
       return undefined
   }
+}
+
+export function approvalText(task: BoardTask, choice: number): string | undefined {
+  const option = task.options?.[choice - 1]
+  if (task.approves === undefined || option === undefined) return undefined
+  return `Decision on task ${String(task.id)}, ${quoted(task.title)}: ${quoted(option)}, for exactly this action: ${task.approves}`
+}
+
+export type Approval = { id: number; option: string; prompt: string }
+
+export function approvalIn(list: BoardList, typed: string): Approval | undefined {
+  const prompt = typed.trim()
+  for (const task of openForPerson(list)) {
+    for (const [index, option] of (task.options ?? []).entries()) {
+      if (approvalText(task, index + 1) === prompt) return { id: task.id, option, prompt }
+    }
+  }
+  return undefined
+}
+
+export function approvalSent(
+  list: BoardList,
+  { id, option, prompt }: Approval,
+  at: number,
+): { list: BoardList; value: undefined } {
+  const task = openForPerson(list).find((one) => one.id === id)
+  if (task === undefined) return { list, value: undefined }
+  const result: BoardResult = {
+    verb: 'chose',
+    text: option,
+    at,
+    isSent: true,
+    isFresh: true,
+    by: 'person',
+    prompt,
+  }
+  const next: BoardTask = { ...task, status: 'completed', result }
+  const tasks = list.tasks.map((one) => (one.id === id ? next : one))
+  return { list: { ...list, tasks }, value: undefined }
 }
 
 export type PromptSend = { isSent: true } | { isSent: false; reason: string }

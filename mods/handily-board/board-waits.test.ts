@@ -90,6 +90,7 @@ import {
   mountTasks,
   planLine,
   TOOL_ASSIGN,
+  TOOL_LIST,
   TOOL_CLOSE,
   ANSWERED,
   OPEN_LINE,
@@ -3112,6 +3113,88 @@ function storedTasks(on: On, change: (task: BoardTask) => BoardTask): void {
 
 const SENT_ANSWER = 'Answer to task 2, "Which port does staging use?": 8443'
 const SENT_CHOICE = 'Decision on task 3, "Which cache store for now?": "SQLite"'
+
+const APPROVED_ACTION = 'git fetch origin v0.40.0'
+const APPROVAL_TEXT = `Decision on task 1, "Fetch the tag?": "go", for exactly this action: ${APPROVED_ACTION}`
+
+const APPROVES_CRITERION =
+  'When the person presses an option of a task with approves, the board shall fill the prompt box and send nothing.'
+
+describe(APPROVES_CRITERION, () => {
+  for (const surface of SURFACES) {
+    test(
+      `the press leaves the task open, only the prompt of the person with the exact text closes it, and no button has a digit key, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        const fills: string[] = []
+        on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+        on('prompt.fill', (_$, e) => {
+          fills.push(e.text)
+          return { isFilled: true }
+        })
+        await start($)
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: 'Fetch the tag?',
+          options: ['go', 'not now'],
+          recommended: 1,
+          approves: APPROVED_ACTION,
+        })
+        const list = async () => JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))
+        const pane = await mountTasks($, surface)
+        expect(joinedWords(forYouLines(await screen(pane, 41)))).toContain(
+          `approves: ${APPROVED_ACTION}`,
+        )
+        expect((await pane.find({ key: 'for-pick:1:1' }))?.props.hotkey).toBeUndefined()
+        await pane.press({ key: 'for-pick:1:1' })
+        expect(fills).toEqual([APPROVAL_TEXT])
+        expect(entered).toEqual([])
+        await pane.unmount()
+        const submit = (text: string, kind: 'composer' | 'peer') =>
+          $.prompt.submit({ text, wait: false, origin: { kind } })
+        await submit(APPROVAL_TEXT, 'peer')
+        await submit('do not do that yet', 'composer')
+        await submit(`Not this: ${APPROVAL_TEXT}`, 'composer')
+        expect(await list()).toContain('(0 of 1 closed)')
+        expect(entered.flatMap((one) => one.context).join(' ')).not.toContain(ANSWERED)
+        await submit(APPROVAL_TEXT, 'composer')
+        expect(entered.at(-1)).toMatchObject({ text: APPROVAL_TEXT, context: [] })
+        expect(await list()).toContain('(1 of 1 closed)')
+        expect(await board($, 'undo 1')).toBe('Task 1 was already sent to Claude. Nothing changed.')
+      },
+    )
+  }
+
+  test(
+    'a hook that drops the prompt leaves the task open, and task_assign refuses approves that is no single line of a decide task',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      on('prompt.submit', () => ({ drop: 'a hook refused the prompt' }))
+      await start($)
+      const options = ['go', 'not now']
+      const assign = async (kind: 'do' | 'decide', approves: string) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind,
+            title: 'Fetch the tag?',
+            approves,
+            ...(kind === 'decide' ? { options } : {}),
+          }),
+        )
+      expect(await assign('do', APPROVED_ACTION)).toContain('approves only with the kind decide')
+      expect(await assign('decide', 'one\ntwo')).toContain('approves has a line break')
+      expect(await assign('decide', ' ')).toContain('needs approves as one line')
+      await assign('decide', APPROVED_ACTION)
+      await $.prompt.submit({ text: APPROVAL_TEXT, wait: false, origin: { kind: 'composer' } })
+      expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 1 closed)')
+    },
+  )
+})
 
 const SEND_CRITERION =
   'When the person presses a decide option or Send on an answer task, the board submits the answer as the person prompt at once, or when the session is idle, and shows the exact text it sent.'

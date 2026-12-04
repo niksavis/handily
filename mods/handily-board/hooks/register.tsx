@@ -244,6 +244,9 @@ import {
   isNothingTaken,
   isPromptFilled,
   keptSinceAsked,
+  type Approval,
+  approvalIn,
+  approvalSent,
   openTasksLine,
   type PersonTaskChange,
   personOnlyRefusal,
@@ -585,6 +588,13 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
           maxLength: 4000,
           description:
             'For the kind do only, in place of commands. Optional: one script of 1 to 40 lines joined with a line feed, at most 4000 characters, that the person copies whole. A tab is allowed; no other control character.',
+        },
+        approves: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 400,
+          description:
+            'For the kind decide only. Optional: the exact action that the person approves, as one line. A press on an option then fills the prompt box, and the person sends it.',
         },
       },
       required: ['kind', 'title'],
@@ -2829,6 +2839,15 @@ async function wordsAfterReload($: EngineInterface, words: PersonWords): Promise
   }
 }
 
+async function closeApproved($: EngineInterface, approval: Approval): Promise<void> {
+  try {
+    const at = await $.clock.now()
+    await hostOf($).edit((list) => approvalSent(list, approval, at))
+  } catch (error) {
+    $.ui.log(`handily-board: the approved task stays open: ${String(error)}`)
+  }
+}
+
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
   try {
     words.seq += 1
@@ -3230,6 +3249,8 @@ export const register: Register = (on, options) => {
     const resumed = isPersonOrigin && resume.isNoteDue ? RESUME_NOTE : undefined
     const taken = await takeChanges($)
     const answered = await takeAnswered($, isPersonOrigin)
+    const approval = isPersonPrompt(e) ? approvalIn(await readList(hostOf($)), e.text) : undefined
+    const isOwnWords = isPersonPrompt(e) && approval === undefined
     const enter = async (sent: PromptSubmitInput) => {
       const { kept, prompts } = words
       const putBack = async () => {
@@ -3237,7 +3258,7 @@ export const register: Register = (on, options) => {
         words.prompts = prompts
         await storeWords($, words)
       }
-      if (isPersonPrompt(e)) await keepPersonWords($, words, e.text)
+      if (isOwnWords) await keepPersonWords($, words, e.text)
       let entered: PromptSubmitResult
       try {
         entered = await next(sent)
@@ -3250,6 +3271,9 @@ export const register: Register = (on, options) => {
         front.isTyped = isPersonPrompt(e) && front.prompts > 0
         front.prompts += 1
         await notePrompt($, log, e)
+      }
+      if (entered.drop === undefined && approval !== undefined) {
+        await closeApproved($, approval)
       }
       if (entered.drop === undefined) await keepDecisions($)
       if (entered.drop === undefined && isPersonPrompt(e)) await clearBandEnds($, 'isAnswerSeen')
@@ -3268,9 +3292,7 @@ export const register: Register = (on, options) => {
       const list = await readList(hostOf($))
       const changes = isTold ? personNote(taken, list, answers) : undefined
       const reopened = answered.reopened.map(reopenedText)
-      const open = isPersonPrompt(e)
-        ? openTasksLine(list, e.text, ranCommands(words, list))
-        : undefined
+      const open = isOwnWords ? openTasksLine(list, e.text, ranCommands(words, list)) : undefined
       const notes = [resumed, changes, ...reopened, open, plan?.text].filter(
         (text) => text !== undefined,
       )
@@ -3455,6 +3477,7 @@ export const register: Register = (on, options) => {
       recommended: e.recommended,
       commands: e.commands,
       script: e.script,
+      approves: e.approves,
     }
     const assigned = await modelAssign(hostOf($), input, e.agentId, await $.clock.now())
     if (assigned.task !== undefined) asks.push(assigned.task)

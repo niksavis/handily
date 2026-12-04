@@ -394,6 +394,7 @@ function openDetail(task: BoardTask): string | undefined {
     recommendedDetail(task),
     task.commands === undefined ? undefined : `commands ${task.commands.map(quoted).join(', ')}`,
     task.script === undefined ? undefined : scriptDetail(task.script),
+    task.approves === undefined ? undefined : `approves ${quoted(task.approves)}`,
   ].filter((part) => part !== undefined)
   return parts.length === 0 ? undefined : parts.join('; ')
 }

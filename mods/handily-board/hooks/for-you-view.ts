@@ -29,6 +29,7 @@ const PLACEHOLDER_NARROW = 'Answer'
 const NOT_SENT = 'not sent:'
 const RECOMMENDED_MARK = '★'
 const RECOMMENDED_WORD = 'recommended'
+const APPROVES_LEAD = 'approves: '
 const RECOMMENDED_LEAD = 'recommended: '
 const RECOMMENDED_COLOR: ThemeKey = 'suggestion'
 const ACCEPT_LABEL = 'accept'
@@ -282,6 +283,7 @@ function recommendedAnswer(task: BoardTask): string | undefined {
 }
 
 function drawsRecommendedButton(task: BoardTask, view: ForYouView): boolean {
+  if (task.approves !== undefined) return false
   if (view.layout.expanded.has(rejectKey(task.id))) return false
   return recommendedOption(task) !== undefined || recommendedAnswer(task) !== undefined
 }
@@ -310,6 +312,7 @@ export function freeHotkeys({
 }: Pick<ForYouView, 'list' | 'layout' | 'now'>): readonly string[] {
   const keyed = list.tasks
     .filter(isForPerson)
+    .filter((task) => task.approves === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
   const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout)
   const taken = keyed.filter(
@@ -343,6 +346,12 @@ export function hotkeyLead(hotkey: string | undefined): string {
 
 export function hotkeyProp(hotkey: string | undefined): { hotkey?: string } {
   return hotkey === undefined ? {} : { hotkey }
+}
+
+function approvesLines(elements: PaneElements, task: BoardTask): RenderElement[] {
+  if (task.approves === undefined) return []
+  const room = elements.bodyColumns - UNDER_INDENT
+  return wrappedLines(elements, `${APPROVES_LEAD}${escaped(task.approves)}`, room)
 }
 
 function optionRows(
@@ -558,7 +567,12 @@ function openActions(
       return [...recommendedAnswerLines(elements, task, view, hotkey), field, ...notes, ...last]
     }
     case 'decide':
-      return [...optionRows(elements, task, view, hotkey), ...notes, reject]
+      return [
+        ...approvesLines(elements, task),
+        ...optionRows(elements, task, view, hotkey),
+        ...notes,
+        reject,
+      ]
     case 'do':
     case undefined: {
       const done = Button({

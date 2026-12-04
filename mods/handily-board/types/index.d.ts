@@ -45,6 +45,7 @@ export type BoardTask = {
   why?: string
   commands?: readonly string[]
   script?: string
+  approves?: string
   copied?: readonly number[]
   isScriptCopied?: true
   openedAt?: number

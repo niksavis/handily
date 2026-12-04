@@ -278,7 +278,7 @@ drag goes to Claude Code, not to the selection of your terminal. The board canno
 | `task_add`       | `title`, or `titles` for several, and an optional `before` task id                       | Adds pending tasks                                      |
 | `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
 | `task_move`      | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
-| `task_assign`    | `kind`, `title`, and `options`, `why`, `recommended`, `commands` or `script`             | Assigns a task to you                                   |
+| `task_assign`    | `kind`, `title`, and `options`, `why`, `recommended`, `approves`, `commands` or `script` | Assigns a task to you                                   |
 | `task_close`     | `id`, `how`, and `note`, `said`, `ran`, `answer` or `option`                             | Closes a task for you, and names who did it             |
 | `task_keep_open` | `id` and `reason`: one line                                                              | Keeps a task for you open until your next prompt        |
 | `task_list`      | none                                                                                     | Returns the list                                        |
@@ -777,6 +777,24 @@ For you  ◆ 3 open
       [ Your answer ][Send]
       [ write in prompt box ] [ reject ]
   ```
+
+- Claude can name the exact action that a `decide` task approves with `approves` in
+  `task_assign`, as one line of at most 400 characters, such as `git push origin v0.40.0`:
+
+  ```text
+  ◆ 1 decide  Push tag v0.40.0 to origin?
+      approves: git push origin v0.40.0
+      [ ★ go ] recommended [ not now ]
+      [ reject ]
+  ```
+
+  - A press on an option sends nothing. It puts one line in your empty prompt box, which names the
+    task, the option and the action: `"go", for exactly this action: git push origin v0.40.0`.
+    Enter sends it as your own message, and the task closes. When the prompt box has a draft, the
+    row says so and the draft stays.
+  - When you change the line, send another prompt or clear the box, the task stays open.
+  - The buttons of such a task have no digit key, and no other board can answer it.
+  - `/board pick N K` still answers the task with a note that does not name the action.
 
 - `task_list` shows `recommended 2 (SQLite)` or `recommended "8443"` on the row of an open
   task.

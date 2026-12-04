@@ -149,6 +149,7 @@ describe('When a task can ask for an approval, the board that asked refuses an a
       'Change the rules?',
     ]
     expect(owned.filter((title) => !needsOwnWindow(task(title)))).toEqual([])
+    expect(needsOwnWindow({ ...task(TITLE), approves: 'npm run check' })).toBe(true)
     expect(
       ['Which port does staging use?', TITLE].filter((title) => needsOwnWindow(task(title))),
     ).toEqual([])
