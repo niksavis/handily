@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.60.0 - 2026-12-04
+
+The board lists the other running sessions.
+
+### Added
+
+- **See every running session on one board.** Under the agents, the board lists the other running
+  sessions with their name, state and current task. A click opens a background session in a new Herdr
+  tab. (handily-o49th6)
+
 ## handily-board 0.59.0 - 2026-12-04
 
 The board shows the sessions that wait for you and opens them.
