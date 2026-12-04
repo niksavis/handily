@@ -6,6 +6,20 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.56.0 - 2026-12-04
+
+One board shows what every session on this machine waits for.
+
+### Added
+
+- **The board shows the open tasks for you of every session.** The this session tab has a new
+  read-only block, `For you in other sessions`, with the name of the session that asked. You answer
+  a task in its own session. With one session the board looks as before. (handily-rsqa0k)
+- **The board shows the agent sessions that wait for you, from steerly.** The this machine tab runs
+  `steerly needs --json` while it is shown and adds the sessions of Claude Code, Codex and GitHub
+  Copilot CLI that wait for you, also with no session store. steerly is optional. When it is missing
+  or too old, the tab says so in one line and shows the rest as before. (handily-97qahr)
+
 ## handily-board 0.55.0 - 2026-12-03
 
 A long answer to a task for you can be written in the prompt box.
