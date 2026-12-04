@@ -218,7 +218,11 @@ You can press every button on both panes with the keyboard alone. A live check o
   option button, to the answer field or to `done`, and Enter presses it. In the answer field, type
   the answer and press Enter to send it. When the tasks do not fit, the pane scrolls with the focus.
   A live check in tmux on Claude Code 2.1.336 answered a task of each kind this way
-  (handily-92fe9o). The keys `6` to `9` do not reach these tasks.
+  (handily-92fe9o).
+- The keys `6` to `9` that your own tasks leave free go to the recommended options of tasks in
+  `For you in other sessions`. The button shows the key, such as `6: ★ SQLite`. A task keeps its key
+  while it is open, unless one of your own tasks takes the key. A task with no button has no key. A
+  live check in tmux on Claude Code 2.1.336 measured this (handily-wluv57).
 - The keys `6` to `9` go to the recommended buttons of the open tasks in `For you`: the
   recommended option of a `decide` task and `accept` of an `answer` task. The first shown
   recommendation takes `6`. A fifth recommendation gets no key, and so does a task behind the

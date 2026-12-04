@@ -898,6 +898,7 @@ type SharedView = {
   at: number | undefined
   isReading: boolean
   sentAt: Map<string, number>
+  hotkeys: Map<string, string>
 }
 
 const sharedKeep = shareKeep()
@@ -907,6 +908,7 @@ const sharedView: SharedView = {
   at: undefined,
   isReading: false,
   sentAt: new Map(),
+  hotkeys: new Map(),
 }
 
 function shareHost($: EngineInterface): ShareHost {
@@ -1009,6 +1011,7 @@ function sharedPaneOf($: EngineInterface): SharedPane {
   return {
     boards: sharedView.boards,
     sentAt: sharedView.sentAt,
+    hotkeys: sharedView.hotkeys,
     send: (board, task, verb, text) => {
       void sendRemote($, board, task, { verb, text })
     },

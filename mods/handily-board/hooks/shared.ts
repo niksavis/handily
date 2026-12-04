@@ -4,7 +4,7 @@ import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './de
 import { isGoneError } from './liveness'
 import { needsOwnWindow } from './remote'
 import { isRecord } from './store'
-import { isForPerson } from './tasks'
+import { isForPerson, recommendedOption } from './tasks'
 
 export const SHARE_EVERY_MS = 60_000
 export const SHARED_FOR_MS = 3 * SHARE_EVERY_MS
@@ -32,6 +32,7 @@ export type SharedTask = {
   kind: BoardTaskKind
   title: string
   options: readonly string[]
+  recommended: number | null
   askedAt: number | null
   takesAnswer: boolean
 }
@@ -80,6 +81,7 @@ function openTasks(list: BoardList): SharedTask[] {
       kind: task.kind ?? 'do',
       title: task.title,
       options: task.options ?? [],
+      recommended: recommendedOption(task) ?? null,
       askedAt: task.askedAt ?? null,
       takesAnswer: !needsOwnWindow(task),
     }))
@@ -145,16 +147,20 @@ export async function shareTasks(
 
 function taskOf(value: unknown): SharedTask | undefined {
   if (!isRecord(value) || typeof value.title !== 'string') return undefined
-  const { id, asked_at: askedAt } = value
+  const { id, asked_at: askedAt, recommended } = value
   const kind = KINDS.find((one) => one === value.kind)
   if (kind === undefined || typeof id !== 'number' || !Number.isInteger(id)) return undefined
   const raw: readonly unknown[] = Array.isArray(value.options) ? value.options : []
-  const options = raw.flatMap((one) => (typeof one === 'string' ? [cut(one, TEXT_AT_MOST)] : []))
+  const options = raw
+    .flatMap((one) => (typeof one === 'string' ? [cut(one, TEXT_AT_MOST)] : []))
+    .slice(0, OPTIONS_AT_MOST)
+  const isOption = options.some((_option, index) => index + 1 === recommended)
   return {
     id,
     kind,
     title: cut(value.title, TEXT_AT_MOST),
-    options: options.slice(0, OPTIONS_AT_MOST),
+    options,
+    recommended: kind === 'decide' && isOption ? Number(recommended) : null,
     askedAt: typeof askedAt === 'number' && Number.isFinite(askedAt) ? askedAt : null,
     takesAnswer: value.takes_answer === true && value.title.length <= TEXT_AT_MOST,
   }

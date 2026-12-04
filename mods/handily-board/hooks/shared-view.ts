@@ -1,5 +1,6 @@
 import type { RenderElement } from 'claude-code'
 import { elapsedText } from './activity'
+import { recommendedButton } from './for-you-view'
 import { wrappedText } from './frame'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
@@ -18,11 +19,29 @@ export const SENT_FOR_MS = 30_000
 export type SharedPane = {
   boards: readonly SharedBoard[]
   sentAt: ReadonlyMap<string, number>
+  hotkeys: Map<string, string>
   send: (board: SharedBoard, task: SharedTask, verb: RemoteVerb, text: string | null) => void
 }
 
 export function sharedKey(board: SharedBoard, task: SharedTask): string {
   return `${board.id}:${String(task.id)}:${String(task.askedAt)}`
+}
+
+function keepHotkeys(rows: readonly Row[], free: readonly string[], held: Map<string, string>) {
+  const keys = rows
+    .filter(({ task }) => task.takesAnswer && task.recommended !== null)
+    .map(({ board, task }) => sharedKey(board, task))
+  const kept = keys.flatMap((key) => {
+    const hotkey = held.get(key)
+    return hotkey !== undefined && free.includes(hotkey) ? [[key, hotkey] as const] : []
+  })
+  held.clear()
+  for (const [key, hotkey] of kept) held.set(key, hotkey)
+  const left = free.filter((hotkey) => !kept.some(([, taken]) => taken === hotkey))
+  for (const key of keys.filter((one) => !held.has(one))) {
+    const hotkey = left.shift()
+    if (hotkey !== undefined) held.set(key, hotkey)
+  }
 }
 
 function answerRows(
@@ -58,7 +77,9 @@ function answerRows(
         indented(
           Button({
             key: `shared-pick:${key}:${String(index)}`,
-            label: escaped(option),
+            ...(index + 1 === task.recommended
+              ? recommendedButton(elements, pane.hotkeys.get(key), escaped(option))
+              : { label: escaped(option) }),
             onPress: () => {
               pane.send(board, task, 'chose', option)
             },
@@ -114,12 +135,19 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   })
 }
 
-export function drawShared(elements: PaneElements, pane: SharedPane, now: number): RenderElement[] {
+export function drawShared(
+  elements: PaneElements,
+  pane: SharedPane,
+  now: number,
+  free: readonly string[],
+): RenderElement[] {
   const { Box, Text } = elements
   const rows = pane.boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
   if (rows.length === 0) return []
   const { mark, color } = elements.signals.waitsForYou
   const hidden = rows.length - ROWS_AT_MOST
+  const shown = rows.slice(0, ROWS_AT_MOST)
+  keepHotkeys(shown, free, pane.hotkeys)
   return [
     Box({
       key: 'shared-head',
@@ -130,7 +158,7 @@ export function drawShared(elements: PaneElements, pane: SharedPane, now: number
         Text({ color, children: `${mark} ${String(rows.length)} open` }),
       ],
     }),
-    ...rows.slice(0, ROWS_AT_MOST).map((row) => drawRow(elements, row, pane, now)),
+    ...shown.map((row) => drawRow(elements, row, pane, now)),
     ...(hidden > 0
       ? [Text({ dimColor: true, children: `+${String(hidden)} more in other sessions` })]
       : []),

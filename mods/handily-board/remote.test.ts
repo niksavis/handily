@@ -172,7 +172,7 @@ describe('When a task can ask for an approval, the board that asked refuses an a
 describe('When the person answers a task of another session on the board, the answer goes to that session', () => {
   for (const surface of SURFACES) {
     test(
-      `an option button sends the choice, and a task that needs its own window has no button, on ${surface}`,
+      `the key of the recommended option sends it, and a task that needs its own window has no key, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const sent: { to: string; text: string }[] = []
@@ -182,8 +182,15 @@ describe('When the person answers a task of another session on the board, the an
         })
         const { seen } = remoteWorld(on)
         await start($)
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: TITLE,
+          options: OPTIONS,
+          recommended: 1,
+        })
         const now = seen.clock.now()
-        const shared = { kind: 'decide', options: OPTIONS, asked_at: now }
+        const shared = { kind: 'decide', options: OPTIONS, recommended: 2, asked_at: now }
         seen.files.set(
           `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
           JSON.stringify({
@@ -203,7 +210,13 @@ describe('When the person answers a task of another session on the board, the an
         await first.unmount()
         const ui = await mountTab($, surface, PANE, 'dock', 60)
         expect(joinedWords(await screen(ui, 60))).toContain('answer in the session steerly')
-        await ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` })
+        const pick = (id: number) => ({
+          key: `shared-pick:${OTHER_ID}:${String(id)}:${String(now)}:1`,
+        })
+        expect((await ui.find(pick(3)))?.props).toMatchObject({ hotkey: '7' })
+        expect(await ui.find(pick(4))).toBeUndefined()
+        expect(joinedWords(await screen(ui, 60))).toContain('7: ★ SQLite')
+        await ui.press(pick(3))
         await seen.clock.settle()
         expect(sent).toHaveLength(1)
         expect(sent[0]?.to).toContain(OTHER_ID)

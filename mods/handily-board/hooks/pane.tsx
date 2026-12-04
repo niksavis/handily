@@ -58,7 +58,7 @@ import {
   personUnneeded,
   sendAnswer,
 } from './for-you'
-import { drawForYou } from './for-you-view'
+import { drawForYou, freeHotkeys } from './for-you-view'
 import { type SharedPane, drawShared } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
@@ -1159,6 +1159,7 @@ export async function drawPane(
     fields,
   })
   for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)
+  const free = freeHotkeys({ list: all, layout, now: work.now })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
   const warning = drawPlanWarning(inner, ui, work, hasList, act)
@@ -1203,7 +1204,7 @@ export async function drawPane(
       ...session,
       ...plan,
       ...forYou,
-      ...drawShared(elements, shared, work.now),
+      ...drawShared(elements, shared, work.now, free),
       ...findings,
       ...tasksOf(fit),
       work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,

@@ -320,6 +320,13 @@ export function isForPerson(task: BoardTask): boolean {
   return task.for === 'person'
 }
 
+export function recommendedOption(task: BoardTask): number | undefined {
+  const { recommended } = task
+  const count = task.options?.length ?? 0
+  const isOption = typeof recommended === 'number' && recommended >= 1 && recommended <= count
+  return task.kind === 'decide' && isOption ? recommended : undefined
+}
+
 export function ownList(list: BoardList): BoardList {
   if (!list.tasks.some(isForPerson)) return list
   return { ...list, tasks: list.tasks.filter((task) => !isForPerson(task)) }

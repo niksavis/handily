@@ -2514,6 +2514,9 @@ about 0.2 s, and a consumed message is not shown to the model.
   word too. The decisions file has `via: "remote"`.
 - **One check.** Only the board that asked decides. It writes `takes_answer` in its board file, so
   another board shows no button for such a task. A task with no such field is read-only.
+- **Digit keys (handily-wluv57).** The file also has `recommended`, the number of the recommended
+  option. The free keys of `6` to `9` press it. An answer to another session has no undo, so a task
+  keeps its key, and the key of an own task that you just answered stays unused for 30 seconds.
 
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 

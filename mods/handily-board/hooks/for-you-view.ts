@@ -9,7 +9,7 @@ import { wrappedText } from './frame'
 import { logTime } from './log'
 import type { PaneElements, RowLayout } from './pane'
 import { SIGNALS, type SignalLooks } from './signals'
-import { controlsEscaped, escaped, isForPerson } from './tasks'
+import { controlsEscaped, escaped, isForPerson, recommendedOption } from './tasks'
 import { ranMark, shownCommand } from './ran'
 import { type CopyMark, scriptLines } from './marks'
 import { displayWidth, fitted } from './width'
@@ -33,6 +33,7 @@ const RECOMMENDED_LEAD = 'recommended: '
 const RECOMMENDED_COLOR: ThemeKey = 'suggestion'
 const ACCEPT_LABEL = 'accept'
 const RECOMMENDED_HOTKEYS = ['6', '7', '8', '9'] as const
+const HOTKEY_HELD_MS = 30_000
 const COPY_LABEL = 'copy'
 const COPIED_WORD = 'copied'
 const COPY_SCRIPT_LABEL = 'copy script'
@@ -270,13 +271,6 @@ function noteLine(elements: PaneElements, id: number, note: string): RenderEleme
   )
 }
 
-function recommendedOption(task: BoardTask): number | undefined {
-  const { recommended } = task
-  const count = task.options?.length ?? 0
-  const isOption = typeof recommended === 'number' && recommended >= 1 && recommended <= count
-  return task.kind === 'decide' && isOption ? recommended : undefined
-}
-
 function optionOrder(count: number, best: number | undefined): number[] {
   const numbers = Array.from({ length: count }, (_value, at) => at + 1)
   return best === undefined ? numbers : [best, ...numbers.filter((number) => number !== best)]
@@ -303,6 +297,44 @@ function recommendedHotkeys(
       return hotkey === undefined ? [] : [[task.id, hotkey] as const]
     }),
   )
+}
+
+function shownOpenTasks(open: readonly BoardTask[], layout: RowLayout): readonly BoardTask[] {
+  return layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, OPEN_SHOWN)
+}
+
+export function freeHotkeys({
+  list,
+  layout,
+  now,
+}: Pick<ForYouView, 'list' | 'layout' | 'now'>): readonly string[] {
+  const keyed = list.tasks
+    .filter(isForPerson)
+    .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
+  const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout)
+  const taken = keyed.filter(
+    (task) =>
+      shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),
+  )
+  return RECOMMENDED_HOTKEYS.slice(taken.length)
+}
+
+export function recommendedButton(
+  elements: PaneElements,
+  hotkey: string | undefined,
+  text: string,
+): { label: string; hotkey?: string; children: RenderElement[] } {
+  const { Text } = elements
+  const lead = hotkeyLead(hotkey)
+  const starred = `${RECOMMENDED_MARK} ${text}`
+  return {
+    label: `${lead}${starred}`,
+    ...hotkeyProp(hotkey),
+    children: [
+      ...(lead === '' ? [] : [Text({ children: lead })]),
+      Text({ color: RECOMMENDED_COLOR, children: starred }),
+    ],
+  }
 }
 
 function hotkeyLead(hotkey: string | undefined): string {
@@ -333,15 +365,7 @@ function optionRows(
     Button({
       key: `for-pick:${id}:${String(number)}`,
       label: shown(number, label),
-      ...(number === best
-        ? {
-            ...hotkeyProp(hotkey),
-            children: [
-              ...(lead === '' ? [] : [Text({ children: lead })]),
-              Text({ color: RECOMMENDED_COLOR, children: starred(label) }),
-            ],
-          }
-        : {}),
+      ...(number === best ? recommendedButton(elements, hotkey, label) : {}),
       onPress: () => {
         view.press.pick(task.id, number)
       },
@@ -1103,8 +1127,8 @@ export function drawForYou(elements: PaneElements, view: ForYouView): RenderElem
   const sent = asked.filter(
     (task) => task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task),
   )
-  const isAllOpenShown = view.layout.expanded.has(FOR_YOU_GROUP) || open.length <= OPEN_SHOWN
-  const shownOpen = isAllOpenShown ? open : open.slice(0, OPEN_SHOWN)
+  const shownOpen = shownOpenTasks(open, view.layout)
+  const isAllOpenShown = shownOpen.length === open.length
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shownOpen, view)
   const draw = (task: BoardTask) => drawTask(elements, task, idWidth, view, hotkeys.get(task.id))
