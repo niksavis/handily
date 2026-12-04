@@ -24,6 +24,7 @@ export type ClaudeSession = {
   pid: number
   attachId: string | undefined
   isBackground: boolean
+  hasDialog: boolean
   state: RunningState
   text: string
 }
@@ -52,6 +53,7 @@ function claudeSession(entry: unknown): ClaudeSession[] {
       pid: entry.pid,
       attachId: typeof entry.id === 'string' && ATTACH_ID.test(entry.id) ? entry.id : undefined,
       isBackground: entry.kind === 'background',
+      hasDialog: entry.status === 'waiting',
       state: stateOf(entry),
       text: textOf(entry.waitingFor),
     },

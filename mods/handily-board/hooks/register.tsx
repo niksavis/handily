@@ -1138,7 +1138,11 @@ function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
   const claude = read.claude ?? []
   const listed = needs?.kind === 'read' ? needs.sessions : []
   return {
-    sessions: waitingSessions(needs, ownId, claude, places),
+    sessions: waitingSessions(needs, ownId, claude, places).filter(
+      (one) =>
+        !sharedView.boards.some(({ id, tasks }) => id === one.id && tasks.length > 0) ||
+        claude.some(({ id, hasDialog }) => id === one.id && hasDialog),
+    ),
     running: runningSessions(claude, listed, sharedView.boards, ownId),
     note: isNeedsFault(needs) ? needsNote(needs) : null,
     isInHerdr,

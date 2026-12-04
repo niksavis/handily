@@ -455,6 +455,23 @@ describe('When a background session asks a question, its options show as a task 
   })
 
   test(
+    'a session with no dialog whose task is on the board is not listed as waiting too',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      putOther(seen, otherFile(now))
+      seen.needs = needs(waits(now, OTHER_ID, 'steerly', { text: 'your next message' }))
+      seen.claude = JSON.stringify([runs(OTHER_ID, 'steerly', 'background', 'idle')])
+      expect((await pane($, seen)).join('\n')).toContain(`${HEAD}  ◆ 1 open`)
+      seen.claude = JSON.stringify([runs(OTHER_ID, 'steerly', 'background', 'waiting')])
+      await seen.clock.advance(20_000)
+      expect((await pane($, seen)).join('\n')).toContain(`${HEAD}  ◆ 2 open`)
+    },
+  )
+
+  test(
     'an interactive session and a question that can approve an action keep the dialog',
     withWorkitems,
     async ($, on) => {
