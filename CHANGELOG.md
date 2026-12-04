@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.61.1 - 2026-12-04
+
+A press on a session goes to its open tab, and a working Codex or Copilot session reads as working.
+
+### Fixed
+
+- **A press on a session goes to its open Herdr tab.** The board opens a new tab only when no tab shows
+  the session. (handily-5pjhgz)
+- **A working Codex or Copilot session reads as working.** The board takes the state `working` from
+  steerly. A state that it does not know shows as `may wait`, and the row stays. (handily-2j978t)
+
 ## handily-board 0.61.0 - 2026-12-04
 
 The board shows the questions of background sessions with their options, and opens waiting dialogs.
