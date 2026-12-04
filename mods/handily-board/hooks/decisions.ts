@@ -1,4 +1,4 @@
-import type { BoardList, BoardTask } from '../types'
+import type { BoardList, BoardResult, BoardTask } from '../types'
 import { isAbsolutePath } from './usage-snapshot'
 
 export const DECISIONS_FOLDER = 'handily-board/decisions'
@@ -32,7 +32,7 @@ export type DecisionLine = {
   task: { id: number; title: string; options: readonly string[] }
   chose: { number: number; text: string }
   said: string | null
-  via: 'chat' | 'board'
+  via: 'chat' | 'board' | 'remote'
 }
 
 export type DecisionHost = {
@@ -140,8 +140,13 @@ export function decisionLine(task: BoardTask, session: DecisionSession): Decisio
     task: { id: task.id, title: task.title, options },
     chose: { number, text: result.text },
     said,
-    via: result.by === 'claude' ? 'chat' : 'board',
+    via: viaOf(result),
   }
+}
+
+function viaOf(result: BoardResult): DecisionLine['via'] {
+  if (result.isRemote === true) return 'remote'
+  return result.by === 'claude' ? 'chat' : 'board'
 }
 
 function lineKey(id: unknown, at: unknown): string {

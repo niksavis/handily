@@ -519,7 +519,7 @@ export function answersText(tasks: readonly BoardTask[]): string {
 
 export type ForYouReply = PersonReply & { rowNote?: string; settled?: BoardTask }
 
-export type Settle = { verb: BoardResultVerb; text: string | null; said?: string }
+export type Settle = { verb: BoardResultVerb; text: string | null; said?: string; isRemote?: true }
 
 export type SettleRefusal = { why: string; hint: string }
 
@@ -551,11 +551,13 @@ function settled(
     verb: settle.verb,
     text: settle.text,
     at: now,
-    isSent: false,
+    isSent: settle.isRemote === true,
     by: 'person',
     ...(settle.said === undefined ? {} : { said: settle.said }),
+    ...(settle.isRemote === true ? { isRemote: true, isFresh: true } : {}),
   }
-  const next = { ...withoutCopied(task), result }
+  const status = settle.isRemote === true ? ('completed' as const) : task.status
+  const next = { ...withoutCopied(task), status, result }
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
     value: { kind: 'set', task: next },
@@ -677,7 +679,7 @@ export async function personTask(host: TaskHost, id: number): Promise<BoardTask 
   return findTask(list, id)
 }
 
-function answerRefusal(name: string, text: string): string | undefined {
+export function answerRefusal(name: string, text: string): string | undefined {
   if (text === '') return `the ${name} is empty`
   switch (textFault(text.replaceAll('\n', ' '), MAX_ANSWER_LENGTH)) {
     case 'control':

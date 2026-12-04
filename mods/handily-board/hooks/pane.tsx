@@ -59,8 +59,7 @@ import {
   sendAnswer,
 } from './for-you'
 import { drawForYou } from './for-you-view'
-import type { SharedBoard } from './shared'
-import { drawShared } from './shared-view'
+import { type SharedPane, drawShared } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1125,7 +1124,7 @@ export async function drawPane(
   ui: PaneUi,
   work: PaneWork,
   findingsHost: FindingsHost,
-  shared: readonly SharedBoard[],
+  shared: SharedPane,
 ): Promise<RenderElement> {
   const { Box, Text } = elements
   const act = actor(ui)

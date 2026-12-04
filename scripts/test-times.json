@@ -11,6 +11,7 @@
   "handily-board/history.test.ts": 1729,
   "handily-board/machine.test.ts": 18209,
   "handily-board/parity.test.ts": 47780,
+  "handily-board/remote.test.ts": 1052,
   "handily-board/retry.test.ts": 9789,
   "handily-board/shared.test.ts": 898,
   "handily-filetree/agent-marks.test.ts": 7900,

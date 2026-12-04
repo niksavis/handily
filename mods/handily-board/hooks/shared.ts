@@ -2,6 +2,7 @@ import type { FsEntry } from 'claude-code'
 import type { BoardList, BoardTask, BoardTaskKind } from '../types'
 import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './decisions'
 import { isGoneError } from './liveness'
+import { needsOwnWindow } from './remote'
 import { isRecord } from './store'
 import { isForPerson } from './tasks'
 
@@ -32,6 +33,7 @@ export type SharedTask = {
   title: string
   options: readonly string[]
   askedAt: number | null
+  takesAnswer: boolean
 }
 
 export type SharedBoard = { id: string; name: string; tasks: readonly SharedTask[] }
@@ -79,6 +81,7 @@ function openTasks(list: BoardList): SharedTask[] {
       title: task.title,
       options: task.options ?? [],
       askedAt: task.askedAt ?? null,
+      takesAnswer: !needsOwnWindow(task),
     }))
 }
 
@@ -110,7 +113,11 @@ async function writeShared(
       session: id,
       name: keep.title ?? name,
       updated_at: now,
-      for_person: tasks.map(({ askedAt, ...task }) => ({ ...task, asked_at: askedAt })),
+      for_person: tasks.map(({ askedAt, takesAnswer, ...task }) => ({
+        ...task,
+        asked_at: askedAt,
+        takes_answer: takesAnswer,
+      })),
     }),
   )
   keep.text = text
@@ -149,6 +156,7 @@ function taskOf(value: unknown): SharedTask | undefined {
     title: cut(value.title, TEXT_AT_MOST),
     options: options.slice(0, OPTIONS_AT_MOST),
     askedAt: typeof askedAt === 'number' && Number.isFinite(askedAt) ? askedAt : null,
+    takesAnswer: value.takes_answer === true && value.title.length <= TEXT_AT_MOST,
   }
 }
 

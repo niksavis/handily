@@ -39,6 +39,7 @@ import {
   type SharedVariable,
   type ShareHost,
   readShared,
+  type SharedTask,
   shareKeep,
   shareTasks,
 } from './shared'
@@ -262,6 +263,17 @@ import {
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, refusedParts } from './replies'
+import {
+  REMOTE_PLUGIN,
+  type RemoteAnswer,
+  isRemoteText,
+  parseRemote,
+  remotePrompt,
+  remoteText,
+  settleRemote,
+  withRemoteBack,
+} from './remote'
+import { type SharedPane, sharedKey } from './shared-view'
 import {
   DUE_NOTE_CALLS,
   type KeepInput,
@@ -884,10 +896,17 @@ type SharedView = {
   boards: readonly SharedBoard[]
   at: number | undefined
   isReading: boolean
+  sentAt: Map<string, number>
 }
 
 const sharedKeep = shareKeep()
-const sharedView: SharedView = { timer: undefined, boards: [], at: undefined, isReading: false }
+const sharedView: SharedView = {
+  timer: undefined,
+  boards: [],
+  at: undefined,
+  isReading: false,
+  sentAt: new Map(),
+}
 
 function shareHost($: EngineInterface): ShareHost {
   return {
@@ -949,6 +968,80 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   } finally {
     sharedView.isReading = false
   }
+}
+
+async function sendRemote(
+  $: EngineInterface,
+  board: SharedBoard,
+  task: SharedTask,
+  answer: Pick<RemoteAnswer, 'verb' | 'text'>,
+): Promise<void> {
+  const refused = (why: string) => {
+    showGlyphToast($, refusedParts('Answer not sent', why))
+  }
+  if (answer.verb === 'answered' && (answer.text ?? '').trim() === '') {
+    refused('the answer is empty')
+    return
+  }
+  const key = sharedKey(board, task)
+  try {
+    const text = remoteText({ task: task.id, askedAt: task.askedAt, ...answer })
+    const sent = await $.session.send({ to: { sessionId: board.id }, text })
+    if (!sent.isDelivered) {
+      refused(withoutFinalPeriod(sent.reason))
+      return
+    }
+    sharedView.sentAt.set(key, await $.clock.now())
+    sharedView.at = undefined
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`handily-board: the answer was not sent: ${String(error)}`, { to: 'debug' })
+    refused('the other session did not take it')
+  }
+}
+
+function sharedPaneOf($: EngineInterface): SharedPane {
+  return {
+    boards: sharedView.boards,
+    sentAt: sharedView.sentAt,
+    send: (board, task, verb, text) => {
+      void sendRemote($, board, task, { verb, text })
+    },
+  }
+}
+
+async function tellRemote($: EngineInterface, task: BoardTask): Promise<void> {
+  let why = 'this session did not take the prompt'
+  try {
+    const entered = await $.prompt.submit({ text: remotePrompt(task) })
+    if (entered.drop === undefined) {
+      await keepDecisions($)
+      return
+    }
+    why = withoutFinalPeriod(entered.drop)
+  } catch (error) {
+    $.ui.log(`handily-board: the remote answer was not submitted: ${String(error)}`, {
+      to: 'debug',
+    })
+  }
+  await hostOf($).edit((list) => withRemoteBack(list, task))
+  showGlyphToast($, refusedParts('Remote answer not taken', why))
+}
+
+async function takeRemote($: EngineInterface, text: string): Promise<string> {
+  const answer = parseRemote(text)
+  if (answer === undefined) return 'the answer of another board is not readable'
+  const reply = await settleRemote(hostOf($), answer, await $.clock.now())
+  const { settled } = reply
+  if (settled === undefined) {
+    const parts = reply.toastParts ?? refusedParts('Remote answer refused', reply.rowNote ?? '')
+    showGlyphToast($, parts)
+    return `the answer of another board is refused: ${reply.text}`
+  }
+  $.clock.after(0, () => {
+    void tellRemote($, settled)
+  })
+  return `the board took the answer to task ${String(settled.id)}`
 }
 
 function hostOf($: EngineInterface): TaskHost {
@@ -2832,6 +2925,17 @@ export const register: Register = (on, options) => {
     return result
   })
 
+  on('session.receive', { origin: { kind: 'peer' } }, async ($, e, next) => {
+    const isOurs = 'plugin' in e.origin && e.origin.plugin === REMOTE_PLUGIN
+    if (e.agentId !== undefined || !isOurs || !isRemoteText(e.text)) return next(e)
+    try {
+      return { consumed: await takeRemote($, e.text) }
+    } catch (error) {
+      $.ui.log(`handily-board: the remote answer failed: ${String(error)}`, { to: 'debug' })
+      return { consumed: 'the answer of another board failed' }
+    }
+  })
+
   on('session.end', async ($, e, next) => {
     await $.state.set(AGENTS, [])
     steps.last.clear()
@@ -3470,7 +3574,7 @@ export const register: Register = (on, options) => {
       uiOf($, uiKeeps),
       work,
       findingsOf($),
-      sharedView.boards,
+      sharedPaneOf($),
     )
   })
 

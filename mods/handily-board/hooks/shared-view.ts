@@ -2,6 +2,7 @@ import type { RenderElement } from 'claude-code'
 import { elapsedText } from './activity'
 import { wrappedText } from './frame'
 import type { PaneElements } from './pane'
+import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
 import { escaped } from './tasks'
 import { fitted } from './width'
@@ -12,7 +13,76 @@ const INDENT = '  '
 
 type Row = { board: SharedBoard; task: SharedTask }
 
-function drawRow(elements: PaneElements, { board, task }: Row, now: number): RenderElement {
+export const SENT_FOR_MS = 30_000
+
+export type SharedPane = {
+  boards: readonly SharedBoard[]
+  sentAt: ReadonlyMap<string, number>
+  send: (board: SharedBoard, task: SharedTask, verb: RemoteVerb, text: string | null) => void
+}
+
+export function sharedKey(board: SharedBoard, task: SharedTask): string {
+  return `${board.id}:${String(task.id)}:${String(task.askedAt)}`
+}
+
+function answerRows(
+  elements: PaneElements,
+  { board, task }: Row,
+  pane: SharedPane,
+  name: string,
+  now: number,
+): RenderElement[] {
+  const { Box, Button, Input, Text } = elements
+  const key = sharedKey(board, task)
+  const sent = pane.sentAt.get(key)
+  const indented = (button: RenderElement) =>
+    Box({ flexDirection: 'row', children: [Text({ children: INDENT }), button] })
+  const here = (text: string) => [Text({ dimColor: true, children: `${INDENT}${text}` })]
+  if (sent !== undefined && now - sent < SENT_FOR_MS) return here(`sent, ${name} takes it now`)
+  if (!task.takesAnswer) return here(`answer in the session ${name}`)
+  switch (task.kind) {
+    case 'do':
+      return [
+        indented(
+          Button({
+            key: `shared-done:${key}`,
+            label: 'done',
+            onPress: () => {
+              pane.send(board, task, 'done', null)
+            },
+          }),
+        ),
+      ]
+    case 'decide':
+      return task.options.map((option, index) =>
+        indented(
+          Button({
+            key: `shared-pick:${key}:${String(index)}`,
+            label: escaped(option),
+            onPress: () => {
+              pane.send(board, task, 'chose', option)
+            },
+          }),
+        ),
+      )
+    case 'answer':
+      return Input
+        ? [
+            Input({
+              key: `shared-answer:${key}`,
+              placeholder: `Your answer to ${name}`,
+              submitLabel: 'Send',
+              onSubmit: (value) => {
+                pane.send(board, task, 'answered', value)
+              },
+            }),
+          ]
+        : here(`answer in the session ${name}`)
+  }
+}
+
+function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number): RenderElement {
+  const { board, task } = row
   const { Box, Text } = elements
   const { mark, color } = elements.signals.waitsForYou
   const room = Math.max(elements.bodyColumns - INDENT.length, 1)
@@ -36,21 +106,17 @@ function drawRow(elements: PaneElements, { board, task }: Row, now: number): Ren
         ],
       }),
       ...under(escaped(task.title), false),
-      ...(task.options.length === 0
+      ...(task.options.length === 0 || task.takesAnswer
         ? []
         : under(`options: ${task.options.map(escaped).join(' | ')}`, true)),
-      ...under(`answer in the session ${name}`, true),
+      ...answerRows(elements, row, pane, name, now),
     ],
   })
 }
 
-export function drawShared(
-  elements: PaneElements,
-  boards: readonly SharedBoard[],
-  now: number,
-): RenderElement[] {
+export function drawShared(elements: PaneElements, pane: SharedPane, now: number): RenderElement[] {
   const { Box, Text } = elements
-  const rows = boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
+  const rows = pane.boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
   if (rows.length === 0) return []
   const { mark, color } = elements.signals.waitsForYou
   const hidden = rows.length - ROWS_AT_MOST
@@ -64,7 +130,7 @@ export function drawShared(
         Text({ color, children: `${mark} ${String(rows.length)} open` }),
       ],
     }),
-    ...rows.slice(0, ROWS_AT_MOST).map((row) => drawRow(elements, row, now)),
+    ...rows.slice(0, ROWS_AT_MOST).map((row) => drawRow(elements, row, pane, now)),
     ...(hidden > 0
       ? [Text({ dimColor: true, children: `+${String(hidden)} more in other sessions` })]
       : []),

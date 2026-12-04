@@ -859,7 +859,18 @@ For you in other sessions  ◆ 1 open
   answer in the session steerly
 ```
 
-- The block is read-only. You answer a task in its own session.
+That task names a release, so it has no button.
+
+- You answer a task here with its button or its answer field. The answer goes to the session that
+  asked, and that session's board records it. The row then shows `sent, steerly takes it now` until
+  the other session has it.
+- The session that asked gets the answer as a message of the plugin, not as your own words. The
+  message says that it approves no action.
+- A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or
+  a setting has no button. Answer it in its own session. The board of that session refuses an answer
+  from another board for it.
+- An answer that can be an approval, such as `allow it`, is refused too.
+- Both sessions need this version of handily-board. A task of an older version is read-only.
 - The name is the title of the session, such as the one of `claude -n`, or else its folder. When
   two sessions have the same name, the first 4 characters of the session id follow it.
 - The board reads the tasks every 10 seconds while the tab is shown. It shows at most 10 tasks and

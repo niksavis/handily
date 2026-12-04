@@ -31,6 +31,7 @@ export type BoardResult = {
   note?: string
   said?: string
   ran?: BoardRan
+  isRemote?: true
 }
 
 export type BoardTask = {

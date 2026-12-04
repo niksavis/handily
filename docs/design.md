@@ -2477,7 +2477,7 @@ One line, version 1, one JSON object, with the keys in this order:
 | `task` | object | `id` number, `title` string, `options` strings |
 | `chose` | object | `number` from 1, `text` of the option |
 | `said` | string or null | the words of the person that `task_close` copied; null for a press |
-| `via` | string | `chat` for a `task_close` of Claude, `board` for a press |
+| `via` | string | `chat` for a `task_close` of Claude, `board` for a press, `remote` for a press on the board of another session |
 
 ```json
 {"v":1,"at":"2026-11-29T19:30:00.000Z","session":"app","sessionId":"a1b2c3d4-0000-4000-8000-000000000001","cwd":"/work/app","transcript":"/home/someone/.claude/projects/app/a1b2.jsonl","task":{"id":1,"title":"Push tag v0.1?","options":["push","wait"]},"chose":{"number":1,"text":"push"},"said":null,"via":"board"}
@@ -2488,7 +2488,7 @@ A new key keeps version 1. A changed or removed key raises `v`.
 #### Open tasks of other sessions (handily-rsqa0k)
 
 The Orchestrator accepted the design on 2026-12-04 in two deliveries. This is delivery 1, read-only.
-Delivery 2, the answers, is handily-s84gjh.
+Delivery 2, the answers, is below.
 
 - **File.** `hooks/shared.ts` writes `<session id>.json` in the folder of `HANDILY_BOARDS_DIR`, else
   `handily-board/boards` of the state folder, by the folder rule of the decisions file. One session
@@ -2496,9 +2496,24 @@ Delivery 2, the answers, is handily-s84gjh.
   milliseconds.
 - **When.** After each change of the list, and every 60 seconds while a task is open. The end of the
   session writes an empty list. A reader drops a file older than 3 minutes.
-- **Trust.** Every program of this user can write such a file. So the block only shows text, escaped,
-  and it has no button.
+- **Trust.** Every program of this user can write such a file. So the block shows the
+  text escaped, and a button only where the file says `takes_answer`.
 - **Name.** `session_title` of the classic hooks, else the last folder of the session path.
+
+Delivery 2 (handily-s84gjh) adds the answers. Measured on 2026-12-04 on Claude Code 2.1.336:
+`session.send` reaches the `session.receive` hook of an idle, a working and a plan mode session in
+about 0.2 s, and a consumed message is not shown to the model.
+
+- **Path.** A button calls `$.session.send` with one line of JSON to the session id. The hook of
+  the board there takes it, checks it and consumes it.
+- **Who.** `origin.plugin` is a claim of the sender, so it is no proof. An answer that a model wrote
+  has no plugin name and is not an answer. Any program of the same user can still forge one.
+- **So an answer approves nothing.** Claude gets it as a plugin message, never with `asUser`, and
+  the message says so. `hooks/remote.ts` refuses a task that names a push, a tag, a release, a delete,
+  a permission, an approval, a goal, a rule or a setting. It refuses an answer text with such a
+  word too. The decisions file has `via: "remote"`.
+- **One check.** Only the board that asked decides. It writes `takes_answer` in its board file, so
+  another board shows no button for such a task. A task with no such field is read-only.
 
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 
