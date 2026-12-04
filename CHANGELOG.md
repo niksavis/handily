@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.58.0 - 2026-12-04
+
+A task tool answers with one short line, not with the whole board.
+
+### Changed
+
+- **A task tool answers with one short line.** `task_add`, `task_update`, `task_move`,
+  `task_assign`, `task_close` and `task_keep_open` returned the whole board on each call. Now they
+  return the changed task and the count of open tasks for you. `task_list` still returns the whole
+  board. (handily-7bxy56)
+
 ## handily-board 0.57.2 - 2026-12-04
 
 A session of an agent with a tools line starts sooner.
