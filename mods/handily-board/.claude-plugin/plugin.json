@@ -29,6 +29,13 @@
       "options": ["on", "off"],
       "default": "on"
     },
+    "questions": {
+      "type": "string",
+      "title": "Questions of a background session",
+      "description": "board: a question of a background session becomes a task on the board, with its options as buttons, when you did not type in that session. dialog: the question always opens its dialog.",
+      "options": ["board", "dialog"],
+      "default": "board"
+    },
     "store": {
       "type": "string",
       "title": "Session store",

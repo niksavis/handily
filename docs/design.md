@@ -2534,6 +2534,12 @@ steerly reports as `waiting`, and a press opens it.
   that process below its own process id, never by name alone.
 - **Another window.** `claude attach` opens background sessions only. For another session the row
   names the Herdr tab, else the terminal device.
+- **Questions as tasks.** The person found no options on the board for a question dialog. So a
+  `tool.call` hook refuses `AskUserQuestion` in a background session and makes a decide task
+  (`hooks/question.ts`). The answer uses the path of handily-s84gjh and approves nothing. A question
+  that can approve an action keeps its dialog. `claude agents --json` tells a background session. The
+  prompt origin cannot, because the launch prompt of `claude --bg` reads as typed. So the first
+  prompt does not count as typed.
 - **Fallback.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
   `hooks/waiting.ts` creates a tab with the session name in the variable `HANDILY_ATTACH` and runs
   one fixed line there. The name is never part of shell text. A name that steerly refuses gets no

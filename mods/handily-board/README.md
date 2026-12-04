@@ -924,6 +924,20 @@ For you in other sessions  ◆ 1 open
   the block at the next read.
 - With no steerly, the block shows only the tasks.
 
+### Questions of background sessions
+
+When a background session asks a question and you did not type in it, its board makes a task for you
+instead of a dialog. The task shows on every board with the question and its options as buttons. One
+press answers it, and the session gets the answer as a message.
+
+- This needs another session that runs in a terminal window, and the board of this version in the
+  session that asks.
+- These questions keep their dialog: one that can approve an action, such as a push or a delete, one
+  with several answers, one longer than 200 characters, and one of a subagent.
+- A session where you typed the last prompt keeps its dialog too.
+- The task shows the question and the option names, not the option descriptions.
+- Set `questions` to `dialog` in `/config` to keep every dialog.
+
 ### Other sessions in the Agents part
 
 Under the agents, the board lists the other running sessions of this machine. A capture from the

@@ -160,6 +160,7 @@ export type World = {
   claude: string | undefined
   herdrPane: string | undefined
   herdr: (readonly string[])[]
+  herdrAgents: readonly unknown[]
   attach: ((argv: readonly string[]) => Promise<number>) | undefined
   processes: string
   killed: string[]
@@ -261,6 +262,7 @@ export function world(on: On, options: WorldOptions = {}): World {
     claude: undefined,
     herdrPane: undefined,
     herdr: [],
+    herdrAgents: [],
     attach: undefined,
     processes: '',
     killed: [],
@@ -296,6 +298,10 @@ export function world(on: On, options: WorldOptions = {}): World {
       return state.claude === undefined ? { deny: 'ENOENT: no claude' } : done(state.claude)
     }
     if (program !== 'herdr') return next(e)
+    if (e.argv[2] === 'list') {
+      const tabs = [{ tab_id: 'w1:t4', label: 'docs' }]
+      return done(JSON.stringify({ result: { agents: state.herdrAgents, tabs } }))
+    }
     state.herdr.push(e.argv)
     return done(
       JSON.stringify({ result: { root_pane: { pane_id: 'w1:p2' }, tab: { tab_id: 'w1:t2' } } }),

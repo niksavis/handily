@@ -197,7 +197,7 @@ import {
   noteTurnStart,
   waitingStatusText,
 } from './background'
-import { ENGINE_ORIGIN, askedQuestion, settledCallId } from './waits'
+import { ENGINE_ORIGIN, QUESTION_TOOL, askedQuestion, settledCallId } from './waits'
 import { type PaneWork, agentsOpener, drawGlance, drawPane } from './pane'
 import {
   PLAN_TOOL,
@@ -265,6 +265,7 @@ import {
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
+import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, readPlaces } from './attach'
 import { type ClaudeSession, readClaude, runningSessions } from './running'
 import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
@@ -1052,6 +1053,14 @@ async function copyAttach(
     showGlyphToast($, COPY_FAILED)
     return false
   }
+}
+
+async function isAway($: EngineInterface): Promise<boolean> {
+  const { run, home, debug } = sessionsHost($)
+  const listed = (await readClaude({ run, home, debug })) ?? []
+  const ownId = await $.session.id()
+  const isBackground = listed.some((one) => one.id === ownId && one.isBackground)
+  return isBackground && listed.some((one) => one.id !== ownId && !one.isBackground)
 }
 
 async function openWaiting(
@@ -2895,6 +2904,8 @@ async function noteBackgroundStop(
 export const register: Register = (on, options) => {
   const mode = boardMode(options)
   const band = bandSetting(options)
+  const questions = questionPlace(options)
+  const front = { prompts: 0, isTyped: false }
   const redraw: Redraw = {
     timer: undefined,
     bandTimer: undefined,
@@ -3195,7 +3206,11 @@ export const register: Register = (on, options) => {
         throw error
       }
       if (entered.drop !== undefined) putBack()
-      if (entered.drop === undefined) await notePrompt($, log, e)
+      if (entered.drop === undefined) {
+        front.isTyped = isPersonPrompt(e) && front.prompts > 0
+        front.prompts += 1
+        await notePrompt($, log, e)
+      }
       if (entered.drop === undefined) await keepDecisions($)
       if (entered.drop === undefined && isPersonPrompt(e)) await clearBandEnds($, 'isAnswerSeen')
       if (entered.drop === undefined) {
@@ -3352,6 +3367,18 @@ export const register: Register = (on, options) => {
     noteEvent($, log, at, { kind: 'spawn', agentId: spawned.agentId, detail: e.description })
     if (e.parentAgentId === undefined) await noteVitals($, vitals, withTurnSpawn)
     return spawned
+  }).catch((_$, e, next) => next(e))
+
+  on('tool.call', { tool: QUESTION_TOOL }, async ($, e, next) => {
+    const isOther = e.agentId !== undefined || next.origin.plugin !== ENGINE_ORIGIN
+    if (questions === 'dialog' || isOther || front.isTyped) return next(e)
+    const asked = questionTasks(e.questions)
+    if (asked === undefined || !(await isAway($))) return next(e)
+    const now = await $.clock.now()
+    const tasks = await hostOf($).edit((list) => assignQuestions(list, asked, now))
+    if (tasks === undefined) return next(e)
+    asks.push(...tasks)
+    return { deny: questionText(tasks) }
   }).catch((_$, e, next) => next(e))
 
   on('tool.call', { tool: TOOL_ADD }, async ($, e) =>

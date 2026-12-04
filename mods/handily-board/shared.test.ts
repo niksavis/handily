@@ -404,6 +404,66 @@ describe('When a background session waits, a press opens its own dialog over the
       const text = (await pane($, seen)).join('\n')
       expect(text).toContain('open in the terminal pts/7')
       expect(text).not.toContain('6: open front')
+      seen.herdrPane = 'w1:p1'
+      seen.herdrAgents = [{ agent_session: { value: 's-1' }, tab_id: 'w1:t4' }]
+      await seen.clock.advance(20_000)
+      expect((await pane($, seen)).join('\n')).toContain('open in the Herdr tab docs')
+    },
+  )
+})
+
+const QUESTION = {
+  tool: 'AskUserQuestion' as const,
+  questions: [
+    {
+      question: 'Apple or cherry?',
+      header: 'Fruit',
+      multiSelect: false,
+      options: [
+        { label: 'Apple (Recommended)', description: 'A tree fruit.' },
+        { label: 'Cherry', description: 'A stone fruit.' },
+      ],
+    },
+  ],
+}
+
+describe('When a background session asks a question, its options show as a task on the other board', () => {
+  async function ask($: Parameters<typeof mountTab>[0], seen: World, kind: string, text: string) {
+    seen.needs = needs()
+    seen.claude = JSON.stringify([
+      runs(OWN_SESSION_ID, 'me', kind, 'busy'),
+      runs(OTHER_ID, 'front', 'interactive', 'idle'),
+    ])
+    const questions = QUESTION.questions.map((one) => ({ ...one, question: text }))
+    return $.tool.call({ ...QUESTION, questions })
+  }
+
+  test('the task holds the question and both options', withWorkitems, async ($, on) => {
+    const seen = sharedWorld(on)
+    await start($)
+    const answer = await ask($, seen, 'background', 'Apple or cherry?')
+    expect(answer.deny).toContain('task 1')
+    const shared = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+    expect(shared?.tasks).toMatchObject([
+      {
+        title: 'Apple or cherry?',
+        options: ['Apple', 'Cherry'],
+        recommended: 1,
+        takesAnswer: true,
+      },
+    ])
+  })
+
+  test(
+    'an interactive session and a question that can approve an action keep the dialog',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const front = await ask($, seen, 'interactive', 'Apple or cherry?')
+      const approval = await ask($, seen, 'background', 'Push the branch?')
+      expect([front.deny, approval.deny]).toEqual([undefined, undefined])
+      expect(seen.files.has(OWN_FILE)).toBe(false)
     },
   )
 })

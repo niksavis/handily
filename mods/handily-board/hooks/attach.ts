@@ -5,7 +5,7 @@ import { isRecord } from './store'
 
 export const ATTACH_CHECK_MS = 1_000
 const RUN_TIMEOUT_MS = 10_000
-const PROCESS_ARGV = ['ps', '-ewwo', 'pid=,ppid=,args='] as const
+const PROCESS_ARGV = ['ps', '-eww', '-o', 'pid=', '-o', 'ppid=', '-o', 'args='] as const
 const IN_TERMINAL: ProcessRunInit & { terminal: true } = { terminal: true }
 const PROCESS_LINE = /^\s*(\d+)\s+(\d+)\s+(.*)$/u
 const LABEL_AT_MOST = 40
