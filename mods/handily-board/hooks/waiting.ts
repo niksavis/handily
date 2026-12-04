@@ -1,6 +1,7 @@
 import type { ProcessRunInit, ProcessRunResult } from 'claude-code'
 import type { NeedsOutcome, NeedsSession } from './steerly'
 import { isRecord } from './store'
+import type { ClaudeSession } from './running'
 
 export const ATTACH_VARIABLE = 'HANDILY_ATTACH'
 export const ATTACH_LINE = `steerly attach -- "$${ATTACH_VARIABLE}" && exit`
@@ -14,19 +15,32 @@ export type HerdrHost = {
   debug: (line: string) => void
 }
 
-export type Attachable = Pick<NeedsSession, 'tool' | 'name'>
+export type Attachable = Pick<NeedsSession, 'tool' | 'id' | 'name'> & {
+  attachId?: string | undefined
+}
 
-export type WaitingSession = NeedsSession & { isAttachable: boolean }
+export type WaitingSession = NeedsSession & {
+  isAttachable: boolean
+  attachId: string | undefined
+  place: string | undefined
+}
 
 export function waitingSessions(
   outcome: NeedsOutcome | undefined,
   ownId: string,
-  foreground: ReadonlySet<string>,
+  claude: readonly ClaudeSession[],
+  places: Readonly<Record<string, string>>,
 ): readonly WaitingSession[] {
   if (outcome?.kind !== 'read') return []
   return outcome.sessions
     .filter((one) => one.state === 'waiting' && one.id !== ownId)
-    .map((one) => ({ ...one, isAttachable: canAttach(one) && !foreground.has(one.id) }))
+    .map((one) => {
+      const known = one.tool === 'claude' ? claude.find(({ id }) => id === one.id) : undefined
+      const attachId = known?.isBackground === true ? known.attachId : undefined
+      const isAttachable =
+        attachId !== undefined || (canAttach(one) && known?.isBackground !== false)
+      return { ...one, isAttachable, attachId, place: places[one.id] }
+    })
 }
 
 export function isNeedsFault(outcome: NeedsOutcome | undefined): boolean {
@@ -37,12 +51,14 @@ export function waitingKey(session: NeedsSession): string {
   return `waits:${session.tool}:${session.id}:${session.name}:${String(session.since)}`
 }
 
-export function canAttach(session: Attachable): boolean {
+export function canAttach(session: Pick<NeedsSession, 'tool' | 'name'>): boolean {
   return session.tool === 'claude' && ATTACH_NAME.test(session.name)
 }
 
 export function attachCommand(session: Attachable): string {
-  return `steerly attach ${session.name}`
+  return session.attachId === undefined
+    ? `steerly attach ${session.name}`
+    : `claude attach ${session.attachId}`
 }
 
 function idOf(value: unknown, field: string): string | undefined {

@@ -172,10 +172,13 @@ function drawWaiting(
   const age = session.since === null ? '?' : elapsedText(Math.max(now - session.since, 0))
   const opened = pane.waiting.opened.get(key)
   const hotkey = pane.hotkeys.get(key)
-  const label = pane.waiting.isInHerdr ? `open ${name}` : `copy ${attachCommand(session)}`
+  const isHere = session.attachId !== undefined && elements.surface === 'terminal'
+  const isOpened = isHere || pane.waiting.isInHerdr
+  const label = isOpened ? `open ${name}` : `copy ${attachCommand(session)}`
   const dim = (text: string) => Text({ dimColor: true, children: `${INDENT}${text}` })
   const action = () => {
-    if (!session.isAttachable) return dim(`answer in the session ${name}`)
+    if (!session.isAttachable)
+      return dim(escaped(session.place ?? `answer in the session ${session.name || session.tool}`))
     if (opened !== undefined && now - opened.at < SENT_FOR_MS) return dim(opened.text)
     return Box({
       flexDirection: 'row',

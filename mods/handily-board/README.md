@@ -907,14 +907,19 @@ For you in other sessions  ◆ 1 open
   [ 6: open lane-a ]
 ```
 
-- Press the button, or its key `6` to `9`, to open the session. When the board runs inside
-  [Herdr](https://herdr.dev), it opens a new Herdr tab with `steerly attach` for that session, and
-  you answer there. The tab closes when you leave the session.
-- The board never answers a permission prompt. It starts a program only when you press.
-- Outside Herdr the button copies the `steerly attach` command. Run it in a terminal.
-- steerly attaches only to background sessions of Claude Code. Another session has no button. Answer
-  it in its own window.
-- A session of Codex or Copilot has no button. Nor has a session with a name that steerly refuses.
+- Click the button, or press its key `6` to `9`, to open the session over the board. You see its real
+  question or permission prompt and answer it there. This needs a recent Claude Code; 2.1.336 is
+  tested.
+- About 1 to 3 seconds after your answer, the board comes back by itself. The next waiting session
+  has its own key. Ctrl+Z brings the board back without an answer.
+- The board never answers a question dialog or a permission prompt. It starts a program only when
+  you press.
+- When Claude Code cannot open the session here, such as in the desktop app, the button opens a new
+  [Herdr](https://herdr.dev) tab with `steerly attach`. Outside Herdr it
+  copies a command to run in a terminal.
+- Only background sessions of Claude Code can be opened. For a session in another window, the row
+  names its Herdr tab or its terminal, such as `open in the terminal pts/7`. Answer it there.
+- A session of Codex or Copilot has no button.
 - The board asks steerly every 15 seconds while the tab is shown. A session that you answered leaves
   the block at the next read.
 - With no steerly, the block shows only the tasks.
@@ -935,9 +940,9 @@ Other sessions  3 open
   and Copilot. The board reads it every 15 seconds while the tab is shown.
 - A row shows the name, the state and what the session does: the task in progress on its board, the
   reason why it waits, or its last line. The task needs this version of handily-board in that session.
-- Click a background session, or press Tab to reach it and Enter, to open it in a new Herdr tab, as
-  in the block above. The digit keys stay with the sessions that wait for you. A session of another
-  kind has no button.
+- Click a background session, or press Tab to reach it and Enter, to open it in a new Herdr tab. A
+  session that waits for you opens over the board, as in the block above. The digit keys stay with
+  the sessions that wait for you. A session of another kind has no button.
 - The list shows 12 sessions, the waiting ones first, and counts the rest.
 
 ### The decisions file

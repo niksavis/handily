@@ -160,6 +160,9 @@ export type World = {
   claude: string | undefined
   herdrPane: string | undefined
   herdr: (readonly string[])[]
+  attach: ((argv: readonly string[]) => Promise<number>) | undefined
+  processes: string
+  killed: string[]
 }
 
 export const TEST_SNAPSHOT_DIR = '/test-state/usage-snapshots'
@@ -258,21 +261,36 @@ export function world(on: On, options: WorldOptions = {}): World {
     claude: undefined,
     herdrPane: undefined,
     herdr: [],
+    attach: undefined,
+    processes: '',
+    killed: [],
   }
   snapshotWorld(on, state, options.snapshot ?? {})
-  on('process.run', (_$, e, next) => {
-    const [program] = e.argv
-    const done = (stdout: string) => ({
+  on('process.run', async (_$, e, next) => {
+    const [program, verb] = e.argv
+    const done = (stdout: string, exitCode = 0) => ({
       value: {
         stdout,
         stderr: '',
-        exitCode: 0,
+        exitCode,
         isStdoutTruncated: false,
         isStderrTruncated: false,
       },
     })
     if (program === 'steerly') {
       return state.needs === undefined ? { deny: 'ENOENT: no steerly' } : done(state.needs)
+    }
+    if (program === 'claude' && verb === 'attach') {
+      return state.attach === undefined
+        ? { deny: 'no terminal here' }
+        : done('', await state.attach(e.argv))
+    }
+    if (program === 'ps') {
+      return done(e.argv.includes('tty=') ? 'pts/7\n' : state.processes)
+    }
+    if (program === 'kill') {
+      state.killed.push(e.argv.slice(1).join(' '))
+      return done('')
     }
     if (program === 'claude') {
       return state.claude === undefined ? { deny: 'ENOENT: no claude' } : done(state.claude)

@@ -15,6 +15,7 @@ import {
   world,
   type World,
 } from './fixtures/board-kit'
+import { attachPid } from './hooks/attach'
 import { SHARED_FOR_MS, parseShared } from './hooks/shared'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
@@ -318,4 +319,91 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
     const text = seen.files.get(OWN_FILE) ?? ''
     expect(parseShared(OWN_SESSION_ID, text, seen.clock.now())?.doing).toBe('Fix the parser')
   })
+})
+
+describe('When a background session waits, a press opens its own dialog over the board', () => {
+  test('the attach process is found below the shell that started it, and no other one', () => {
+    const line = 'sh claude attach aaaa1111'
+    const listed = [
+      ' 10 1 claude',
+      ` 20 10 /bin/sh -c x ${line}`,
+      ' 21 20 claude attach aaaa1111',
+      ' 30 1 claude attach aaaa1111',
+      ' 40 10 claude attach bbbb2222',
+    ].join('\n')
+    expect(attachPid(listed, '10', 'aaaa1111')).toBe('21')
+    expect(attachPid(listed, '99', 'aaaa1111')).toBeUndefined()
+  })
+
+  test(
+    'with two waiting sessions the board returns by itself after each answer',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      on('process.hookEnv', () => ({ value: { CLAUDE_PID: '10' } }))
+      await start($)
+      const now = seen.clock.now()
+      const state = new Map([
+        ['s-1', 'waiting'],
+        ['s-2', 'waiting'],
+      ])
+      const list = () => {
+        seen.claude = JSON.stringify(
+          [...state].map(([id, status]) => ({
+            ...runs(id, id === 's-1' ? 'lane-a' : 'lane-b', 'background', status),
+            id: `${id}-attach`,
+          })),
+        )
+      }
+      list()
+      seen.needs = needs(waits(now, 's-1', 'lane-a'), waits(now, 's-2', 'lane-b'))
+      const text = (await pane($, seen)).join('\n')
+      expect(text).toContain('6: open lane-a')
+      expect(text).toContain('7: open lane-b')
+      const opened: string[] = []
+      for (const [id, name] of [
+        ['s-1', 'lane-a'],
+        ['s-2', 'lane-b'],
+      ] as const) {
+        seen.processes = ` 10 1 claude\n 21 10 claude attach ${id}-attach\n`
+        let close: (code: number) => void = () => undefined
+        seen.attach = (argv) => {
+          opened.push(argv.join(' '))
+          return new Promise((resolve) => {
+            close = resolve
+          })
+        }
+        const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
+        await ui.press({ key: `waits:claude:${id}:${name}:${String(now - 120_000)}` })
+        await seen.clock.advance(1_000)
+        expect(seen.killed).toHaveLength(opened.length - 1)
+        state.set(id, 'busy')
+        list()
+        await seen.clock.advance(1_000)
+        await seen.clock.settle()
+        expect(seen.killed).toHaveLength(opened.length)
+        close(143)
+        await seen.clock.settle()
+        await ui.unmount()
+      }
+      expect(opened).toEqual(['claude attach s-1-attach', 'claude attach s-2-attach'])
+      expect(seen.killed).toEqual(['-TERM 21', '-TERM 21'])
+      expect(seen.herdr).toEqual([])
+    },
+  )
+
+  test(
+    'a session in another terminal has no button, and the row says where it is open',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      seen.claude = JSON.stringify([runs('s-1', 'front', 'interactive', 'waiting')])
+      seen.needs = needs(waits(now, 's-1', 'front'))
+      const text = (await pane($, seen)).join('\n')
+      expect(text).toContain('open in the terminal pts/7')
+      expect(text).not.toContain('6: open front')
+    },
+  )
 })

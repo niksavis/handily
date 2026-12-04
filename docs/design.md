@@ -2525,7 +2525,16 @@ steerly reports as `waiting`, and a press opens it.
 
 - **No answer.** The board never answers a permission prompt and sends no key to another session. It
   starts a program only on a press.
-- **Open.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
+- **Open over the board (handily-6pancn).** `hooks/attach.ts` runs `claude attach` with
+  `terminal: true`. So the person answers in the real dialog. A remote answer by message was refused,
+  because any program of the user can forge it. Measured on 2.1.336: the board keeps working
+  meanwhile.
+- **Return.** `claude attach` does not end after an answer. So the board reads `claude agents --json`
+  each second. When the session waits no more, it ends the attach process that it started. It finds
+  that process below its own process id, never by name alone.
+- **Another window.** `claude attach` opens background sessions only. For another session the row
+  names the Herdr tab, else the terminal device.
+- **Fallback.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
   `hooks/waiting.ts` creates a tab with the session name in the variable `HANDILY_ATTACH` and runs
   one fixed line there. The name is never part of shell text. A name that steerly refuses gets no
   button.

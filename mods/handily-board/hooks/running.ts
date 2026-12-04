@@ -6,10 +6,12 @@ import { canAttach } from './waiting'
 export const AGENTS_ARGV = ['claude', 'agents', '--json'] as const
 const AGENTS_TIMEOUT_MS = 10_000
 const TEXT_AT_MOST = 200
+const ATTACH_ID = /^[A-Za-z0-9][\w-]{0,63}$/u
 
 export type RunningState = 'waiting' | 'working' | 'unknown' | 'idle'
 
 export type RunningSession = Pick<NeedsSession, 'tool' | 'id' | 'name'> & {
+  attachId?: string | undefined
   key: string
   state: RunningState
   text: string
@@ -19,6 +21,8 @@ export type RunningSession = Pick<NeedsSession, 'tool' | 'id' | 'name'> & {
 export type ClaudeSession = {
   id: string
   name: string
+  pid: number
+  attachId: string | undefined
   isBackground: boolean
   state: RunningState
   text: string
@@ -45,6 +49,8 @@ function claudeSession(entry: unknown): ClaudeSession[] {
     {
       id,
       name: name === '' ? id : name,
+      pid: entry.pid,
+      attachId: typeof entry.id === 'string' && ATTACH_ID.test(entry.id) ? entry.id : undefined,
       isBackground: entry.kind === 'background',
       state: stateOf(entry),
       text: textOf(entry.waitingFor),
@@ -81,8 +87,11 @@ export function runningSessions(
       const text = current === undefined || current === null ? (last.get(one.id) ?? '') : current
       const { id, name, state } = one
       const tool = 'claude'
-      const isAttachable = one.isBackground && canAttach({ tool, name })
-      return { key: `runs:claude:${id}`, tool, id, name, state, text, isAttachable }
+      const isAttachable =
+        one.isBackground &&
+        (canAttach({ tool, name }) || (state === 'waiting' && one.attachId !== undefined))
+      const attachId = one.isBackground && state === 'waiting' ? one.attachId : undefined
+      return { key: `runs:claude:${id}`, tool, id, name, state, text, isAttachable, attachId }
     })
   const ofOthers = needs.flatMap((one, index): RunningSession[] => {
     const { tool, id, name, state, text } = one

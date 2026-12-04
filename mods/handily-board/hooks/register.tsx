@@ -265,6 +265,7 @@ import {
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
+import { answerHere, readPlaces } from './attach'
 import { type ClaudeSession, readClaude, runningSessions } from './running'
 import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
 import {
@@ -907,6 +908,7 @@ async function keepDecisions($: EngineInterface): Promise<void> {
 type WaitingRead = {
   needs: NeedsOutcome | undefined
   claude: readonly ClaudeSession[] | null
+  places: Readonly<Record<string, string>>
   isInHerdr: boolean
   ownId: string
 }
@@ -937,7 +939,7 @@ const sharedView: SharedView = {
   waits: {
     at: undefined,
     isReading: false,
-    read: { needs: undefined, claude: null, isInHerdr: false, ownId: '' },
+    read: { needs: undefined, claude: null, places: {}, isInHerdr: false, ownId: '' },
     opened: new Map(),
   },
 }
@@ -1013,12 +1015,9 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
       readNeeds({ run, home, debug }),
       readClaude({ run, home, debug }),
     ])
-    const read = {
-      needs,
-      claude,
-      ownId: await $.session.id(),
-      isInHerdr: (await $.env.get('HERDR_PANE_ID')) !== undefined,
-    }
+    const isInHerdr = (await $.env.get('HERDR_PANE_ID')) !== undefined
+    const places = await readPlaces({ run, debug }, claude ?? [], isInHerdr)
+    const read = { needs, claude, places, ownId: await $.session.id(), isInHerdr }
     const isChanged = JSON.stringify(read) !== JSON.stringify(waits.read)
     waits.read = read
     if (isChanged) $.ui.invalidate('ui.render')
@@ -1067,9 +1066,20 @@ async function openWaiting(
     opened.set(key, { at, text })
     $.ui.invalidate('ui.render')
   }
-  const { run, debug } = sessionsHost($)
+  const { run, home, every, debug } = sessionsHost($)
   const pane = () => $.env.get('HERDR_PANE_ID')
   note('opening')
+  const { id, attachId } = session
+  if (surface === 'terminal' && attachId !== undefined) {
+    const ownPid = async () => (await $.process.hookEnv()).CLAUDE_PID
+    const host = { run, home, every, ownPid, debug }
+    if (await answerHere(host, { id, attachId })) {
+      opened.delete(key)
+      await refreshWaiting($)
+      $.ui.invalidate('ui.render')
+      return
+    }
+  }
   if (await openInHerdr({ run, debug, pane }, session)) {
     note('opened in a new Herdr tab')
   } else if (await copyAttach($, session, surface)) {
@@ -1115,12 +1125,11 @@ async function sendRemote(
 }
 
 function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
-  const { needs, isInHerdr, ownId } = read
+  const { needs, places, isInHerdr, ownId } = read
   const claude = read.claude ?? []
-  const foreground = new Set(claude.filter((one) => !one.isBackground).map((one) => one.id))
   const listed = needs?.kind === 'read' ? needs.sessions : []
   return {
-    sessions: waitingSessions(needs, ownId, foreground),
+    sessions: waitingSessions(needs, ownId, claude, places),
     running: runningSessions(claude, listed, sharedView.boards, ownId),
     note: isNeedsFault(needs) ? needsNote(needs) : null,
     isInHerdr,
