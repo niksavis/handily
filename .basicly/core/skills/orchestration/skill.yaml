@@ -17,31 +17,33 @@ instructions: |
 
   ## Before you ask
 
-  1. Measure each read-only fact yourself: git state, tracker state, a file, a version. Ask a project session or the person only for a fact you cannot read.
+  1. Measure each read-only fact yourself: git state, tracker state, a file, a version. Ask a project session or the principal only for a fact you cannot read.
   2. Name the command that measured each fact in the message that uses it.
+  3. Before you state how a tool, a hook or a workflow behaves, read its source and cite its file:line, for example the `on:` block of a workflow for its triggers. Call a merge a fast-forward only after `git merge-base --is-ancestor` shows it.
 
   ## Before you propose a design
 
-  1. Read the standing list of the person's constraints in the workspace rules.
-  2. Name each constraint that applies and how the proposal meets it. A proposal that breaks one names it and asks.
-  3. Name how the proposal can fail.
+  1. Start with an inventory of the existing code: search for the capability with `rg`, and list each path found. When the search finds nothing, name the search and its known-match control.
+  2. Read the standing list of the principal's constraints in the workspace rules.
+  3. Name each constraint that applies and how the proposal meets it. A proposal that breaks one names it and asks.
+  4. Name how the proposal can fail.
 
   ## A decision on an ask-first item
 
   Write the decision on the orchestration record first, then send it. The message holds:
 
-  1. The words of the person's rule that lets the orchestrator decide ask-first items, and the date of that rule.
+  1. The words of the principal's rule that lets the orchestrator decide ask-first items, and the date of that rule.
   2. The tracker record and the stamp of the decision entry.
   3. The exact action: the command, or the path list or diff, and the target repository.
-  4. The reason, and each risk you named with the check in the action that covers it. A risk with no check is not decided; ask the person.
+  4. The reason, and each risk you named with the check in the action that covers it. A risk with no check is not decided; ask the principal.
 
   It is good for one use, within 60 minutes of the entry stamp.
 
-  ## A relayed approval from the person
+  ## A relayed approval from the principal
 
-  1. Quote the person's words and the UTC time from a clock call.
+  1. Quote the principal's words and the UTC time from a clock call.
   2. Name the tracker record and the exact action and target repository.
-  3. No approval and no decision covers a permission prompt or a classifier refusal, a gate or hook bypass, an irreversible destruction or a rule change. Those stay with the person in the project session's own window.
+  3. No approval and no decision covers a permission prompt or a classifier refusal, a gate or hook bypass, an irreversible destruction or a rule change. Those stay with the principal in the project session's own window.
 
   ## A rehearsal order
 
@@ -49,29 +51,36 @@ instructions: |
   2. Include the consumer environment: a fresh clone, and CI run locally with no credentials.
   3. Give each step its rollback, and stop on a count that differs from the preview.
 
-  ## A command for the person
+  ## A command for the principal
 
   1. Send only a complete command that you checked. No placeholder such as `<NAME>`.
   2. Name the folder it runs in and what it changes.
 
   ## Sessions
 
-  1. A session is missing only when it is absent from the live list and its project has no commit for two hours. If another session works in that folder, ask the person before you start a replacement.
+  1. A session is missing only when it is absent from the live list and its project has no commit for two hours. If another session works in that folder, ask the principal before you start a replacement.
   2. Start a worker session only through the session adapter, with `orch start --role worker --dir DIR`, never with a plain client command such as `claude -n NAME`. Before you start one, verify the start command of the installed client against its documentation, then check that the new name appears in the live list. If it does not, report the failed start and start no more sessions for that project.
   3. A session and its window or tab share one name where the host allows naming. A tab with several sessions shows all their names, joined by ` + `.
-  4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol and the items that stay with the person.
-  5. Silent session: after 60 minutes without a report, read its tracker and git log, then send a reminder. After 30 more minutes, record `silent since <time>` and tell the person. Go on with the other sessions.
+  4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol and the items that stay with the principal.
+  5. Silent session: after 60 minutes without a report, read its tracker and git log, then send a reminder. After 30 more minutes, record `silent since <time>` and tell the principal. Go on with the other sessions.
 
   ## Checks before you act
 
   1. An idle notice is no report. Run `orch status` before you act on one, and treat a notice older than your last order to that session as no report.
   2. Never disable or redirect hooks, not even in a read-only command: no `core.hooksPath` setting and no `--no-verify`. The orch guard hook refuses a command that sets `core.hooksPath`.
   3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone. `orch cleanup-check PATH --scan DIR` prints those three facts and exits 1 when it finds any.
-  4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls.
+  4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls, so after a shell call that ran in a project folder, reset the working folder to the workspace root before the next tracker write.
   5. Name a commit by its full 40-character hash in every proof command. `gh run list --commit` with a short hash prints an empty list.
-  6. A delete of data that git does not hold goes straight to one verify-first owner script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the owner on the board. Never run that delete from an agent window.
+  6. A delete of data that git does not hold goes straight to one verify-first owner script. Write it with `orch owner-delete --pair TARGET=ARCHIVE --out FILE` and assign its run line to the principal on the board. Never run that delete from an agent window.
   7. Check branch and pull request facts by command before a decision, for example `gh pr view NUMBER --json headRefName`, because a worker acts on a relay at once. `orch decide` takes that branch as `--pr-head`.
   8. Name the facts a decision rests on with `orch decide --fact`. When one of them changes, void every open relay that rests on it with `orch void --stamp STAMP --reason TEXT`, and send a new one.
+
+  ## The Overseer
+
+  1. After `orch brief`, and in each hourly flow check, run `orch overseer check`. When it finds no live Overseer, start one with the start line it prints.
+  2. Send each order that the Overseer drafts with `orch send`; the Overseer sends no order itself.
+  3. At the end of your session, run `orch overseer stop --wait` before `orch lessons end-session`.
+  4. The Overseer's loop, record template and limits are in [overseer](references/overseer.md).
 
   ## Guiding a project session
 
@@ -80,7 +89,8 @@ instructions: |
   3. Order work in cuts of about one day, one lane and few commits, each a reviewable whole.
   4. CI stays under 5 minutes per workflow and release checks under 10. Make CI faster first; remove a test only with evidence that another test covers its fault class.
   5. Do not update plugins inside a running session.
-  6. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. For a project that lands through the basicly landing tool, order the landing as `basicly worktree merge LANE --bead ID --delivery pr`, never a bare `gh pr merge`: only the tool writes the landing artifact that the tracker close needs. List such a project in `tool_repos` of `landing.json` in the orch store, and `orch decide` warns on a bare `gh pr merge` for it.
+  6. Pass the model on every subagent dispatch, for example `Agent(description="Find callers", prompt="...", subagent_type="Explore", model="sonnet")`. Name the tier with the `tier-injection` skill first.
+  7. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. basicly no longer has a landing tool: a lane lands by pull request, and the Orchestrator orders `gh pr merge` once CI is green on its head.
 
   ## Shared machine
 
@@ -88,4 +98,4 @@ instructions: |
 
   ## Lessons
 
-  Set each project's goal of the day with `orch goal set --repo NAME --goal TEXT --proof COMMAND`; the owner confirms it through the confirmation source `.orchestrator/bin/confirm`, and `orch brief` prints today's goals. `orch send --order` and `orch start --role worker` need `--repo NAME` and refuse a project with no goal of today; only `--purpose repair|stop --purpose-record ID` with an open record passes without one, at most 3 times a day, and `orch brief` counts those uses. When a worker or a job shows a missing rule, record it with `orch lesson add --scope local|basicly`. Name the rule that would have prevented it and its check: a test, a hook, a gate or a tool refusal. Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise; only basicly-scope lessons are exported. At the end of each session, run `orch retro add --repo NAME --improvements ID,ID --refusals N` with the improvement records of this session, then `orch lessons end-session`. In the session named Orchestrator, end-session refuses a session with no retro event on the orchestration record, and the next Orchestrator session keeps decide, approve, send, report, start and void refused until `orch retro add --for-session S` records the retro of a previous session that ended without one; it also refuses a session that wrote no lesson, and `orch doctor` flags a session that ended with none.
+  Set each project's goal of the day with `orch goal set --repo NAME --goal TEXT --proof COMMAND`; the principal confirms it through the confirmation source `.orchestrator/bin/confirm`, and `orch brief` prints today's goals. `orch send --order` and `orch start --role worker` need `--repo NAME` and refuse a project with no goal of today; only `--purpose repair|stop --purpose-record ID` with an open record passes without one, at most 3 times a day, and `orch brief` counts those uses. When a worker or a job shows a missing rule, record it with `orch lesson add --scope local|basicly`. Name the rule that would have prevented it and its check: a test, a hook, a gate or a tool refusal. Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise; only basicly-scope lessons are exported. At the end of each session, run `orch retro add --repo NAME --improvements ID,ID --refusals N` with the improvement records of this session, then `orch lessons end-session`. In the session named Orchestrator, end-session refuses a session with no retro event on the orchestration record, and the next Orchestrator session keeps decide, approve, send, report, start and void refused until `orch retro add --for-session S` records the retro of a previous session that ended without one; it also refuses a session that wrote no lesson, and `orch doctor` flags a session that ended with none.
