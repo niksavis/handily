@@ -1,0 +1,16 @@
+{
+  "allow": [
+    "Bash(basicly cleanup *)"
+  ],
+  "deny": [
+    "Bash(basicly cleanup *--force*)",
+    "Bash(git push*--no-verify*)",
+    "Bash(git push*--no-gpg-sign*)",
+    "Bash(git commit*--no-verify*)",
+    "Bash(git commit*--no-gpg-sign*)",
+    "Read(~/.copilot/config.json)",
+    "Read(~/.config/gh/hosts.yml)",
+    "Read(~/.claude/.credentials.json)",
+    "Read(~/.codex/auth.json)"
+  ]
+}
