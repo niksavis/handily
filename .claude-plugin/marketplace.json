@@ -24,8 +24,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-board",
-        "ref": "handily-board--v0.62.0",
-        "sha": "f156658adb9d105c343ac5a6671a6e56a12a71a0"
+        "ref": "handily-board--v0.63.0",
+        "sha": "35aa1d8de7de40de5d40b78dc054f853dc6c0cfe"
       },
       "description": "A board with two panes, one open at a time: this session shows the task list that Claude and you share, and this machine reads a session store folder and shows its open owner asks and every session in it. /board opens it, seven model tools keep the list, and an eighth records findings that you file, fix or dismiss."
     },
