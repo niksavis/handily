@@ -22,7 +22,7 @@ Python 3.14 or later. The basicly git hooks run on Python.
 ```sh
 npm ci
 npm run types
-uvx --from git+https://github.com/niksavis/basicly@v0.67.0 basicly hooks-build
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl basicly hooks-build
 ```
 
 Each mod commits its engine type snapshot in `mods/<name>/.claude-plugin/types/`. `npm run
