@@ -19,6 +19,8 @@ export type BoardCloseHow = 'claude_did' | 'person_did' | 'person_rejected' | 'n
 
 export type BoardRan = { text: string; at: number }
 
+export type BoardApprove = { command: string; target: string; condition: string }
+
 export type BoardResult = {
   verb: BoardResultVerb
   text: string | null
@@ -46,6 +48,7 @@ export type BoardTask = {
   commands?: readonly string[]
   script?: string
   approves?: string
+  approve?: BoardApprove
   copied?: readonly number[]
   isScriptCopied?: true
   openedAt?: number

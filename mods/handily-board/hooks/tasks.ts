@@ -1,5 +1,6 @@
 import type { PluginState } from 'claude-code'
 import type {
+  BoardApprove,
   BoardAuthor,
   BoardList,
   BoardResult,
@@ -153,6 +154,10 @@ export function controlsEscaped(text: string): string {
 
 export function quoted(text: string): string {
   return controlsEscaped(JSON.stringify(text))
+}
+
+export function approveText({ command, target, condition }: BoardApprove): string {
+  return `I approve: run ${command} in ${target}, once, after ${condition}.`
 }
 
 const ESCAPED_QUOTE = /\\"/g
@@ -395,6 +400,7 @@ function openDetail(task: BoardTask): string | undefined {
     task.commands === undefined ? undefined : `commands ${task.commands.map(quoted).join(', ')}`,
     task.script === undefined ? undefined : scriptDetail(task.script),
     task.approves === undefined ? undefined : `approves ${quoted(task.approves)}`,
+    task.approve === undefined ? undefined : `option 1 fills ${quoted(approveText(task.approve))}`,
   ].filter((part) => part !== undefined)
   return parts.length === 0 ? undefined : parts.join('; ')
 }

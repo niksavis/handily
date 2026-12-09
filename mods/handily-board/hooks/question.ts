@@ -35,6 +35,7 @@ function questionTask(question: unknown): Assignment | undefined {
     commands: undefined,
     script: undefined,
     approves: undefined,
+    approve: undefined,
   })
   return 'deny' in asked ? undefined : asked
 }

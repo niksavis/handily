@@ -1,4 +1,5 @@
 import type {
+  BoardApprove,
   BoardCallRow,
   BoardCloseHow,
   BoardList,
@@ -16,6 +17,7 @@ import {
   findTask,
   isForPerson,
   numbersText,
+  approveText,
   quoted,
   textFault,
   textLength,
@@ -68,6 +70,7 @@ export type AssignInput = {
   commands: unknown
   script: unknown
   approves: unknown
+  approve?: unknown
 }
 
 export type Assignment = {
@@ -79,6 +82,7 @@ export type Assignment = {
   commands: readonly string[] | undefined
   script: string | undefined
   approves: string | undefined
+  approve?: BoardApprove
 }
 
 function isKind(value: unknown): value is BoardTaskKind {
@@ -164,6 +168,71 @@ function approvesOf(kind: BoardTaskKind, approves: unknown): Approves {
   return refusal === undefined ? { value: text } : { deny: `task_assign refused: ${refusal}` }
 }
 
+type Approve = { value: BoardApprove | undefined } | { deny: string }
+
+const APPROVE_PARTS = ['command', 'target', 'condition'] as const
+const APPROVE_MOST: Record<(typeof APPROVE_PARTS)[number], number> = {
+  command: MAX_COMMAND_LENGTH,
+  target: MAX_TITLE_LENGTH,
+  condition: MAX_TITLE_LENGTH,
+}
+const WILDCARD_WORDS = new Set(['all', 'any', 'anything', 'every', 'everything', 'everywhere'])
+const APPROVE_EXAMPLE =
+  '{"approve": {"command": "git push origin v0.40.0", "target": "the handily repository", "condition": "CI is green on main"}}'
+
+function wildcardIn(text: string): boolean {
+  return text.includes('*') || WILDCARD_WORDS.has(text.toLowerCase())
+}
+
+function approveOf(kind: BoardTaskKind, approve: unknown, approves: unknown): Approve {
+  if (approve === undefined) return { value: undefined }
+  if (kind !== 'decide') return { deny: 'task_assign takes approve only with the kind decide.' }
+  if (approves !== undefined) {
+    return { deny: 'task_assign takes approve or approves, not both. Give approve.' }
+  }
+  if (typeof approve !== 'object' || approve === null || Array.isArray(approve)) {
+    return {
+      deny: `task_assign needs approve as an object with command, target and condition, for example ${APPROVE_EXAMPLE}.`,
+    }
+  }
+  const given = approve as Record<string, unknown>
+  const extra = Object.keys(given).find((key) => !APPROVE_PARTS.some((part) => part === key))
+  if (extra !== undefined) {
+    return {
+      deny: `task_assign refused: approve takes only command, target and condition, not ${extra}.`,
+    }
+  }
+  const parts: Partial<BoardApprove> = {}
+  for (const part of APPROVE_PARTS) {
+    const value = given[part]
+    if (typeof value !== 'string' || value.trim() === '') {
+      return {
+        deny: `task_assign needs approve ${part} as one line, for example ${APPROVE_EXAMPLE}.`,
+      }
+    }
+    const text = part === 'condition' ? withoutFinalPeriod(value.trim()) : value.trim()
+    const refusal = lineRefusal(`approve ${part}`, text, APPROVE_MOST[part])
+    if (refusal !== undefined) return { deny: `task_assign refused: ${refusal}` }
+    if (wildcardIn(text)) {
+      return {
+        deny: `task_assign refused: approve ${part} is a wildcard. Name the one exact ${part}.`,
+      }
+    }
+    parts[part] = text
+  }
+  return {
+    value: {
+      command: parts.command ?? '',
+      target: parts.target ?? '',
+      condition: parts.condition ?? '',
+    },
+  }
+}
+
+function sameApprove(one: BoardApprove, other: BoardApprove): boolean {
+  return approveText(one) === approveText(other)
+}
+
 type Recommended = { value: number | string | undefined } | { deny: string }
 
 function recommendedOption(recommended: unknown, count: number): Recommended {
@@ -238,6 +307,8 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
   if ('deny' in commands) return commands
   const approves = approvesOf(kind, input.approves)
   if ('deny' in approves) return approves
+  const approve = approveOf(kind, input.approve, input.approves)
+  if ('deny' in approve) return approve
   return {
     kind,
     title: title.trim(),
@@ -247,6 +318,7 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
     commands: commands.value,
     script: script.value,
     approves: approves.value,
+    ...(approve.value === undefined ? {} : { approve: approve.value }),
   }
 }
 
@@ -269,6 +341,21 @@ export function assignTask(
       },
     }
   }
+  const { approve } = asked
+  if (
+    approve !== undefined &&
+    openForPerson(list).some(
+      (one) => one.approve !== undefined && sameApprove(one.approve, approve),
+    )
+  ) {
+    return {
+      list,
+      value: {
+        refusal:
+          'An open task already asks for this exact approval. Wait for its answer, or close it with task_close.',
+      },
+    }
+  }
   const added = addTask(list, asked.title, { by: 'model', item: null })
   if ('refusal' in added) return { list, value: { refusal: added.refusal } }
   const task: BoardTask = {
@@ -282,6 +369,7 @@ export function assignTask(
     ...(asked.commands === undefined ? {} : { commands: asked.commands }),
     ...(asked.script === undefined ? {} : { script: asked.script }),
     ...(asked.approves === undefined ? {} : { approves: asked.approves }),
+    ...(approve === undefined ? {} : { approve }),
   }
   return {
     list: {
@@ -411,6 +499,9 @@ export function answerPrompt(task: BoardTask): string | undefined {
 
 export function approvalText(task: BoardTask, choice: number): string | undefined {
   const option = task.options?.[choice - 1]
+  if (task.approve !== undefined) {
+    return choice === 1 && option !== undefined ? approveText(task.approve) : undefined
+  }
   if (task.approves === undefined || option === undefined) return undefined
   return `Decision on task ${String(task.id)}, ${quoted(task.title)}: ${quoted(option)}, for exactly this action: ${task.approves}`
 }

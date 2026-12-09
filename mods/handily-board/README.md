@@ -273,16 +273,16 @@ drag goes to Claude Code, not to the selection of your terminal. The board canno
 
 ## What Claude gets
 
-| Tool             | Input                                                                                    | Effect                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `task_add`       | `title`, or `titles` for several, and an optional `before` task id                       | Adds pending tasks                                      |
-| `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both | Sets the status, gives a new title, or removes the task |
-| `task_move`      | `id` and `before`: two task ids                                                          | Moves task `id` before task `before`                    |
-| `task_assign`    | `kind`, `title`, and `options`, `why`, `recommended`, `approves`, `commands` or `script` | Assigns a task to you                                   |
-| `task_close`     | `id`, `how`, and `note`, `said`, `ran`, `answer` or `option`                             | Closes a task for you, and names who did it             |
-| `task_keep_open` | `id` and `reason`: one line                                                              | Keeps a task for you open until your next prompt        |
-| `task_list`      | none                                                                                     | Returns the list                                        |
-| `finding_add`    | `text`: one line                                                                         | Lists a finding for you                                 |
+| Tool             | Input                                                                                               | Effect                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `task_add`       | `title`, or `titles` for several, and an optional `before` task id                                  | Adds pending tasks                                      |
+| `task_update`    | `id`, and `status` (`pending`, `in_progress`, `completed` or `removed`), `title` or both            | Sets the status, gives a new title, or removes the task |
+| `task_move`      | `id` and `before`: two task ids                                                                     | Moves task `id` before task `before`                    |
+| `task_assign`    | `kind`, `title`, and `options`, `why`, `recommended`, `approves`, `approve`, `commands` or `script` | Assigns a task to you                                   |
+| `task_close`     | `id`, `how`, and `note`, `said`, `ran`, `answer` or `option`                                        | Closes a task for you, and names who did it             |
+| `task_keep_open` | `id` and `reason`: one line                                                                         | Keeps a task for you open until your next prompt        |
+| `task_list`      | none                                                                                                | Returns the list                                        |
+| `finding_add`    | `text`: one line                                                                                    | Lists a finding for you                                 |
 
 - The mod registers the tools at `session.start`. The model calls them as
   `mcp__handily-board__<name>`. `task_list` returns the whole list, in the order of the work.
@@ -795,6 +795,23 @@ For you  ◆ 3 open
   - When you change the line, send another prompt or clear the box, the task stays open.
   - The buttons of such a task have no digit key, and no other board can answer it.
   - `/board pick N K` still answers the task with a note that does not name the action.
+
+- Claude can give `approve` in place of `approves`: the exact `command`, the `target` folder or
+  repository, and the `condition`, each one line. Option 1 is then the approving option:
+
+  ```text
+  ◆ 1 decide  Push tag v0.40.0 to origin?
+      go fills: I approve: run git push origin v0.40.0 in the handily repository, once, after
+      CI is green on main.
+      [ go ] [ ★ not now ]
+      [ reject ]
+  ```
+
+  - The row shows the full text before any press. A press on option 1 puts that text in your empty
+    prompt box and sends nothing. You read it and press Enter, and the task closes.
+  - Any other option answers as usual and fills no approval.
+  - `task_assign` refuses a part that holds `*` or is only a word such as `all` or `any`, a task
+    with both `approve` and `approves`, and a second open task with the same approval.
 
 - `task_list` shows `recommended 2 (SQLite)` or `recommended "8443"` on the row of an open
   task.
