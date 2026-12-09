@@ -2503,6 +2503,14 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
       expect(await deny({ kind: 'decide', title: 'Pick one', options: ['a', 'a'] })).toBe(
         'task_assign refused: the option "a" is given twice.',
       )
+      expect(
+        await deny({
+          kind: 'decide',
+          title: 'Delete the local branch plum?',
+          options: ['Go', ' go ', 'not now'],
+          approves: 'git branch -D plum',
+        }),
+      ).toBe('task_assign refused: the option "go" is given twice.')
       expect(await deny({ kind: 'do', title: 'Rotate it', agentId: 'agent-1' })).toBe(
         'task_assign works only in the main loop; tell the main agent what you need.',
       )
