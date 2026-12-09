@@ -4,6 +4,7 @@ import { elapsedText } from './activity'
 import { type ChatMark, type ChatView, openText, promptsSince, staleFor } from './chat'
 import { maskedCredentials } from './credentials'
 import { isClosedByClaude } from './for-you'
+import { approveText } from './tasks'
 import { seenManyText } from './replies'
 import { wrappedText } from './frame'
 import { logTime } from './log'
@@ -283,7 +284,7 @@ function recommendedAnswer(task: BoardTask): string | undefined {
 }
 
 function drawsRecommendedButton(task: BoardTask, view: ForYouView): boolean {
-  if (task.approves !== undefined) return false
+  if (task.approves !== undefined || task.approve !== undefined) return false
   if (view.layout.expanded.has(rejectKey(task.id))) return false
   return recommendedOption(task) !== undefined || recommendedAnswer(task) !== undefined
 }
@@ -312,7 +313,7 @@ export function freeHotkeys({
 }: Pick<ForYouView, 'list' | 'layout' | 'now'>): readonly string[] {
   const keyed = list.tasks
     .filter(isForPerson)
-    .filter((task) => task.approves === undefined)
+    .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
   const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout)
   const taken = keyed.filter(
@@ -349,8 +350,12 @@ export function hotkeyProp(hotkey: string | undefined): { hotkey?: string } {
 }
 
 function approvesLines(elements: PaneElements, task: BoardTask): RenderElement[] {
-  if (task.approves === undefined) return []
   const room = elements.bodyColumns - UNDER_INDENT
+  const option = task.options?.[0]
+  if (task.approve !== undefined && option !== undefined) {
+    return wrappedLines(elements, `${option} fills: ${escaped(approveText(task.approve))}`, room)
+  }
+  if (task.approves === undefined) return []
   return wrappedLines(elements, `${APPROVES_LEAD}${escaped(task.approves)}`, room)
 }
 

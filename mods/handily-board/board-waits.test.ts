@@ -3196,6 +3196,234 @@ describe(APPROVES_CRITERION, () => {
   )
 })
 
+const APPROVE = {
+  command: 'git push origin v0.40.0',
+  target: 'the handily repository',
+  condition: 'CI is green on main.',
+}
+const APPROVE_TEXT =
+  'I approve: run git push origin v0.40.0 in the handily repository, once, after CI is green on main.'
+
+const APPROVE_CRITERION =
+  'When the person presses option 1 of a task with approve, the board shall fill the prompt box with the full approval text and submit nothing.'
+
+describe(APPROVE_CRITERION, () => {
+  for (const surface of SURFACES) {
+    test(
+      `the pane shows the full text first, option 1 fills it and submits nothing, and the typed text closes the task, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        const fills: string[] = []
+        on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+        on('prompt.fill', (_$, e) => {
+          fills.push(e.text)
+          return { isFilled: true }
+        })
+        await start($)
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: 'Push the tag?',
+          options: ['go', 'not now'],
+          recommended: 2,
+          approve: APPROVE,
+        })
+        const list = async () => JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))
+        expect(await list()).toContain(APPROVE_TEXT)
+        const pane = await mountTasks($, surface)
+        expect(joinedWords(forYouLines(await screen(pane, 41)))).toContain(
+          `go fills: ${APPROVE_TEXT}`,
+        )
+        expect((await pane.find({ key: 'for-pick:1:1' }))?.props.hotkey).toBeUndefined()
+        await pane.press({ key: 'for-pick:1:1' })
+        expect(fills).toEqual([APPROVE_TEXT])
+        expect(entered).toEqual([])
+        await pane.unmount()
+        await $.prompt.submit({ text: APPROVE_TEXT, wait: false, origin: { kind: 'composer' } })
+        expect(entered.at(-1)).toMatchObject({ text: APPROVE_TEXT, context: [] })
+        expect(await list()).toContain('(1 of 1 closed)')
+      },
+    )
+  }
+
+  test('a press on another option never fills an approval text', withWorkitems, async ($, on) => {
+    world(on, { hasOwnPromptHook: true })
+    const fills: string[] = []
+    on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+    on('prompt.fill', (_$, e) => {
+      fills.push(e.text)
+      return { isFilled: true }
+    })
+    await start($)
+    await $.tool.call({
+      tool: TOOL_ASSIGN,
+      kind: 'decide',
+      title: 'Push the tag?',
+      options: ['go', 'not now'],
+      approve: APPROVE,
+    })
+    const pane = await mountTasks($, 'terminal')
+    await pane.press({ key: 'for-pick:1:2' })
+    expect(fills.filter((text) => text.startsWith('I approve'))).toEqual([])
+    await pane.unmount()
+  })
+
+  test('a fill that the box refuses submits nothing', withWorkitems, async ($, on) => {
+    world(on, { hasOwnPromptHook: true })
+    const entered = enteredPrompts(on)
+    on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+    on('prompt.fill', () => ({ isFilled: false, refusal: 'dialog' as const }))
+    await start($)
+    await $.tool.call({
+      tool: TOOL_ASSIGN,
+      kind: 'decide',
+      title: 'Push the tag?',
+      options: ['go', 'not now'],
+      approve: APPROVE,
+    })
+    const pane = await mountTasks($, 'terminal')
+    await pane.press({ key: 'for-pick:1:1' })
+    expect(entered).toEqual([])
+    expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 1 closed)')
+    await pane.unmount()
+  })
+
+  test(
+    '/board pick refuses the approving option of an approve or approves task and leaves it open',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Push the tag?',
+        options: ['go', 'not now'],
+        approve: APPROVE,
+      })
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Fetch the tag?',
+        options: ['go', 'not now'],
+        approves: 'git fetch origin v0.40.0',
+      })
+      expect(await board($, 'pick 1 1')).toContain(
+        'Task 1 approves an action. Press option 1 on the board',
+      )
+      expect(await board($, 'pick 2 1')).toContain(
+        'Task 2 approves an action. Press option 1 on the board',
+      )
+      expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 2 closed)')
+      expect(await board($, 'pick 1 2')).not.toContain('approves an action')
+    },
+  )
+
+  test(
+    'task_assign refuses a wildcard word inside a part and the shell globs ? and [',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      const assign = async (approve: Record<string, string>) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title: 'Push the tag?',
+            options: ['go', 'not now'],
+            approve: { ...APPROVE, ...approve },
+          }),
+        )
+      expect(await assign({ target: 'all lanes' })).toContain('approve target is a wildcard')
+      expect(await assign({ target: 'every repository' })).toContain('approve target is a wildcard')
+      expect(await assign({ command: 'ls ?.txt' })).toContain('approve command is a wildcard')
+      expect(await assign({ command: 'rm [ab].log' })).toContain('approve command is a wildcard')
+      expect(await assign({ condition: 'any check passes' })).toContain(
+        'approve condition is a wildcard',
+      )
+    },
+  )
+
+  test(
+    'task_assign takes the guarded cleanup line, a URL with ?, and a shell test bracket as approve command',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      const assign = async (title: string, command: string) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title,
+            options: ['go', 'not now'],
+            approve: { ...APPROVE, command },
+          }),
+        )
+      const guarded =
+        'git fetch origin && git rev-parse --verify -q harness/75627-clean-room-skill && test -d ../handily.worktrees/75627-clean-room-skill && git merge-base --is-ancestor harness/75627-clean-room-skill origin/main && git merge-base --is-ancestor origin/harness/75627-clean-room-skill origin/main && test -z "$(git -C ../handily.worktrees/75627-clean-room-skill status --porcelain)" && basicly worktree cleanup 75627-clean-room-skill'
+      expect(guarded.length).toBeGreaterThan(400)
+      expect(await assign('Clean up the lane?', guarded)).not.toContain('refused')
+      expect(
+        await assign('Read the pulls?', 'gh api https://api.github.com/repos/o/r/pulls?state=open'),
+      ).not.toContain('refused')
+      expect(await assign('Check the folder?', 'if [ -d out ]; then ls out; fi')).not.toContain(
+        'refused',
+      )
+      expect(await assign('Too long?', 'x'.repeat(1001))).toContain('The limit is 1000')
+    },
+  )
+
+  test(
+    'task_assign refuses a wildcard, a missing part, approve with approves, approve on do, and a second open task with the same approval',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      const assign = async (input: Record<string, unknown>) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title: 'Push the tag?',
+            options: ['go', 'not now'],
+            ...input,
+          }),
+        )
+      expect(await assign({ approve: { ...APPROVE, target: '*' } })).toContain(
+        'approve target is a wildcard',
+      )
+      expect(await assign({ approve: { ...APPROVE, target: 'All' } })).toContain(
+        'approve target is a wildcard',
+      )
+      expect(await assign({ approve: { ...APPROVE, command: 'rm *.log' } })).toContain(
+        'approve command is a wildcard',
+      )
+      expect(await assign({ approve: { ...APPROVE, condition: ' ' } })).toContain(
+        'needs approve condition as one line',
+      )
+      expect(await assign({ approve: APPROVE, approves: 'git push origin v0.40.0' })).toContain(
+        'approve or approves, not both',
+      )
+      expect(
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'do',
+            title: 'Push the tag',
+            approve: APPROVE,
+          }),
+        ),
+      ).toContain('approve only with the kind decide')
+      expect(await assign({ approve: APPROVE })).not.toContain('refused')
+      expect(await assign({ approve: APPROVE })).toContain('already asks for this exact approval')
+    },
+  )
+})
+
 const SEND_CRITERION =
   'When the person presses a decide option or Send on an answer task, the board submits the answer as the person prompt at once, or when the session is idle, and shows the exact text it sent.'
 

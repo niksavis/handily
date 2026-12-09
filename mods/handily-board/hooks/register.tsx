@@ -594,7 +594,19 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
           minLength: 1,
           maxLength: 400,
           description:
-            'For the kind decide only. Optional: the exact action that the person approves, as one line. A press on an option then fills the prompt box, and the person sends it.',
+            'For the kind decide only. Optional: the exact action that the person approves, as one line. A press on an option then fills the prompt box, and the person sends it. Prefer approve.',
+        },
+        approve: {
+          type: 'object',
+          properties: {
+            command: { type: 'string', minLength: 1, maxLength: 1000 },
+            target: { type: 'string', minLength: 1, maxLength: 200 },
+            condition: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+          required: ['command', 'target', 'condition'],
+          additionalProperties: false,
+          description:
+            'For the kind decide only, in place of approves. Optional: the exact command, the folder or repository it runs in, and the condition after which it runs, each one line with no wildcard. Option 1 is the approving option: a press on it fills the prompt box with "I approve: run <command> in <target>, once, after <condition>." and sends nothing. The person reads it and sends it. Any other option answers as usual.',
         },
       },
       required: ['kind', 'title'],
@@ -3478,6 +3490,7 @@ export const register: Register = (on, options) => {
       commands: e.commands,
       script: e.script,
       approves: e.approves,
+      approve: e.approve,
     }
     const assigned = await modelAssign(hostOf($), input, e.agentId, await $.clock.now())
     if (assigned.task !== undefined) asks.push(assigned.task)
