@@ -30,6 +30,7 @@ const PANE = 'tasks'
 const PLUGIN = 'handily-board'
 const TOOL_ADD = 'mcp__handily-board__task_add'
 const TOOL_UPDATE = 'mcp__handily-board__task_update'
+const SECOND = 1000
 const MINUTE = 60_000
 const START = Date.UTC(2026, 9, 13, 10, 0)
 const SURFACES = ['terminal', 'desktop'] as const
@@ -1155,8 +1156,8 @@ describe(UNLISTED_CRITERION, () => {
         await bashAs($, 'f0000009aaaa', 'ls')
         await openBoard($)
         const shown = await mountTab($, surface, 'dock', 41)
-        await seen.clock.advance(5 * MINUTE)
         await shown.unmount()
+        await seen.clock.advance(5 * MINUTE)
         const flight = $.tool.call(
           inLoop({ tool: 'AskUserQuestion', questions: [] }, 'f0000010bbbb'),
         )
@@ -1225,6 +1226,41 @@ describe(UNLISTED_CRITERION, () => {
       },
     )
   }
+
+  test(
+    'a terminal tab that stays mounted through a 30 s clock advance redraws the card clock each second and keeps the idle loop under ended',
+    withCardClockTicks,
+    async ($, on) => {
+      const seen = world(on, ['AskUserQuestion'])
+      await start($)
+      await $.tool.call({ tool: TOOL_ADD, title: 'Write the mocks' })
+      await spawn($, 'g1', 'Explore', 'find the element table')
+      await bashAs($, 'g1', 'cat a.ts')
+      seen.agents.push(listed('g1', 'Explore', 'running'))
+      await bashAs($, 'f0000009aaaa', 'ls')
+      await openBoard($)
+      const ui = await mountTab($, 'terminal', 'dock', 41)
+      const card = (clock: string) => [
+        'Agents  1 · 1 not listed',
+        '╭────────────────╮',
+        '│ 1: ▶ Explore   │',
+        '│ running        │',
+        '│ find the elem… │',
+        '│ Explore        │',
+        '│ ctx —  out —   │',
+        `│ 0 steps   ${clock} │`,
+        '╰────────────────╯',
+        '[ +1 ended ]',
+        '',
+      ]
+      expect(agentLines(await screen(ui, 41))).toEqual(card('0:00'))
+      await seen.clock.advance(SECOND)
+      expect(agentLines(await screen(ui, 41))).toEqual(card('0:01'))
+      await seen.clock.advance(29 * SECOND)
+      expect(agentLines(await screen(ui, 41))).toEqual(card('0:30'))
+      await ui.unmount()
+    },
+  )
 })
 
 const NAME_CRITERION =
