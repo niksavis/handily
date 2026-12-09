@@ -1256,14 +1256,31 @@ function closedTaskRefusal(task: BoardTask): string | undefined {
   return undefined
 }
 
+function personWay(task: BoardTask): string {
+  const number = String(task.id)
+  const choice =
+    typeof task.recommended === 'number' && task.approve === undefined ? task.recommended : 1
+  const approval = approvalText(task, choice)
+  if (approval !== undefined) {
+    return `Do not try again with other words: task ${number} approves an action, so ask the person to press option ${String(choice)} on the board, or to send this text: ${approval} If the task is no longer needed, close it with how not_needed.`
+  }
+  const command =
+    task.kind === 'decide'
+      ? `/board pick ${number} and the number of the option`
+      : task.kind === 'answer'
+        ? `/board answer ${number} and the answer`
+        : `/board done ${number}`
+  return `Do not try again with other words: ask the person to type ${command}, or to press it on the board. If the task is no longer needed, close it with how not_needed.`
+}
+
 function howRefusal(task: BoardTask, how: BoardCloseHow): string | undefined {
   if (how !== 'claude_did') return undefined
   const number = String(task.id)
   switch (task.kind) {
     case 'decide':
-      return `task_close refused: task ${number} asks the person to decide. You cannot decide it: close it with how person_did and the option the person named, or with not_needed.`
+      return `task_close refused: task ${number} asks the person to decide. You cannot decide it: close it with how person_did and the option the person named, or with not_needed. ${personWay(task)}`
     case 'answer':
-      return `task_close refused: task ${number} asks the person for an answer. You cannot answer it: close it with how person_did, the answer and said, or with not_needed and the answer in note.`
+      return `task_close refused: task ${number} asks the person for an answer. You cannot answer it: close it with how person_did, the answer and said, or with not_needed and the answer in note. ${personWay(task)}`
     case 'do':
     case undefined:
       return undefined
@@ -1360,7 +1377,7 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
-  return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it.`
+  return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it. ${personWay(task)}`
 }
 
 function wholeRefusal(
@@ -1372,7 +1389,7 @@ function wholeRefusal(
   if (asked.verb === 'answered') {
     const isOther = choice !== undefined && 'answer' in choice && asked.text !== choice.answer
     return isOther
-      ? `task_close refused: ${quoted(said)} accepts only the recommended answer ${quoted(choice.answer)}; give that answer, or ask the person for theirs.`
+      ? `task_close refused: ${quoted(said)} accepts only the recommended answer ${quoted(choice.answer)}; give that answer, or ask the person for theirs. ${personWay(task)}`
       : undefined
   }
   const option = asked.verb === 'chose' ? asked.text : null
