@@ -4496,6 +4496,76 @@ describe('rows that another mod draws', () => {
   )
 })
 
+const ANSWERED_INPUT = { command: 'echo hi', description: 'Say hi' }
+const ANSWER_DELAY_MS = 1200
+
+function answeringMod(tier: PluginTier): Plugin {
+  return {
+    name: 'answering-mod',
+    tier,
+    register(on) {
+      let heard = ''
+      on('session.start', async ($, e, next) => {
+        await $.command.register({ name: 'answered-id', description: 'test only' })
+        return next(e)
+      })
+      on('command.run', { command: 'answered-id' }, () => ({ text: heard }))
+      on('tool.call', async ($, e, next) => {
+        if (e.tool !== 'Bash' || e.command !== 'echo hi') return next(e)
+        heard = e.tool_use_id
+        await $.clock.sleep(1200)
+        return { result: { stdout: 'hi\n', stderr: '', interrupted: false }, text: 'hi' }
+      })
+    },
+  }
+}
+
+describe('a tool call that a plugin before simple-view answers without next', () => {
+  for (const surface of SURFACES) {
+    test(
+      `is kept from its row, with the time from running to done, on ${surface}`,
+      { plugins: [fakeQuietItems, answeringMod('prepend')] },
+      async ($, on) => {
+        const world = engineBeneath(on)
+        await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+        const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+        await world.clock.settle()
+        const id = await commandText($, '', 'answered-id')
+        expect(world.ids).toEqual([])
+        const running = streamingProps(id, 'Bash', ANSWERED_INPUT, { isRunning: true })
+        await texts($, surface, { component: 'ToolUse', props: running })
+        await world.clock.settle()
+        await world.clock.advance(ANSWER_DELAY_MS)
+        const answer = await pending
+        const done = useProps(id, 'Bash', ANSWERED_INPUT, answer)
+        await texts($, surface, { component: 'ToolUse', props: done })
+        await world.clock.settle()
+        expect(await texts($, surface, { component: 'ToolUse', props: done })).toEqual([
+          `${MARKER[surface]}Say hi echo exit 0 1 line 1.2s`,
+        ])
+        await world.clock.settle()
+        const shownCall = await commandText($, 'show 1')
+        expect(shownCall).toContain('Call 1 of the last 1 (1 is the last): Bash, answered, 1.2s')
+        expect(shownCall).toContain('"command": "echo hi"')
+        expect(await commandText($, 'show 2')).toContain('from 1 to 1,')
+        expect(world.logs).toEqual([])
+      },
+    )
+  }
+})
+
+viewTest('a call that simple-view heard is kept once when its row is drawn', async (world, $) => {
+  const input = { command: 'ls', description: 'List files' }
+  const id = await runBash(world, $, input)
+  const running = streamingProps(id, 'Bash', input, { isRunning: true })
+  await texts($, 'terminal', { component: 'ToolUse', props: running })
+  await world.clock.settle()
+  const done = useProps(id, 'Bash', input, world.answer(input))
+  await texts($, 'terminal', { component: 'ToolUse', props: done })
+  await world.clock.settle()
+  expect(await commandText($, 'show 2')).toContain('from 1 to 1,')
+})
+
 describe('quiet-items rows', () => {
   viewTest('pass ToolUse and ToolResult on unchanged', async (world, $) => {
     const input = { command: QUIET_COMMAND, description: 'Close the item' }

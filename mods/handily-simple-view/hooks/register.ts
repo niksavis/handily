@@ -242,20 +242,39 @@ async function settleTiming(
   }
 }
 
+type Unheard = {
+  startedAt: number | null
+  timing: string | null
+  ticker: Timer | null
+  isKept: boolean
+}
+
 type CallMemory = {
   errors: Map<string, string>
   seqs: Map<string, number>
+  heard: Map<string, true>
+  unheard: Map<string, Unheard>
   viewer: ViewerSite
   widest: Widest | null
 }
 
 function newMemory(): CallMemory {
-  return { errors: new Map(), seqs: new Map(), viewer: newViewerSite(), widest: null }
+  return {
+    errors: new Map(),
+    seqs: new Map(),
+    heard: new Map(),
+    unheard: new Map(),
+    viewer: newViewerSite(),
+    widest: null,
+  }
 }
 
 function forgetCalls(memory: CallMemory): void {
   memory.errors.clear()
   memory.seqs.clear()
+  memory.heard.clear()
+  for (const call of memory.unheard.values()) call.ticker?.cancel()
+  memory.unheard.clear()
   clearViewer(memory.viewer)
 }
 
@@ -328,6 +347,78 @@ async function keepResultLines($: EngineInterface, id: string, lines: number): P
     await $.state.set({ plugin: 'handily-simple-view', key: 'resultLines', id }, lines)
   } catch (error) {
     logFailure($, `no result size for ${id}`, error)
+  }
+}
+
+function isTimedCall(tool: string, input: Record<string, unknown>): boolean {
+  return (tool === 'Bash' || drawsGenericRow(tool)) && input.run_in_background !== true
+}
+
+function rowAnswer(props: RenderPropsOf['ToolUse']): Answer {
+  const text = typeof props.output === 'string' ? props.output : undefined
+  if (props.isErrored) return { result: props.output, isError: true, text: text ?? '' }
+  return text === undefined ? { result: props.output } : { result: props.output, text }
+}
+
+async function startUnheard(
+  $: EngineInterface,
+  call: Unheard,
+  props: RenderPropsOf['ToolUse'],
+): Promise<void> {
+  call.startedAt = await $.clock.now()
+  if (!isTimedCall(props.tool, isRecord(props.input) ? props.input : {})) return
+  call.timing = timingKey(await generationOf($), props.tool_use_id)
+  call.ticker = await startTicker($, call.timing, call.startedAt)
+}
+
+async function keepUnheard(
+  $: EngineInterface,
+  memory: CallMemory,
+  props: RenderPropsOf['ToolUse'],
+): Promise<void> {
+  const id = props.tool_use_id
+  if (memory.heard.has(id)) return
+  const call = memory.unheard.get(id)
+  if (call === undefined) {
+    if (!props.isRunning) return
+    const started: Unheard = { startedAt: null, timing: null, ticker: null, isKept: false }
+    keepBounded(memory.unheard, id, started)
+    await startUnheard($, started, props)
+    return
+  }
+  if (props.isRunning || call.isKept || call.startedAt === null) return
+  call.isKept = true
+  call.ticker?.cancel()
+  const answer = rowAnswer(props)
+  keepError(memory, id, answer)
+  await recordCall($, memory, {
+    facts: {
+      tool_use_id: id,
+      tool: props.tool,
+      input: isRecord(props.input) ? props.input : {},
+      answer,
+    },
+    startedAt: call.startedAt,
+    timing: call.timing,
+  })
+}
+
+function noteUnheard(
+  $: EngineInterface,
+  memory: CallMemory,
+  props: RenderPropsOf['ToolUse'],
+): void {
+  if (memory.heard.has(props.tool_use_id)) return
+  const call = memory.unheard.get(props.tool_use_id)
+  if (call === undefined ? !props.isRunning : props.isRunning || call.isKept) return
+  try {
+    $.clock.after(0, () => {
+      keepUnheard($, memory, props).catch((error: unknown) => {
+        logFailure($, `/simple show misses ${props.tool_use_id}`, error)
+      })
+    })
+  } catch (error) {
+    logFailure($, `/simple show misses ${props.tool_use_id}`, error)
   }
 }
 
@@ -1018,6 +1109,7 @@ export const register: Register = (on, options) => {
 
   on('tool.call', async ($, e, next) => {
     const id = e.tool_use_id
+    keepBounded(memory.heard, id, true)
     if (e.agentId !== undefined) return next(e)
     const answered = async (input: typeof e) => {
       const answer = await next(input)
@@ -1025,8 +1117,7 @@ export const register: Register = (on, options) => {
       return answer
     }
     const input = inputOf(e)
-    const isTimed =
-      (e.tool === 'Bash' || drawsGenericRow(e.tool)) && input.run_in_background !== true
+    const isTimed = isTimedCall(e.tool, input)
     let startedAt: number
     let timing: string | null
     let ticker: Timer | null
@@ -1068,6 +1159,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: ['ToolUse', 'ToolResult'] }, async ($, e, next) => {
     memory.widest = widestAfter(memory.widest, e.viewport)
     const beneath = await next(e)
+    if (e.component === 'ToolUse') noteUnheard($, memory, e.props)
     if (!isEngineOwnRow(beneath)) return beneath
     let drawn: RenderElement | null = null
     try {
