@@ -116,7 +116,8 @@ function optionsRefusal(options: unknown): string | undefined {
     const refusal = lineRefusal('it', text, MAX_OPTION_LENGTH)
     if (refusal !== undefined) return `task_assign refused option ${String(index + 1)}: ${refusal}`
   }
-  const twice = texts.find((text, index) => texts.indexOf(text) !== index)
+  const keys = texts.map((text) => text.toLocaleLowerCase())
+  const twice = texts.find((_text, index) => keys.indexOf(keys[index] ?? '') !== index)
   if (twice !== undefined) return `task_assign refused: the option ${quoted(twice)} is given twice.`
   return undefined
 }
