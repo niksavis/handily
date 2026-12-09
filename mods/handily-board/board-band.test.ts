@@ -1622,12 +1622,14 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'yes, i approve' })
       ).deny
       expect(refusal).toBe(
-        'task_close refused: the words "yes, i approve" do not hold option 1 "go". Copy the words in which the person chose it. Do not try again with other words: ask the person to type /board pick 1 and the number of the option, or to press it on the board. If the task is no longer needed, close it with how not_needed.',
+        'task_close refused: the words "yes, i approve" do not hold option 1 "go". Copy the words in which the person chose it. Do not try again with other words: task 1 approves an action, so ask the person to press option 1 on the board, or to send this text: Decision on task 1, "Delete the local branch plum?": "go", for exactly this action: git branch -D plum If the task is no longer needed, close it with how not_needed.',
       )
       const claude = (
         await closeTaskCall($, { id: 1, how: 'claude_did', note: 'The person approved' })
       ).deny
-      expect(claude).toContain('/board pick 1 and the number of the option')
+      expect(claude).toContain('press option 1 on the board, or to send this text')
+      expect(claude).not.toContain('/board pick')
+      expect(await board($, 'pick 1 1')).toContain('Task 1 approves an action.')
       expect(claude).toContain('close it with how not_needed')
       expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 1 closed)')
     },
