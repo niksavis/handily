@@ -1636,6 +1636,30 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
   )
 
   test(
+    'a refused close of an approves task offers the press and the approval text of the option that Claude tried, not the recommended one',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Delete the local branch plum?',
+        options: ['go', 'not now'],
+        recommended: 1,
+        approves: 'git branch -D plum',
+      })
+      await personSays($, 'no thanks')
+      const refusal = (
+        await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'no thanks' })
+      ).deny
+      expect(refusal).toContain('press option 2 on the board')
+      expect(refusal).toContain('"not now"')
+      expect(refusal).not.toContain('press option 1')
+    },
+  )
+
+  test(
     'task_close checks said literally against at most 20 prompts of the person since the task was asked',
     withWorkitems,
     async ($, on) => {
