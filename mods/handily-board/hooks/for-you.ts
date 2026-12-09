@@ -180,8 +180,16 @@ const WILDCARD_WORDS = new Set(['all', 'any', 'anything', 'every', 'everything',
 const APPROVE_EXAMPLE =
   '{"approve": {"command": "git push origin v0.40.0", "target": "the handily repository", "condition": "CI is green on main"}}'
 
+const WILDCARD_SIGNS = /[*?[]/u
+
 function wildcardIn(text: string): boolean {
-  return text.includes('*') || WILDCARD_WORDS.has(text.toLowerCase())
+  return (
+    WILDCARD_SIGNS.test(text) ||
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .some((word) => WILDCARD_WORDS.has(word))
+  )
 }
 
 function approveOf(kind: BoardTaskKind, approve: unknown, approves: unknown): Approve {
@@ -899,6 +907,15 @@ export async function personPick(
     return plain(
       `Task ${String(id)} has options 1-${String(options.length)}: ${listed}. Nothing changed.`,
       unchangedParts(`task ${String(id)} has options 1-${String(options.length)}`),
+    )
+  }
+  const approval = task && isForPerson(task) ? approvalText(task, choice) : undefined
+  if (approval !== undefined) {
+    return plain(
+      `Task ${String(id)} approves an action. Press option ${String(choice)} on the board, or send this text yourself: ${approval} Nothing changed.`,
+      unchangedParts(
+        `task ${String(id)} approves an action; press option ${String(choice)} on the board`,
+      ),
     )
   }
   return settleTask(host, id, { verb: 'chose', text: option ?? null }, now)

@@ -3291,6 +3291,63 @@ describe(APPROVE_CRITERION, () => {
   })
 
   test(
+    '/board pick refuses the approving option of an approve or approves task and leaves it open',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Push the tag?',
+        options: ['go', 'not now'],
+        approve: APPROVE,
+      })
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Fetch the tag?',
+        options: ['go', 'not now'],
+        approves: 'git fetch origin v0.40.0',
+      })
+      expect(await board($, 'pick 1 1')).toContain(
+        'Task 1 approves an action. Press option 1 on the board',
+      )
+      expect(await board($, 'pick 2 1')).toContain(
+        'Task 2 approves an action. Press option 1 on the board',
+      )
+      expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 2 closed)')
+      expect(await board($, 'pick 1 2')).not.toContain('approves an action')
+    },
+  )
+
+  test(
+    'task_assign refuses a wildcard word inside a part and the shell globs ? and [',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      const assign = async (approve: Record<string, string>) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title: 'Push the tag?',
+            options: ['go', 'not now'],
+            approve: { ...APPROVE, ...approve },
+          }),
+        )
+      expect(await assign({ target: 'all lanes' })).toContain('approve target is a wildcard')
+      expect(await assign({ target: 'every repository' })).toContain('approve target is a wildcard')
+      expect(await assign({ command: 'ls ?.txt' })).toContain('approve command is a wildcard')
+      expect(await assign({ command: 'rm [ab].log' })).toContain('approve command is a wildcard')
+      expect(await assign({ condition: 'any check passes' })).toContain(
+        'approve condition is a wildcard',
+      )
+    },
+  )
+
+  test(
     'task_assign refuses a wildcard, a missing part, approve with approves, approve on do, and a second open task with the same approval',
     withWorkitems,
     async ($, on) => {

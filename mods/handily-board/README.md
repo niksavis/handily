@@ -794,7 +794,8 @@ For you  ◆ 3 open
     row says so and the draft stays.
   - When you change the line, send another prompt or clear the box, the task stays open.
   - The buttons of such a task have no digit key, and no other board can answer it.
-  - `/board pick N K` still answers the task with a note that does not name the action.
+  - `/board pick N K` refuses such an option and names its text, so the action is approved only by
+    the text that you send.
 
 - Claude can give `approve` in place of `approves`: the exact `command`, the `target` folder or
   repository, and the `condition`, each one line. Option 1 is then the approving option:
@@ -809,9 +810,10 @@ For you  ◆ 3 open
 
   - The row shows the full text before any press. A press on option 1 puts that text in your empty
     prompt box and sends nothing. You read it and press Enter, and the task closes.
-  - Any other option answers as usual and fills no approval.
-  - `task_assign` refuses a part that holds `*` or is only a word such as `all` or `any`, a task
-    with both `approve` and `approves`, and a second open task with the same approval.
+  - Any other option answers as usual and fills no approval. `/board pick N 1` refuses option 1.
+  - `task_assign` refuses a part that holds `*`, `?` or `[`, or the word `all`, `any`, `every`,
+    `anything`, `everything` or `everywhere`, a task with both `approve` and `approves`, and a
+    second open task with the same approval.
 
 - `task_list` shows `recommended 2 (SQLite)` or `recommended "8443"` on the row of an open
   task.
