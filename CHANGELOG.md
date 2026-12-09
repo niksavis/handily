@@ -6,6 +6,25 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.63.0 - 2026-12-09
+
+A task can name the exact command, its target and its condition, and one press fills the approval.
+
+### Added
+
+- **A task can name the exact command, its target and its condition, and one press fills the
+  approval.** Claude gives `approve` with `command`, `target` and `condition` on a decide task. The
+  row shows "I approve: run the command in the target, once, after the condition." in full. A press
+  on option 1 puts that text in your prompt box and sends nothing. You read it and press Enter.
+  Wildcards, a second open task with the same approval and `/board pick` of option 1 are refused.
+  (handily-f2rgrg)
+
+### Changed
+
+- **`/board pick` refuses an option that approves an action.** For a task with `approves` or
+  `approve`, the command names the text to send, so the action is approved only by your own
+  message. (handily-f2rgrg)
+
 ## handily-board 0.62.0 - 2026-12-04
 
 One press and Enter answer a task that approves an action.
