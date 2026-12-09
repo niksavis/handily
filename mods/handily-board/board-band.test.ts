@@ -1660,6 +1660,33 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
   )
 
   test(
+    'a refused close of an approve task with another option than the approving one names /board pick and no approval text',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Delete the local branch plum?',
+        options: ['go', 'not now'],
+        approve: {
+          command: 'git branch -d plum',
+          target: 'the handily repository',
+          condition: 'the merge',
+        },
+      })
+      await personSays($, 'no thanks')
+      const refusal = (
+        await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'no thanks' })
+      ).deny
+      expect(refusal).toContain('/board pick 1 and the number of the option')
+      expect(refusal).not.toContain('I approve')
+      expect(refusal).not.toContain('press option 1')
+    },
+  )
+
+  test(
     'task_close checks said literally against at most 20 prompts of the person since the task was asked',
     withWorkitems,
     async ($, on) => {

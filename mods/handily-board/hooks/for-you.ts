@@ -1259,7 +1259,7 @@ function closedTaskRefusal(task: BoardTask): string | undefined {
 function personWay(task: BoardTask, tried?: number): string {
   const number = String(task.id)
   const recommended = typeof task.recommended === 'number' ? task.recommended : 1
-  const choice = task.approve !== undefined ? 1 : (tried ?? recommended)
+  const choice = tried ?? (task.approve !== undefined ? 1 : recommended)
   const approval = approvalText(task, choice)
   if (approval !== undefined) {
     return `Do not try again with other words: task ${number} approves an action, so ask the person to press option ${String(choice)} on the board, or to send this text: ${approval} If the task is no longer needed, close it with how not_needed.`
