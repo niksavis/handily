@@ -54,6 +54,19 @@ export function statusLook(status: BoardStatus, signals: SignalLooks): SignalLoo
   return signals[statusSignal(status)]
 }
 
+export function taskMarkdown(task: BoardTask, clock: string): string {
+  const head = [
+    `## Task ${String(task.id)}: ${task.title}`,
+    '',
+    `- Status: ${statusWord(task.status)}`,
+    `- Clock: ${clock}`,
+  ]
+  const steps = task.commands ?? task.options ?? []
+  if (steps.length === 0) return `${head.join('\n')}\n`
+  const numbered = steps.map((step, index) => `${String(index + 1)}. ${step}`)
+  return `${[...head, '', '### Steps', '', ...numbered].join('\n')}\n`
+}
+
 export function findTask(list: BoardList, id: number): BoardTask | undefined {
   return list.tasks.find((task) => task.id === id)
 }

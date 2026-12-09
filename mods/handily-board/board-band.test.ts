@@ -14,6 +14,7 @@ import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks, newPlan } from './hooks/plan'
 import type { BoardList, BoardPlan } from './types'
 import { bandSetting } from './hooks/band'
+import { taskMarkdown } from './hooks/tasks'
 import {
   isEngineRow,
   expectEngineRow,
@@ -2225,6 +2226,9 @@ describe('review repairs of the plan offer and the band (handily-9uj3n.7 and .9)
 
 const FILES_BUTTON_CRITERION =
   'When the person presses the files button on task 2 in the board, the files tab shows only the files of task 2 with the counts line.'
+const COPY_TASK_CRITERION =
+  'When the person presses copy on an opened task row, the board puts the task as Markdown on the clipboard, and a failed copy shows a toast that names the failure.'
+
 const NO_TREE_CRITERION = 'When the tree command is not listed, the board shows no files button.'
 
 type TreeRuns = { args: string[]; names: readonly string[] | 'refused' }
@@ -2273,7 +2277,7 @@ for (const surface of SURFACES) {
           `    ▸ Edit docs/mocks.md      ${gap}9 tools`,
           '    started 4m ago · 9 tools in all',
           '    [ done ] [ open ]',
-          '    [ files ]',
+          '    [ copy ] [ files ]',
         ])
         await ui.press({ key: 'files:2' })
         expect(runs.args).toEqual(['task 2'])
@@ -2302,6 +2306,70 @@ for (const surface of SURFACES) {
     )
   })
 
+  describe(COPY_TASK_CRITERION, () => {
+    test(
+      `copy on an opened task 2 puts the title, the status and the clock on the clipboard as Markdown and shows Copied, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        listsCommands(on, ['board', 'tree'])
+        const copied: string[] = []
+        on('ui.copy', (_$, e) => {
+          copied.push(e.text)
+          return { value: { isCopied: true as const } }
+        })
+        await startOn($, surface)
+        await mockWork($, seen)
+        const ui = await openedTask($, surface, 2)
+        await ui.press({ key: 'copy:2' })
+        expect(copied).toEqual([
+          '## Task 2: Write the tab mocks\n\n- Status: in progress\n- Clock: started 4m ago · 9 tools in all\n',
+        ])
+        expect(seen.toasts).toEqual([['✓ Copied', 'task 2 as Markdown']])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `a copy that the clipboard refuses shows Not copied with the reason, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        listsCommands(on, ['board', 'tree'])
+        on('ui.copy', () => ({
+          value: { isCopied: false as const, reason: 'no-clipboard' as const },
+        }))
+        await startOn($, surface)
+        await mockWork($, seen)
+        const ui = await openedTask($, surface, 2)
+        await ui.press({ key: 'copy:2' })
+        expect(seen.toasts).toEqual([['■ Not copied', 'the clipboard took nothing']])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `a copy that throws shows Not copied and logs the failure, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        listsCommands(on, ['board', 'tree'])
+        on('ui.copy', () => {
+          throw new Error('the clipboard bridge crashed')
+        })
+        await startOn($, surface)
+        await mockWork($, seen)
+        const ui = await openedTask($, surface, 2)
+        await ui.press({ key: 'copy:2' })
+        expect(seen.toasts).toEqual([['■ Not copied', 'the transcript shows why']])
+        expect(
+          seen.logs.filter((text) => text.startsWith('handily-board: the task was not copied: ')),
+        ).toHaveLength(1)
+        await ui.unmount()
+      },
+    )
+  })
+
   describe(NO_TREE_CRITERION, () => {
     test(
       `with no /tree in the slash commands, an opened task has no files button, on ${surface}`,
@@ -2313,9 +2381,10 @@ for (const surface of SURFACES) {
         await mockWork($, seen)
         const ui = await openedTask($, surface, 2)
         expect(await ui.find({ key: 'files:2' })).toBeUndefined()
-        expect(fromTasks(await screen(ui, 41)).slice(3, 6)).toEqual([
+        expect(fromTasks(await screen(ui, 41)).slice(3, 7)).toEqual([
           '    started 4m ago · 9 tools in all',
           '    [ done ] [ open ]',
+          '    [ copy ]',
           bySurface(
             surface,
             '○ 3 Review the mocks with Cod… [ rm ]',
@@ -4564,4 +4633,21 @@ describe('the commands that the person runs as evidence for a do task (handily-e
       ).toBeUndefined()
     },
   )
+})
+
+describe('the Markdown of a task', () => {
+  test('a task with commands lists them as numbered steps after the clock', () => {
+    const text = taskMarkdown(
+      {
+        id: 7,
+        title: 'Push the release tag',
+        status: 'pending',
+        commands: ['git tag v1', 'git push origin v1'],
+      },
+      'not started yet',
+    )
+    expect(text).toBe(
+      '## Task 7: Push the release tag\n\n- Status: pending\n- Clock: not started yet\n\n### Steps\n\n1. git tag v1\n2. git push origin v1\n',
+    )
+  })
 })

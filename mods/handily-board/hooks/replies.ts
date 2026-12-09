@@ -58,6 +58,11 @@ export function copyParts(result: UiCopyResult): ToastParts {
   return result.isCopied ? COPIED_COMMAND : refusedParts(NOT_COPIED, COPY_REFUSALS[result.reason])
 }
 
+export function copiedTaskParts(result: UiCopyResult, id: number): ToastParts {
+  if (result.isCopied) return [marked('done', 'Copied'), `task ${String(id)} as Markdown`]
+  return refusedParts(NOT_COPIED, COPY_REFUSALS[result.reason])
+}
+
 export function refusedParts(head: string, why: string, hint?: string): ToastParts {
   const lead = marked('blocked', head)
   return hint === undefined ? [lead, why] : [lead, why, hint]
