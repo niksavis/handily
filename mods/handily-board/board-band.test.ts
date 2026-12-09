@@ -4643,6 +4643,8 @@ describe('the Markdown of a task', () => {
         title: 'Push the release tag',
         status: 'pending',
         commands: ['git tag v1', 'git push origin v1'],
+        by: 'model',
+        item: null,
       },
       'not started yet',
     )
