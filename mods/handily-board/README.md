@@ -447,9 +447,10 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   `/board open`, and the toast is the reply of the command. A task that you start or finish
   keeps its clock, as when Claude does it.
 - An opened task ends with a `[ copy ]` button. It puts the task on the clipboard as
-  Markdown: a heading with the number and the title, the status, the clock line and, for a task
-  with commands or options, those as numbered steps. The toast says `Copied` or names why the
-  copy failed.
+  Markdown: a heading with the number and the title, the status and the clock line. The
+  commands of a do task follow in one `sh` code block, and its script in a second one, so a
+  Markdown renderer keeps them exact. The options of a decide task follow as a numbered list.
+  The toast says `Copied` or names why the copy failed.
 - When the slash command `/tree` of handily-filetree is listed, `[ files ]` follows
   `[ copy ]`. It runs `/tree task 2`, so the files tab shows only the files that were read or
   edited while the task ran. When `/tree` is not listed, the button is not drawn. When

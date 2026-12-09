@@ -12,7 +12,7 @@ import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { displayWidth } from './hooks/width'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks, newPlan } from './hooks/plan'
-import type { BoardList, BoardPlan } from './types'
+import type { BoardList, BoardPlan, BoardTask } from './types'
 import { bandSetting } from './hooks/band'
 import { taskMarkdown } from './hooks/tasks'
 import {
@@ -4636,20 +4636,46 @@ describe('the commands that the person runs as evidence for a do task (handily-e
 })
 
 describe('the Markdown of a task', () => {
-  test('a task with commands lists them as numbered steps after the clock', () => {
+  const task = (extra: Pick<BoardTask, 'kind' | 'commands' | 'options' | 'script'>): BoardTask => ({
+    id: 7,
+    title: 'Push the release tag',
+    status: 'pending',
+    by: 'model',
+    item: null,
+    ...extra,
+  })
+  const HEAD = '## Task 7: Push the release tag\n\n- Status: pending\n- Clock: not started yet\n'
+
+  test('the commands of a do task go in one sh block, so a renderer keeps them exact', () => {
+    const commands = ['rm *.log *.tmp', 'git push origin <branch>', 'echo a__b__c']
+    expect(taskMarkdown(task({ kind: 'do', commands }), 'not started yet')).toBe(
+      `${HEAD}\n### Steps\n\n\`\`\`sh\nrm *.log *.tmp\ngit push origin <branch>\necho a__b__c\n\`\`\`\n`,
+    )
+  })
+
+  test('a command that holds backticks gets a longer fence', () => {
     const text = taskMarkdown(
-      {
-        id: 7,
-        title: 'Push the release tag',
-        status: 'pending',
-        commands: ['git tag v1', 'git push origin v1'],
-        by: 'model',
-        item: null,
-      },
+      task({ kind: 'do', commands: ['echo ```date```'] }),
+      'not started yet',
+    )
+    expect(text).toBe(`${HEAD}\n### Steps\n\n\`\`\`\`sh\necho \`\`\`date\`\`\`\n\`\`\`\`\n`)
+  })
+
+  test('the options of a decide task are a plain numbered list', () => {
+    const text = taskMarkdown(
+      task({ kind: 'decide', options: ['Ship now', 'Wait a day'] }),
+      'not started yet',
+    )
+    expect(text).toBe(`${HEAD}\n### Options\n\n1. Ship now\n2. Wait a day\n`)
+  })
+
+  test('the script of a do task goes in an sh block after the steps', () => {
+    const text = taskMarkdown(
+      task({ kind: 'do', commands: ['bash release.sh'], script: 'set -e\nnpm test' }),
       'not started yet',
     )
     expect(text).toBe(
-      '## Task 7: Push the release tag\n\n- Status: pending\n- Clock: not started yet\n\n### Steps\n\n1. git tag v1\n2. git push origin v1\n',
+      `${HEAD}\n### Steps\n\n\`\`\`sh\nbash release.sh\n\`\`\`\n\n### Script\n\n\`\`\`sh\nset -e\nnpm test\n\`\`\`\n`,
     )
   })
 })

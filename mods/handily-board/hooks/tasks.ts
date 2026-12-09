@@ -54,6 +54,17 @@ export function statusLook(status: BoardStatus, signals: SignalLooks): SignalLoo
   return signals[statusSignal(status)]
 }
 
+function fenceFor(lines: readonly string[]): string {
+  const runs = lines.join('\n').match(/`+/gu) ?? []
+  const longest = Math.max(0, ...runs.map((run) => run.length))
+  return '`'.repeat(Math.max(3, longest + 1))
+}
+
+function codeBlock(head: string, lines: readonly string[]): string[] {
+  const fence = fenceFor(lines)
+  return ['', head, '', `${fence}sh`, ...lines, fence]
+}
+
 export function taskMarkdown(task: BoardTask, clock: string): string {
   const head = [
     `## Task ${String(task.id)}: ${task.title}`,
@@ -61,10 +72,22 @@ export function taskMarkdown(task: BoardTask, clock: string): string {
     `- Status: ${statusWord(task.status)}`,
     `- Clock: ${clock}`,
   ]
-  const steps = task.commands ?? task.options ?? []
-  if (steps.length === 0) return `${head.join('\n')}\n`
-  const numbered = steps.map((step, index) => `${String(index + 1)}. ${step}`)
-  return `${[...head, '', '### Steps', '', ...numbered].join('\n')}\n`
+  const commands = task.commands ?? []
+  const options = task.options ?? []
+  const script = task.script === undefined ? [] : task.script.split('\n')
+  const body = [
+    ...(commands.length === 0 ? [] : codeBlock('### Steps', commands)),
+    ...(options.length === 0
+      ? []
+      : [
+          '',
+          '### Options',
+          '',
+          ...options.map((option, index) => `${String(index + 1)}. ${option}`),
+        ]),
+    ...(script.length === 0 ? [] : codeBlock('### Script', script)),
+  ]
+  return `${[...head, ...body].join('\n')}\n`
 }
 
 export function findTask(list: BoardList, id: number): BoardTask | undefined {
