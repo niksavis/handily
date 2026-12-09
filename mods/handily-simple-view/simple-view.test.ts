@@ -105,6 +105,7 @@ type World = {
   files: Record<string, string>
   commandDescriptions: string[]
   renumberedUseId: string | null
+  timingReads: number
   config: ConfigRow[]
   glyphs: unknown[]
   opens: Opened[]
@@ -191,6 +192,7 @@ function engineBeneath(on: On): World {
     files: {},
     commandDescriptions: [],
     renumberedUseId: null,
+    timingReads: 0,
     config: [],
     glyphs: [],
     opens: [],
@@ -245,11 +247,12 @@ function engineBeneath(on: On): World {
       ? { deny: 'the fake state refuses the write' }
       : next(e),
   )
-  on('state.get', (_$, e, next) =>
-    world.isModeReadRefused && e.plugin === 'handily-simple-view' && e.key === 'mode'
+  on('state.get', (_$, e, next) => {
+    if (e.plugin === 'handily-simple-view' && e.key === 'timing') world.timingReads += 1
+    return world.isModeReadRefused && e.plugin === 'handily-simple-view' && e.key === 'mode'
       ? { deny: 'the fake state refuses the read' }
-      : next(e),
-  )
+      : next(e)
+  })
   on('tool.call', async (_$, e) => {
     world.ids.push(e.tool_use_id)
     if (world.delayMs > 0) await world.clock.sleep(world.delayMs)
@@ -4511,6 +4514,11 @@ function answeringMod(tier: PluginTier): Plugin {
       })
       on('command.run', { command: 'answered-id' }, () => ({ text: heard }))
       on('tool.call', async ($, e, next) => {
+        if (e.tool === 'Bash' && e.command === 'echo wait') {
+          heard = e.tool_use_id
+          await $.clock.sleep(500)
+          return next(e)
+        }
         if (e.tool !== 'Bash' || e.command !== 'echo hi') return next(e)
         heard = e.tool_use_id
         await $.clock.sleep(1200)
@@ -4553,6 +4561,30 @@ describe('a tool call that a plugin before simple-view answers without next', ()
     )
   }
 })
+
+test(
+  'a running row drawn before simple-view hears the call leaves one timing and no ticker after the end',
+  { plugins: [fakeQuietItems, answeringMod('prepend')] },
+  async ($, on) => {
+    const world = engineBeneath(on)
+    await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+    const input = { command: 'echo wait', description: 'Wait' }
+    const pending = $.tool.call({ tool: 'Bash', ...input })
+    await world.clock.settle()
+    const id = await commandText($, '', 'answered-id')
+    const running = streamingProps(id, 'Bash', input, { isRunning: true })
+    await texts($, 'terminal', { component: 'ToolUse', props: running })
+    await world.clock.settle()
+    await world.clock.advance(500)
+    const answer = await pending
+    await texts($, 'terminal', { component: 'ToolUse', props: useProps(id, 'Bash', input, answer) })
+    await world.clock.settle()
+    expect(await commandText($, 'show 2')).toContain('from 1 to 1,')
+    world.timingReads = 0
+    await world.clock.advance(5000)
+    expect(world.timingReads).toBe(0)
+  },
+)
 
 viewTest('a call that simple-view heard is kept once when its row is drawn', async (world, $) => {
   const input = { command: 'ls', description: 'List files' }

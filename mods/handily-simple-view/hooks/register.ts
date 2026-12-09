@@ -1110,6 +1110,8 @@ export const register: Register = (on, options) => {
   on('tool.call', async ($, e, next) => {
     const id = e.tool_use_id
     keepBounded(memory.heard, id, true)
+    memory.unheard.get(id)?.ticker?.cancel()
+    memory.unheard.delete(id)
     if (e.agentId !== undefined) return next(e)
     const answered = async (input: typeof e) => {
       const answer = await next(input)
