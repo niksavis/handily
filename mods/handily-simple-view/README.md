@@ -530,12 +530,15 @@ last 50 failed calls stay in memory, and a session end clears them.
   of another plugin: `handily-quiet-items owns that value and only its owner writes it`. Use
   `/quiet-items` to switch the tracker rows.
 - The running time is updated once per second while the call runs.
-- `/simple show N` does not keep a call that a plugin running before simple-view answers itself
-  without passing it on. Such a plugin is in the `prepend` tier, which holds the plugins an
-  administrator manages, or it is a `user` plugin listed before simple-view. A headless test
-  with `claude-code/testing` on Claude Code 2.1.340 showed both cases. In a live check with
-  Claude Code 2.1.340, `/simple show` kept the `handily-board` task calls `task_add` and
-  `task_list`.
+- `/simple show N` keeps a call that a plugin running before simple-view answers itself without
+  passing it on. Such a plugin is in the `prepend` tier, which holds the plugins an administrator
+  manages, or it is a `user` plugin listed before simple-view. simple-view never hears such a call,
+  so it keeps the call from its row: the call starts when its row is first drawn as running, and
+  ends at the first draw after it is done. The time can be late by one draw. A call whose row is
+  never drawn as running, for example in a headless session, is missing from `/simple show`. The row
+  of such a call carries no text for the model, so `/simple show` prints the output of such a `Bash`
+  call as the JSON of its result. A live check with Claude Code 2.1.340 showed the row of such a
+  call as running, then done with its output, 59 ms after the answer.
 - `/simple show N` prints `File diff: not reported by the engine.` for a call of a tool other
   than `Bash`, `Edit`, `Write`, `Read`, `Grep` and `Glob`. The mod reads a file diff only from
   those 6 tools, and another tool can still change a file.
