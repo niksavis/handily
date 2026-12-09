@@ -185,9 +185,19 @@ const APPROVE_EXAMPLE =
 const URL_TEXT = /\bhttps?:\/\/\S+/giu
 const WILDCARD_SIGNS = /[*?]|\[[^\s\]]+\]/u
 
+function urlShown(url: string): string {
+  const query = url.indexOf('?')
+  const fragment = url.indexOf('#')
+  const hasQuery = query >= 0 && (fragment < 0 || query < fragment)
+  const kept = hasQuery ? url.slice(0, query) + (fragment >= 0 ? url.slice(fragment) : '') : url
+  return kept.replace(/%([0-9a-f]{2})/giu, (_escape: string, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  )
+}
+
 function wildcardIn(text: string): boolean {
   return (
-    WILDCARD_SIGNS.test(text.replace(URL_TEXT, '')) ||
+    WILDCARD_SIGNS.test(text.replace(URL_TEXT, urlShown)) ||
     text
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)

@@ -3349,6 +3349,21 @@ describe(APPROVE_CRITERION, () => {
       expect(await assign({ target: 'every repository' })).toContain('approve target is a wildcard')
       expect(await assign({ command: 'ls ?.txt' })).toContain('approve command is a wildcard')
       expect(await assign({ command: 'rm [ab].log' })).toContain('approve command is a wildcard')
+      expect(await assign({ command: 'curl -O https://example.com/files/*' })).toContain(
+        'approve command is a wildcard',
+      )
+      expect(await assign({ command: 'curl -O https://example.com/files/[ab].tgz' })).toContain(
+        'approve command is a wildcard',
+      )
+      expect(await assign({ command: 'curl https://example.com/docs#part-*' })).toContain(
+        'approve command is a wildcard',
+      )
+      expect(await assign({ command: 'curl https://example.com/files/%2A' })).toContain(
+        'approve command is a wildcard',
+      )
+      expect(await assign({ command: 'curl https://example.com/files/%2a.log' })).toContain(
+        'approve command is a wildcard',
+      )
       expect(await assign({ condition: 'any check passes' })).toContain(
         'approve condition is a wildcard',
       )
@@ -3377,6 +3392,9 @@ describe(APPROVE_CRITERION, () => {
       expect(await assign('Clean up the lane?', guarded)).not.toContain('refused')
       expect(
         await assign('Read the pulls?', 'gh api https://api.github.com/repos/o/r/pulls?state=open'),
+      ).not.toContain('refused')
+      expect(
+        await assign('Read the page?', 'curl https://example.com/docs?page=2#top'),
       ).not.toContain('refused')
       expect(await assign('Check the folder?', 'if [ -d out ]; then ls out; fi')).not.toContain(
         'refused',
