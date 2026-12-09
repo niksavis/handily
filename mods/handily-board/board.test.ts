@@ -2317,6 +2317,7 @@ describe('the pane follows the work', () => {
               '    such as a WezTerm theme on navy',
               '    started 4m ago · 9 tools in all',
               '    [ done ] [ open ]',
+              '    [ copy ]',
               '○ 3 Push after approval           [ rm ]',
               '[ +1 done ]',
               '',
@@ -2331,6 +2332,7 @@ describe('the pane follows the work', () => {
               '    a WezTerm theme on navy',
               '    started 4m ago · 9 tools in all',
               '    [ done ] [ open ]',
+              '    [ copy ]',
               '○ 3 Push after approval               [ rm ]',
               '[ +1 done ]',
               '',
@@ -3853,7 +3855,7 @@ describe(SESSION_TAB_CRITERION, () => {
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         await toldAtNextPrompt($)
         await ui.press({ key: 'open:task:4' })
-        expect(fromTasks(await screen(ui, 41)).slice(3, 9)).toEqual(
+        expect(fromTasks(await screen(ui, 41)).slice(3, 10)).toEqual(
           bySurface(
             surface,
             [
@@ -3863,6 +3865,7 @@ describe(SESSION_TAB_CRITERION, () => {
               '    not started yet',
               '    [ done ] [ start ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
             ],
             [
               '○ 3 Review the mocks with Codex    [ rm ]',
@@ -3870,6 +3873,7 @@ describe(SESSION_TAB_CRITERION, () => {
               '    not started yet',
               '    [ done ] [ start ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
               '[ +1 done ]',
             ],
           ),
@@ -3889,7 +3893,7 @@ describe(SESSION_TAB_CRITERION, () => {
             '  3  pending      claude   "Review the mocks with Codex"',
           ].join('\n'),
         ])
-        expect(fromTasks(await screen(ui, 41)).slice(3, 9)).toEqual(
+        expect(fromTasks(await screen(ui, 41)).slice(3, 10)).toEqual(
           bySurface(
             surface,
             [
@@ -3898,6 +3902,7 @@ describe(SESSION_TAB_CRITERION, () => {
               '    not started yet',
               '    [ done ] [ start ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
               '○ 3 Review the mocks with Cod… [ rm ]',
             ],
             [
@@ -3905,6 +3910,7 @@ describe(SESSION_TAB_CRITERION, () => {
               '    not started yet',
               '    [ done ] [ start ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
               '○ 3 Review the mocks with Codex    [ rm ]',
               '[ +1 done ]',
             ],
@@ -4255,7 +4261,7 @@ describe(PRESS_DONE_CRITERION, () => {
         )
         expect(texts(row).at(-1)?.props.dimColor).toBe(true)
         const shown = unframed(await screen(ui, 41))
-        expect(shown.slice(bySurface(surface, -9, -7), bySurface(surface, -3, -2))).toEqual(
+        expect(shown.slice(bySurface(surface, -10, -8), bySurface(surface, -3, -2))).toEqual(
           bySurface(
             surface,
             [
@@ -4264,6 +4270,7 @@ describe(PRESS_DONE_CRITERION, () => {
               '    done; never seen in progress',
               '    [ start ] [ open ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
               '[ clear done ]',
             ],
             [
@@ -4271,6 +4278,7 @@ describe(PRESS_DONE_CRITERION, () => {
               '    done; never seen in progress',
               '    [ start ] [ open ]',
               '    [ up ] [ down ]',
+              '    [ copy ]',
               '[ clear done ]',
             ],
           ),

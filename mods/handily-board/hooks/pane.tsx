@@ -77,6 +77,7 @@ import {
   CHANGE_FAILED,
   COPY_FAILED,
   FILES_VIEW_FAILED,
+  copiedTaskParts,
   copyParts,
   refusedParts,
 } from './replies'
@@ -87,6 +88,7 @@ import {
   escaped,
   ownList,
   paneTaskText,
+  taskMarkdown,
   priorityText,
   shownAuthor,
   statusLook,
@@ -196,7 +198,11 @@ type TextStyle = Omit<TextProps, 'children'>
 
 type Cell = { text: string; style: TextStyle }
 
-type RowAction = { key: string; label: string; onPress: () => void }
+type RowAction = {
+  key: string
+  label: string
+  onPress: (press: { surface: RenderSurface }) => void
+}
 
 type RowOpening =
   | { kind: 'none' }
@@ -474,7 +480,7 @@ function cellsWidth(cells: readonly Cell[]): number {
   return cells.reduce((sum, cell) => sum + displayWidth(cell.text), 0)
 }
 
-type TaskUi = Pick<PaneUi, 'focus' | 'openFiles' | 'log' | 'showToast'>
+type TaskUi = Pick<PaneUi, 'focus' | 'openFiles' | 'log' | 'showToast' | 'copy'>
 
 function moveKey(direction: MoveDirection, id: number, place: number): string {
   return `${direction}:${String(id)}:${String(place)}`
@@ -534,6 +540,21 @@ function taskRow(
       )
     },
   }
+  const copy: RowAction = {
+    key: `copy:${id}`,
+    label: 'copy',
+    onPress: (press) => {
+      taskUi.copy(taskMarkdown(task, clockLine(task, work)), press.surface).then(
+        (copied) => {
+          taskUi.showToast(copiedTaskParts(copied, task.id))
+        },
+        (error: unknown) => {
+          taskUi.log(`handily-board: the task was not copied: ${String(error)}`)
+          taskUi.showToast(COPY_FAILED)
+        },
+      )
+    },
+  }
   return {
     key: `task:${id}`,
     cells,
@@ -546,7 +567,11 @@ function taskRow(
     opening: {
       kind: 'details',
       lines: [{ text: clockLine(task, work), style: { dimColor: true } }],
-      actions: [marks, isActive ? [] : [move('up'), move('down')], work.hasTree ? [files] : []],
+      actions: [
+        marks,
+        isActive ? [] : [move('up'), move('down')],
+        [copy, ...(work.hasTree ? [files] : [])],
+      ],
     },
   }
 }

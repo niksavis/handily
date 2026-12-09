@@ -1425,7 +1425,7 @@ async function ringOf(ui: Pick<Mounted, 'find' | 'findAll'>, columns: number): P
 const RING_CRITERION =
   'When a board tab has the keyboard, Tab reaches every Button on it in reading order and Enter presses it, on terminal and desktop'
 
-const OPENED_ONLY = ['done:3', 'start:3', 'up:3:2', 'down:3:2', `plan:${EXPLORE}`]
+const OPENED_ONLY = ['done:3', 'start:3', 'up:3:2', 'down:3:2', 'copy:3', `plan:${EXPLORE}`]
 
 const SCENE_RING = [
   'session',
@@ -1440,6 +1440,7 @@ const SCENE_RING = [
   'start:3',
   'up:3:2',
   'down:3:2',
+  'copy:3',
   'open:task:4',
   'rm:4',
   'done',

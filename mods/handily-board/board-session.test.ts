@@ -688,6 +688,7 @@ describe(FOCUS_CRITERION, () => {
           'start:4',
           'up:4:2',
           'down:4:2',
+          'copy:4',
         ])
         await ui.press({ key: 'up:4:2' })
         expect(asked()).toHaveLength(1)
