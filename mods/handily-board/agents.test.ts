@@ -1155,8 +1155,8 @@ describe(UNLISTED_CRITERION, () => {
         await bashAs($, 'f0000009aaaa', 'ls')
         await openBoard($)
         const shown = await mountTab($, surface, 'dock', 41)
-        await seen.clock.advance(5 * MINUTE)
         await shown.unmount()
+        await seen.clock.advance(5 * MINUTE)
         const flight = $.tool.call(
           inLoop({ tool: 'AskUserQuestion', questions: [] }, 'f0000010bbbb'),
         )
