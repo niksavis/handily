@@ -599,7 +599,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
         approve: {
           type: 'object',
           properties: {
-            command: { type: 'string', minLength: 1, maxLength: 400 },
+            command: { type: 'string', minLength: 1, maxLength: 1000 },
             target: { type: 'string', minLength: 1, maxLength: 200 },
             condition: { type: 'string', minLength: 1, maxLength: 200 },
           },

@@ -42,6 +42,7 @@ export const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
 export const MAX_ANSWER_LENGTH = 4000
 export const MAX_OPTION_LENGTH = 60
 export const MAX_COMMAND_LENGTH = 400
+const MAX_APPROVE_COMMAND_LENGTH = 1000
 export const MAX_OPEN_FOR_PERSON = 20
 export const MAX_KEPT_PROMPTS = 20
 export const OPEN_LINE_AT_MOST = 5
@@ -172,7 +173,7 @@ type Approve = { value: BoardApprove | undefined } | { deny: string }
 
 const APPROVE_PARTS = ['command', 'target', 'condition'] as const
 const APPROVE_MOST: Record<(typeof APPROVE_PARTS)[number], number> = {
-  command: MAX_COMMAND_LENGTH,
+  command: MAX_APPROVE_COMMAND_LENGTH,
   target: MAX_TITLE_LENGTH,
   condition: MAX_TITLE_LENGTH,
 }
@@ -180,11 +181,12 @@ const WILDCARD_WORDS = new Set(['all', 'any', 'anything', 'every', 'everything',
 const APPROVE_EXAMPLE =
   '{"approve": {"command": "git push origin v0.40.0", "target": "the handily repository", "condition": "CI is green on main"}}'
 
-const WILDCARD_SIGNS = /[*?[]/u
+const URL_TEXT = /\bhttps?:\/\/\S+/giu
+const WILDCARD_SIGNS = /[*?]|\[[^\s\]]+\]/u
 
 function wildcardIn(text: string): boolean {
   return (
-    WILDCARD_SIGNS.test(text) ||
+    WILDCARD_SIGNS.test(text.replace(URL_TEXT, '')) ||
     text
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)

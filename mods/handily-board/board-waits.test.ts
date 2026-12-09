@@ -3348,6 +3348,36 @@ describe(APPROVE_CRITERION, () => {
   )
 
   test(
+    'task_assign takes the guarded cleanup line, a URL with ?, and a shell test bracket as approve command',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      await start($)
+      const assign = async (title: string, command: string) =>
+        JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title,
+            options: ['go', 'not now'],
+            approve: { ...APPROVE, command },
+          }),
+        )
+      const guarded =
+        'git fetch origin && git rev-parse --verify -q harness/75627-clean-room-skill && test -d ../handily.worktrees/75627-clean-room-skill && git merge-base --is-ancestor harness/75627-clean-room-skill origin/main && git merge-base --is-ancestor origin/harness/75627-clean-room-skill origin/main && test -z "$(git -C ../handily.worktrees/75627-clean-room-skill status --porcelain)" && basicly worktree cleanup 75627-clean-room-skill'
+      expect(guarded.length).toBeGreaterThan(400)
+      expect(await assign('Clean up the lane?', guarded)).not.toContain('refused')
+      expect(
+        await assign('Read the pulls?', 'gh api https://api.github.com/repos/o/r/pulls?state=open'),
+      ).not.toContain('refused')
+      expect(await assign('Check the folder?', 'if [ -d out ]; then ls out; fi')).not.toContain(
+        'refused',
+      )
+      expect(await assign('Too long?', 'x'.repeat(1001))).toContain('The limit is 1000')
+    },
+  )
+
+  test(
     'task_assign refuses a wildcard, a missing part, approve with approves, approve on do, and a second open task with the same approval',
     withWorkitems,
     async ($, on) => {

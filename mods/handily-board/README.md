@@ -811,7 +811,8 @@ For you  ◆ 3 open
   - The row shows the full text before any press. A press on option 1 puts that text in your empty
     prompt box and sends nothing. You read it and press Enter, and the task closes.
   - Any other option answers as usual and fills no approval. `/board pick N 1` refuses option 1.
-  - `task_assign` refuses a part that holds `*`, `?` or `[`, or the word `all`, `any`, `every`,
+  - `task_assign` refuses a part that holds `*`, a `?` outside a URL, a glob bracket such as
+    `[ab]`, or the word `all`, `any`, `every`,
     `anything`, `everything` or `everywhere`, a task with both `approve` and `approves`, and a
     second open task with the same approval.
 
