@@ -33,9 +33,22 @@ toast, and the second call shows none:
 full ~21h at this pace · resets in 4d
 ```
 
-## Still owed
+## The 5 hour case, live
 
-The criterion names the 5 hour limit. The 5 hour case runs the same code (`paceOf` in
-`hooks/pace.ts`, `warnLimits` in `hooks/limit-warn.ts`) with the kind `five_hour`. A live
-check of it needs the 5 hour usage to rise fast enough to fill before its reset and to cross
-80 percent. The record stays open for that case.
+Passed on 2026-12-10 with Claude Code 2.1.341 and the installed handily-board 0.64.1. A fresh
+session in a private tmux server opened the board. A loop sent a short prompt every 2 minutes,
+and `tmux capture-pane` read the screen every second.
+
+At 15:28:31Z the session first read the 5 hour usage over 80 percent and showed one toast:
+
+```text
+5h limit at 80%
+no pace yet · resets in 1h
+```
+
+At 15:44:42Z, after 16 minutes of readings while the 5 hour usage rose from 80 to 85 percent,
+the Session line showed:
+
+```text
+$0.32 · 5h ▰▰▰▰▱ 85% high full ~48m resets 1h · 7d ▰▰▰▰▱ 88% high resets 4d
+```
