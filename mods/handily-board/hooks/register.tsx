@@ -953,6 +953,7 @@ type WaitingRead = {
 
 type SharedView = {
   timer: Timer | undefined
+  activeAt: number | undefined
   boards: readonly SharedBoard[]
   at: number | undefined
   isReading: boolean
@@ -969,6 +970,7 @@ type SharedView = {
 const sharedKeep = shareKeep()
 const sharedView: SharedView = {
   timer: undefined,
+  activeAt: undefined,
   boards: [],
   at: undefined,
   isReading: false,
@@ -1012,20 +1014,25 @@ function sharedReadHost($: EngineInterface): SharedReadHost {
 
 const ownBeat: { read: () => SharedBeat } = { read: () => IDLE_BEAT }
 
-async function shareOpenTasks($: EngineInterface, isEnded = false): Promise<void> {
+const BEAT_IDLE_FOR_MS = 2 * 60 * 60 * 1000
+
+async function shareOpenTasks($: EngineInterface, isEnded = false, isBeat = false): Promise<void> {
   try {
     const list = isEnded ? undefined : ((await $.state.get(LIST)).value ?? EMPTY_LIST)
     await shareTasks(shareHost($), sharedKeep, list, isEnded ? IDLE_BEAT : ownBeat.read())
   } catch (error) {
     $.ui.log(`handily-board: the open tasks were not shared: ${String(error)}`, { to: 'debug' })
   }
-  if (isEnded) {
+  const now = await $.clock.now()
+  if (!isBeat) sharedView.activeAt = now
+  const isIdle = !sharedKeep.hasOpen && now - (sharedView.activeAt ?? now) >= BEAT_IDLE_FOR_MS
+  if (isEnded || isIdle) {
     sharedView.timer?.cancel()
     sharedView.timer = undefined
     return
   }
   sharedView.timer ??= $.clock.every(SHARE_EVERY_MS, () => {
-    void shareOpenTasks($)
+    void shareOpenTasks($, false, true)
   })
 }
 
@@ -3402,6 +3409,8 @@ export const register: Register = (on, options) => {
       const call = { callId: e.tool_use_id, agentId, isError: answer.isError === true }
       await noteCallEvent($, log, sight, call)
       await noteFix($, fixes, e, call.isError)
+      sharedView.activeAt = await $.clock.now()
+      if (sharedView.timer === undefined) void shareOpenTasks($)
       await noteAfterMainCall($, cue, words)
       return answer
     }
