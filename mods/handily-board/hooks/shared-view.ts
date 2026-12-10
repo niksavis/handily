@@ -168,6 +168,7 @@ export function drawMachineForYou(
   boards: readonly SharedBoard[],
   now: number,
   free: readonly string[],
+  asks: readonly RenderElement[] = [],
 ): RenderElement[] {
   const { Box, Text } = elements
   const rows = boards
@@ -175,7 +176,8 @@ export function drawMachineForYou(
     .sort((a, b) => (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0))
   const shown = rows.slice(0, ROWS_AT_MOST)
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
-  if (rows.length === 0) return []
+  const count = rows.length + asks.length
+  if (count === 0) return []
   const { mark, color } = elements.signals.waitsForYou
   return [
     Box({
@@ -184,10 +186,11 @@ export function drawMachineForYou(
       children: [
         Text({ bold: true, children: 'For you' }),
         Text({ children: INDENT }),
-        Text({ color, children: `${mark} ${String(rows.length)} open` }),
+        Text({ color, children: `${mark} ${String(count)} open` }),
       ],
     }),
     ...shown.map((row) => drawRow(elements, row, pane, now)),
+    ...asks,
   ]
 }
 

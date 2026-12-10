@@ -404,12 +404,12 @@ function sessionListings(seen: World): number {
 const RULE_41 = '─'.repeat(41)
 
 const MOCK_41 = [
-  'Sessions  6 · 2 need you · 1 dead · 12s',
+  'For you  ◆ 1 open',
   '◆ decide  handily-s3yqhr               6m',
   '  Release handily-board 0.24.0?',
   '  options: go | not now',
   '  answer in the Orchestrator window',
-  RULE_41,
+  'Sessions  6 · 1 needs you · 1 dead · 12s',
   '◆ api-login  needs you                 2m',
   '  api · claude',
   '  waits on: owner go for the 0.24.0 rele…',
@@ -436,9 +436,12 @@ const MOCK_41 = [
 ]
 
 const MOCK_76 = [
-  'Sessions  6 · 2 need you · 1 dead · read 12s ago',
-  '◆ decide     handily-s3yqhr               Release handily-board 0.24.0?   6m',
-  '    options: go | not now · answer in the Orchestrator window',
+  'For you  ◆ 1 open',
+  '◆ decide  handily-s3yqhr                                                  6m',
+  '  Release handily-board 0.24.0?',
+  '  options: go | not now',
+  '  answer in the Orchestrator window',
+  'Sessions  6 · 1 needs you · 1 dead · read 12s ago',
   '◆ api-login  needs you       api          waits on: owner go for the 0.…  2m',
   '■ old-lane   dead            handily      process gone · ▸ runs npm run… 25m',
   '▶ dev        this · working  development  ▸ builds the work overview      1m',
@@ -447,6 +450,12 @@ const MOCK_76 = [
   '○ docs-pass  quiet           docs         ▸ reviewed the README · 40m o… 40m',
   '? scout      stale           app          last write 3h ago               3h',
 ]
+
+function expectAskOnce(lines: readonly string[], record: string): void {
+  expect(lines.filter((line) => line.includes(record))).toHaveLength(1)
+  const sessions = lines.findIndex((line) => line.startsWith('Sessions'))
+  expect(sessions).toBeGreaterThan(lines.findIndex((line) => line.includes(record)))
+}
 
 const NO_SETTING_CRITERION =
   'When the store setting is unset, the this machine tab names the setting to set and shows no session and no ask.'
@@ -545,13 +554,17 @@ describe(LIST_CRITERION, () => {
     test(`draws mock d41-full docked at 41 columns, on ${surface}`, WITH_STORE, async ($, on) => {
       const seen = world(on)
       await shownAfterRead($, seen)
-      expect(await screenAt($, surface, 'dock', 41)).toEqual(MOCK_41)
+      const lines = await screenAt($, surface, 'dock', 41)
+      expect(lines).toEqual(MOCK_41)
+      expectAskOnce(lines, 'handily-s3yqhr')
     })
 
     test(`draws mock i76-full inline at 76 columns, on ${surface}`, WITH_STORE, async ($, on) => {
       const seen = world(on)
       await shownAfterRead($, seen)
-      expect(await screenAt($, surface, 'inline', 76)).toEqual(MOCK_76)
+      const lines = await screenAt($, surface, 'inline', 76)
+      expect(lines).toEqual(MOCK_76)
+      expectAskOnce(lines, 'handily-s3yqhr')
     })
   }
 
@@ -823,10 +836,14 @@ describe(LIST_CRITERION, () => {
       })
       await shownAfterRead($, seen)
       const ui = await mountTab($, 'terminal', 'inline', 76)
-      expect(await screen(ui, 76)).toEqual([
-        'Sessions  0 · 1 needs you · read 12s ago',
-        '◆ decide     handily-open1   Merge it?                                   23h',
-        '    answer in the Orchestrator window',
+      const shown = await screen(ui, 76)
+      expectAskOnce(shown, 'handily-open1')
+      expect(shown).toEqual([
+        'For you  ◆ 1 open',
+        '◆ decide  handily-open1                                                  23h',
+        '  Merge it?',
+        '  answer in the Orchestrator window',
+        'Sessions  0 · read 12s ago',
         '? old ask    handily-cd34    Merge the lane? (open, not counted)          2d',
         '✓ approved   handily-s3yqhr  Release handily-board 0.24.0?                3m',
         '○ withdrawn  handily-ab12    Which region should the probe use?          40m',
@@ -1059,9 +1076,14 @@ describe(ANSWER_CRITERION, () => {
           '  in your prompt box, not sent:',
           '  handily-s3yqhr: go',
         ])
-        expect((await screenAt($, surface, 'inline', 76)).slice(1, 3)).toEqual([
-          '◆ decide        handily-s3yqhr  Release handily-board 0.24.0?             6m',
-          '    [ go ]  [ not now ]  in your prompt box, not sent: handily-s3yqhr: go',
+        const inline = await screenAt($, surface, 'inline', 76)
+        expectAskOnce(inline, 'handily-s3yqhr: go')
+        expect(inline.slice(1, 6)).toEqual([
+          '◆ decide  handily-s3yqhr                                                  6m',
+          '  Release handily-board 0.24.0?',
+          '  [ go ]  [ not now ]',
+          '  in your prompt box, not sent:',
+          '  handily-s3yqhr: go',
         ])
       },
     )
@@ -1345,25 +1367,31 @@ describe(WIDTH_CRITERION, () => {
       })
       await shownAfterRead($, seen)
       const ui = await mountTab($, 'terminal', 'inline', 76)
-      expect((await screen(ui, 76)).map((line) => line.slice(0, 24))).toEqual([
-        'Sessions  63 · 3 need yo',
-        '◆ decide     handily-s3y',
-        '    options: go | not no',
+      const folded = await screen(ui, 76)
+      expectAskOnce(folded, 'handily-s3yqhr')
+      expect(folded.map((line) => line.slice(0, 24))).toEqual([
+        'For you  ◆ 1 open',
+        '◆ decide  handily-s3yqhr',
+        '  Release handily-board ',
+        '  options: go | not now',
+        '  answer in the Orchestr',
+        'Sessions  63 · 2 need yo',
         '◆ api-login  needs you  ',
         '◆ lane-c7    needs you  ',
         '■ old-lane   dead       ',
         '■ lane-a3    dead       ',
         '▶ dev        this · work',
         '    next: rehearsal 7c a',
-        '[ +58 more · 4 working ·',
+        '▶ w0         working    ',
+        '[ +57 more · 3 working ·',
       ])
       expect(drawnOf(await ui.find({ key: 'machine:more' }))?.text).toBe(
-        '[ +58 more · 4 working · 9 quiet · 45 stale ]',
+        '[ +57 more · 3 working · 9 quiet · 45 stale ]',
       )
       await ui.press({ key: 'machine:more' })
       await ui.unmount()
       const open = await screenAt($, 'terminal', 'inline', 76)
-      expect(open.at(-1)).toBe('[ hide 58 ]')
+      expect(open.at(-1)).toBe('[ hide 57 ]')
       expect(open.filter((line) => /^[▶○?◆■] /.test(line))).toHaveLength(64)
     },
   )
@@ -1377,6 +1405,7 @@ describe(WIDTH_CRITERION, () => {
         await shownAfterRead($, seen)
         const ui = await mountTab($, surface, 'dock', 41)
         const lines = await screen(ui, 41)
+        expectAskOnce(lines, 'handily-s3yqhr')
         expect(lines.filter((line) => /^[▶○?◆■] /.test(line))).toEqual([
           '◆ decide  handily-s3yqhr               6m',
           '◆ api-login  needs you                 2m',
@@ -1384,8 +1413,9 @@ describe(WIDTH_CRITERION, () => {
           '■ old-lane  dead                      25m',
           '■ lane-a3  dead                        1h',
           '▶ dev  this  working                   1m',
+          '▶ w0  working                          4m',
         ])
-        expect(lines.at(-1)).toBe('[ +58 · 4 working · 9 quiet · 45 stale ]')
+        expect(lines.at(-1)).toBe('[ +57 · 3 working · 9 quiet · 45 stale ]')
         await ui.unmount()
       },
     )
@@ -1562,7 +1592,10 @@ describe('When a session is in the store and in the steerly report, the tab show
       })
       await showMachine($, seen)
       const lines = await screenAt($, 'terminal', 'dock', 41)
-      expect(lines[0]).toBe('Sessions  6 · 3 need you · 1 dead · 0s')
+      expect(lines.find((line) => line.startsWith('Sessions'))).toBe(
+        'Sessions  6 · 2 need you · 1 dead · 0s',
+      )
+      expectAskOnce(lines, 'handily-s3yqhr')
       expect(lines.filter((line) => line.includes('lane-b'))).toEqual([
         '◆ lane-b  needs you                    1m',
       ])
