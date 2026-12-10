@@ -1,4 +1,5 @@
 import type {
+  WorkitemsAdapterWrites as AdapterWrites,
   WorkitemsOpaqueReason as OpaqueReason,
   WorkitemsParsedCommand as ParsedCommand,
   WorkitemsTrackerCli as TrackerCli,
@@ -28,6 +29,10 @@ const EXPANSION_CHARS = '$`\\*?[]{}~'
 const REDIRECTION_CHARS = '<>'
 
 type Segment = { words: string[]; separator: string; hasStatus: boolean }
+
+type AdapterRule = { words: readonly string[]; verbs: readonly string[] }
+
+type Rules = { table: WriteVerbs; adapter: AdapterRule | null }
 
 type Shape = { kind: 'read'; segments: Segment[] } | { kind: 'refused'; reason: OpaqueReason }
 
@@ -119,8 +124,19 @@ function isTrackerProgram(word: string): boolean {
   return TRACKER_NAMES.has(slashed(word).split('/').pop() ?? '') || isKitScript(word)
 }
 
-function allowedTrackerCommand(words: readonly string[]): readonly string[] | null {
+function isAdapterAt(words: readonly string[], index: number, rules: Rules): boolean {
+  const { adapter } = rules
+  if (adapter === null) return false
+  return adapter.words.every((word, offset) => words[index + offset] === word)
+}
+
+function hasTrackerProgram(words: readonly string[], rules: Rules): boolean {
+  return words.some((word, index) => isTrackerProgram(word) || isAdapterAt(words, index, rules))
+}
+
+function allowedTrackerCommand(words: readonly string[], rules: Rules): readonly string[] | null {
   const [first = '', second] = words
+  if (isAdapterAt(words, 0, rules)) return words
   if (TRACKER_NAMES.has(first) || first === KIT_SCRIPT) return words
   if (PYTHON_NAMES.has(first) && second === KIT_SCRIPT) return words.slice(1)
   return null
@@ -152,7 +168,12 @@ function verbOf(args: readonly string[], verbs: readonly string[]): string | nul
   return null
 }
 
-function writeOf(command: readonly string[], table: WriteVerbs): TrackerWrite | null {
+function writeOf(command: readonly string[], rules: Rules): TrackerWrite | null {
+  const { table, adapter } = rules
+  if (adapter !== null && isAdapterAt(command, 0, rules)) {
+    const verb = verbOf(positionals(command.slice(adapter.words.length), new Set()), adapter.verbs)
+    return verb === null ? null : { tracker: 'adapter', verb }
+  }
   const argv0 = command[0]
   if (argv0 === undefined) return null
   const name = slashed(argv0).split('/').pop() ?? ''
@@ -178,14 +199,16 @@ function writeOf(command: readonly string[], table: WriteVerbs): TrackerWrite | 
   return null
 }
 
-function looseWritesOf(words: readonly string[], table: WriteVerbs): TrackerWrite[] {
+function looseWritesOf(words: readonly string[], rules: Rules): TrackerWrite[] {
   if (isNotAWrite(words)) return []
   return words.flatMap((word, index) =>
-    isTrackerProgram(word) ? (writeOf(words.slice(index), table) ?? []) : [],
+    isTrackerProgram(word) || isAdapterAt(words, index, rules)
+      ? (writeOf(words.slice(index), rules) ?? [])
+      : [],
   )
 }
 
-function parseSegments(segments: readonly Segment[], table: WriteVerbs): ParsedCommand {
+function parseSegments(segments: readonly Segment[], rules: Rules): ParsedCommand {
   const last = segments.at(-1)
   const echo = last !== undefined && segments.length > 1 ? statusEchoOf(last) : null
   const checked = echo === null ? segments : segments.slice(0, -1)
@@ -204,14 +227,17 @@ function parseSegments(segments: readonly Segment[], table: WriteVerbs): ParsedC
       hasOtherCommand ||= words.length !== 2
       continue
     }
-    const allowed = allowedTrackerCommand(words)
-    const runsKitElsewhere = hasChangedDirectory && allowed?.[0] === KIT_SCRIPT
-    if (runsKitElsewhere || (allowed === null && words.some(isTrackerProgram))) {
+    const allowed = allowedTrackerCommand(words, rules)
+    const runsElsewhere =
+      hasChangedDirectory &&
+      allowed !== null &&
+      (allowed[0] === KIT_SCRIPT || isAdapterAt(allowed, 0, rules))
+    if (runsElsewhere || (allowed === null && hasTrackerProgram(words, rules))) {
       hasOutsideShape = true
-      writes.push(...looseWritesOf(words, table))
+      writes.push(...looseWritesOf(words, rules))
       continue
     }
-    const write = allowed === null || isNotAWrite(words) ? null : writeOf(allowed, table)
+    const write = allowed === null || isNotAWrite(words) ? null : writeOf(allowed, rules)
     if (write) writes.push(write)
     else hasOtherCommand = true
   }
@@ -226,21 +252,28 @@ function parseSegments(segments: readonly Segment[], table: WriteVerbs): ParsedC
   return { kind: 'opaque', reason: 'hidden-status', writes }
 }
 
-function parseCommand(command: string, table: WriteVerbs): ParsedCommand {
+function parseCommand(command: string, rules: Rules): ParsedCommand {
   const names = () => command.split(NOT_A_NAME_CHAR)
   if (command.length > MAX_COMMAND_LENGTH) {
-    if (!names().some(isTrackerProgram)) return { kind: 'none' }
+    if (!hasTrackerProgram(names(), rules)) return { kind: 'none' }
     return { kind: 'opaque', reason: 'syntax', writes: [] }
   }
   const shape = readShape(command)
-  if (shape.kind === 'read') return parseSegments(shape.segments, table)
+  if (shape.kind === 'read') return parseSegments(shape.segments, rules)
   const words = names()
-  if (!words.some(isTrackerProgram)) return { kind: 'none' }
-  return { kind: 'opaque', reason: shape.reason, writes: looseWritesOf(words, table) }
+  if (!hasTrackerProgram(words, rules)) return { kind: 'none' }
+  return { kind: 'opaque', reason: shape.reason, writes: looseWritesOf(words, rules) }
 }
 
-export function classify(command: string): ParsedCommand {
-  return parseCommand(command, writeVerbs)
+function adapterRuleOf(writes: AdapterWrites | undefined): AdapterRule | null {
+  if (writes === undefined) return null
+  const words = writes.command.split(' ').filter((word) => word !== '')
+  if (words.length === 0 || writes.verbs.length === 0) return null
+  return { words, verbs: writes.verbs }
+}
+
+export function classify(command: string, adapterWrites?: AdapterWrites): ParsedCommand {
+  return parseCommand(command, { table: writeVerbs, adapter: adapterRuleOf(adapterWrites) })
 }
 
 const TRACKER_FILES: readonly RegExp[] = [

@@ -14,7 +14,7 @@ The approved mocks are in `docs/mocks.md`, section 1.
 
 | Tool            | Match                                                                                                                                                                  | Row                                  |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `Bash`          | A tracker CLI write: `br`, `bd`, `basicly tracker`, `.basicly/core/kit/tracker/cli.py`                                                                                 | One row per item of the refresh diff |
+| `Bash`          | A tracker CLI write: `br`, `bd`, `basicly tracker`, `.basicly/core/kit/tracker/cli.py`, or a write of your CLI adapter                                                 | One row per item of the refresh diff |
 | `Write`, `Edit` | A tracker file at the `workitems` root: `.beads/issues.jsonl`, `.basicly/ledger/` (`pending-*.jsonl`, `events-*.jsonl`, `snapshot.jsonl`), `.beans/**/<id>--<slug>.md` | One `raw tracker edit` row           |
 
 - `$.workitems.classify(command)` reads a `Bash` command, and `$.workitems.trackerFile` names a
@@ -22,6 +22,11 @@ The approved mocks are in `docs/mocks.md`, section 1.
 - The write verbs are those of `$.workitems.writeVerbs()`. `bd` uses the verbs of `br`.
 - `basicly tracker write -- <verb>` uses the verbs of `.basicly/core/kit/tracker/cli.py`.
 - A command with `--help`, `-h` or `--dry-run` is not a write.
+- With a CLI adapter, the snapshot carries `adapterWrites`. A segment that starts with the words
+  of the adapter command, word for word, followed by one of its `writes` verbs, is a write of the
+  adapter, for example `node tools/tracker.mjs close T-1`. The rules below hold for it as for
+  the kit path: a `cd` or any word before the adapter command makes the command draw the
+  engine row. Without `adapterWrites`, the adapter command is not a write.
 
 ## Which commands go quiet
 

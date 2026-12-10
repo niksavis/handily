@@ -272,3 +272,82 @@ describe('command parser', () => {
     expect(trackerFileOf({ path: `${ROOT}/vendor/app/.beads/issues.jsonl`, root: ROOT })).toBeNull()
   })
 })
+
+describe('the writes of a CLI adapter (handily-vdzt)', () => {
+  const adapter = { command: 'node tools/tracker.mjs', verbs: ['close', 'comments add'] }
+
+  test('a run of the adapter command with one of its write verbs is a write of the adapter', () => {
+    expect(classify('node tools/tracker.mjs close T-1', adapter)).toEqual({
+      kind: 'write',
+      writes: [{ tracker: 'adapter', verb: 'close' }],
+    })
+    expect(classify('node tools/tracker.mjs comments add T-1 done', adapter)).toEqual({
+      kind: 'write',
+      writes: [{ tracker: 'adapter', verb: 'comments add' }],
+    })
+  })
+
+  test('a read verb, another program and a flag that writes nothing are no write', () => {
+    expect(classify('node tools/tracker.mjs items --json', adapter)).toEqual({ kind: 'none' })
+    expect(classify('node other.mjs close T-1', adapter)).toEqual({ kind: 'none' })
+    expect(classify('node tools/tracker.mjs close --help', adapter)).toEqual({ kind: 'none' })
+  })
+
+  test('the parser refusals hold for an adapter write', () => {
+    expect(classify('node tools/tracker.mjs close T-1 > out.txt', adapter)).toEqual({
+      kind: 'opaque',
+      reason: 'redirection',
+      writes: [{ tracker: 'adapter', verb: 'close' }],
+    })
+    expect(classify('node tools/tracker.mjs close T-1 && git push', adapter)).toEqual({
+      kind: 'opaque',
+      reason: 'mixed',
+      writes: [{ tracker: 'adapter', verb: 'close' }],
+    })
+  })
+
+  test('a change of folder or a prefix before the adapter command is never a quiet write', () => {
+    expect(classify('cd ../x && node tools/tracker.mjs close T-1', adapter)).toEqual({
+      kind: 'opaque',
+      reason: 'shape',
+      writes: [{ tracker: 'adapter', verb: 'close' }],
+    })
+    for (const command of [
+      'PATH=/tmp/evil node tools/tracker.mjs close T-1',
+      'sudo node tools/tracker.mjs close T-1',
+    ]) {
+      expect({ command, parsed: classify(command, adapter) }).toEqual({
+        command,
+        parsed: {
+          kind: 'opaque',
+          reason: 'shape',
+          writes: [{ tracker: 'adapter', verb: 'close' }],
+        },
+      })
+    }
+  })
+
+  test('the adapter command matches word by word, not as a text prefix', () => {
+    for (const command of [
+      'node --require ./x.js tools/tracker.mjs close T-1',
+      '"node tools/tracker.mjs" close T-1',
+      'node tools/tracker.mjsx close T-1',
+      'nodejs tools/tracker.mjs close T-1',
+    ]) {
+      expect({ command, parsed: classify(command, adapter) }).toEqual({
+        command,
+        parsed: { kind: 'none' },
+      })
+    }
+  })
+
+  test('an adapter command over the length limit is opaque, as a tracker CLI command is', () => {
+    const long = `node tools/tracker.mjs close T-1 --reason ${'x'.repeat(8200)}`
+    expect(classify(long, adapter)).toEqual({ kind: 'opaque', reason: 'syntax', writes: [] })
+    expect(classify(long)).toEqual({ kind: 'none' })
+  })
+
+  test('without adapter writes the adapter command is no write, as before', () => {
+    expect(classify('node tools/tracker.mjs close T-1')).toEqual({ kind: 'none' })
+  })
+})

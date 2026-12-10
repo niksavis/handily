@@ -353,6 +353,9 @@ const consumer: Plugin = {
       if (e.command === 'write-verbs') {
         return { text: JSON.stringify(await $.workitems.writeVerbs()) }
       }
+      if (e.command === 'classify') {
+        return { text: JSON.stringify(await $.workitems.classify(e.args)) }
+      }
       return next(e)
     })
   },
@@ -1807,6 +1810,18 @@ describe('CLI adapter from the user file', () => {
         command: ADAPTER_ARGV.join(' '),
         verbs: ['close', 'comments add'],
       })
+      const classified = async (command: string) =>
+        JSON.parse(await commandText($, 'classify', command)) as unknown
+      expect(await classified(`node ${ADAPTER_SCRIPT} close T-1`)).toEqual({
+        kind: 'write',
+        writes: [{ tracker: 'adapter', verb: 'close' }],
+      })
+      expect(await classified(`node ${ADAPTER_SCRIPT} comments add T-1 done`)).toEqual({
+        kind: 'write',
+        writes: [{ tracker: 'adapter', verb: 'comments add' }],
+      })
+      expect(await classified(`node ${ADAPTER_SCRIPT} items --json`)).toEqual({ kind: 'none' })
+      expect(await classified('node other.mjs close T-1')).toEqual({ kind: 'none' })
       const verbs = JSON.parse(await commandText($, 'write-verbs')) as WorkitemsWriteVerbs
       expect(Object.keys(verbs)).toEqual([
         'br',

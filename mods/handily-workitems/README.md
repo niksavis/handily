@@ -230,6 +230,9 @@ Setup:
 - Each `writes` entry is the arguments after the command of one write. The mod adds them to
   the snapshot as `adapterWrites: { command, verbs }`, for example the command
   `node tools/tracker.mjs`.
+- `$.workitems.classify` reads these verbs from the snapshot. A command that starts with the
+  words of `command`, word for word, followed by one of the verbs, is a write with the tracker
+  `adapter`. A quoted command word, another program or a word before the command is not a match.
 - The poll reads again when a file under `watch` or your adapters file changes.
 - The mod refuses a `name`, a `writes` entry, a `watch` glob or a `statusMap` key with a control
   character or over 256 characters, and more than 100 entries in one list. The reason does not
