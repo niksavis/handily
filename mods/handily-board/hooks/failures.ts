@@ -124,13 +124,14 @@ export function fixLines(
   entries: readonly FailureEntry[],
   now: number,
   marks: FixMarks,
+  name = 'this',
 ): FixLine[] {
   return entries.map((entry) => {
     const isPassed = entry.passedAt !== null
     const word = KIND_WORDS[entry.kind]
     return {
       isPassed,
-      text: `${isPassed ? marks.passed : marks.failed} this  ${word} ${isPassed ? 'passed' : 'failed'}`,
+      text: `${isPassed ? marks.passed : marks.failed} ${name}  ${word} ${isPassed ? 'passed' : 'failed'}`,
       age: elapsedText(now - (entry.passedAt ?? entry.at)),
     }
   })

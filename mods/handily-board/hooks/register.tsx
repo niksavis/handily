@@ -3974,6 +3974,11 @@ export const register: Register = (on, options) => {
       fixHotkeys,
     )
     const waits = waiting.map((session) => drawWaiting(elements, session, shared, now))
-    return drawMachine(elements, view, now, needs, shownFailures(fixes.current, now), waits)
+    void refreshShared($, now)
+    const others = sharedView.boards
+      .map((board) => ({ name: board.name, failures: shownFailures(board.failures, now) }))
+      .filter((other) => other.failures.length > 0)
+    const own = shownFailures(fixes.current, now)
+    return drawMachine(elements, view, now, needs, own, waits, others)
   })
 }
