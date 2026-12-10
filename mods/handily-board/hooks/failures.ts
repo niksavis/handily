@@ -60,6 +60,35 @@ function kindOfWords(all: readonly string[]): FailureKind | null {
   return inner.length > 0 ? kindOfWords(inner) : null
 }
 
+export type FailureEntry = { kind: FailureKind; at: number; passedAt: number | null }
+
+export const FAILURES_KEPT = 10
+export const FAILURE_KEPT_MS = 24 * 60 * 60 * 1000
+export const PASSED_SHOWN_MS = 60 * 60 * 1000
+
+function fresh(entries: readonly FailureEntry[], now: number): FailureEntry[] {
+  return entries.filter((entry) => now - entry.at < FAILURE_KEPT_MS)
+}
+
+export function withOutcome(
+  entries: readonly FailureEntry[],
+  kind: FailureKind,
+  isError: boolean,
+  now: number,
+): FailureEntry[] {
+  const kept = fresh(entries, now)
+  if (isError) return [{ kind, at: now, passedAt: null }, ...kept].slice(0, FAILURES_KEPT)
+  return kept.map((entry) =>
+    entry.kind === kind && entry.passedAt === null ? { ...entry, passedAt: now } : entry,
+  )
+}
+
+export function shownFailures(entries: readonly FailureEntry[], now: number): FailureEntry[] {
+  return fresh(entries, now).filter(
+    (entry) => entry.passedAt === null || now - entry.passedAt < PASSED_SHOWN_MS,
+  )
+}
+
 export function failureKind(command: string): FailureKind | null {
   for (const segment of command.split(SEGMENT_SPLIT)) {
     const kind = kindOfWords(words(segment))
