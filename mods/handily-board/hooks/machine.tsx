@@ -1149,6 +1149,23 @@ function fixBlock(
   ]
 }
 
+function isOpenAsk(row: StoreRow): row is AskRow {
+  return row.kind === 'ask' && row.look === 'decide'
+}
+
+function withoutOpenAsks(view: MachineView): MachineView {
+  return view.kind === 'rows' ? { ...view, rows: view.rows.filter((row) => !isOpenAsk(row)) } : view
+}
+
+export function openAskCards(elements: MachineElements, view: MachineView): RenderElement[] {
+  if (view.kind !== 'rows') return []
+  const layout = layoutOf(elements, view)
+  return view.rows
+    .filter(isOpenAsk)
+    .sort((a, b) => a.ageMs - b.ageMs)
+    .map((row) => cardOf(elements, row, layout))
+}
+
 export function drawMachine(
   elements: MachineElements,
   view: MachineView,
@@ -1165,7 +1182,7 @@ export function drawMachine(
     children: [
       ...fixBlock(elements, fix, waits, others, now, layout.columns),
       ...forYou,
-      ...bodyOf(elements, view, now),
+      ...bodyOf(elements, withoutOpenAsks(view), now),
       ...rowLines(elements, needs.rows, layout),
       ...(needs.note === null
         ? []

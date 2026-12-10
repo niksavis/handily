@@ -173,7 +173,7 @@ import { lastSegment } from './names'
 import { openedKeys, shownNames, stepText } from './agent-rows'
 import { DEFAULT_PALETTE } from './palette'
 import { type FailureEntry, failureKind, shownFailures, withOutcome } from './failures'
-import { drawMachine, drawMachineGlance } from './machine'
+import { drawMachine, drawMachineGlance, openAskCards } from './machine'
 import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
 import { POLL_INTERVAL_MS } from './store'
 import {
@@ -3997,6 +3997,7 @@ export const register: Register = (on, options) => {
       [ownBoard, ...sharedView.boards],
       now,
       FIX_HOTKEYS,
+      openAskCards(elements, view),
     )
     const waits = waiting.map((session) => drawWaiting(elements, session, shared, now))
     void refreshShared($, now)
