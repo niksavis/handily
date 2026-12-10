@@ -97,6 +97,14 @@ const CLASSIFIED: Readonly<Record<string, Parsed>> = {
   'br close handily-ab12': written('close'),
   'br close handily-ab12 handily-zz99': written('close'),
   'br update handily-ab12 --status in_progress': written('update'),
+  'node tools/tracker.mjs close T-1': {
+    kind: 'write',
+    writes: [{ tracker: 'adapter', verb: 'close' }],
+  },
+  'node tools/tracker.mjs comments add T-1 done': {
+    kind: 'write',
+    writes: [{ tracker: 'adapter', verb: 'comments add' }],
+  },
   ...UNSAFE_COMMANDS,
   ...COMPOUND_COMMANDS,
   ...ENGINE_ROW_COMMANDS,
@@ -472,6 +480,36 @@ describe('quiet row', () => {
         `${MARKER[surface]}work item updated handily-ef56 Fix the parser in_progress P3`,
         `${MARKER[surface]}work item closed handily-ab12 Draw text mocks for the mods closed P2`,
         `${MARKER[surface]}work item closed handily-gh78 Drop the old importer closed`,
+      ])
+    })
+  }
+
+  for (const surface of SURFACES) {
+    quietTest(`draws the short row of a CLI adapter write on ${surface}`, async (world, $, on) => {
+      const calls = engineBeneath(on, world)
+      world.callChange = {
+        ...emptyDiff(),
+        closed: [item('T-1', 'Fix the date parser', 'done', null)],
+      }
+      await startSession($)
+      const command = 'node tools/tracker.mjs close T-1'
+      const id = await runBash($, calls, command)
+      expect(await rowTexts($, surface, toolUse(id, command))).toEqual([
+        `${MARKER[surface]}work item closed T-1 Fix the date parser done`,
+      ])
+    })
+
+    quietTest(`draws a CLI adapter comment as commented on ${surface}`, async (world, $, on) => {
+      const calls = engineBeneath(on, world)
+      world.callChange = {
+        ...emptyDiff(),
+        updated: [item('T-1', 'Fix the date parser', 'todo', 1)],
+      }
+      await startSession($)
+      const command = 'node tools/tracker.mjs comments add T-1 done'
+      const id = await runBash($, calls, command)
+      expect(await rowTexts($, surface, toolUse(id, command))).toEqual([
+        `${MARKER[surface]}work item commented T-1 Fix the date parser todo P1`,
       ])
     })
   }

@@ -122,7 +122,7 @@ export type WorkitemsWriteVerbs = {
 
 export type WorkitemsTrackerCli = keyof WorkitemsWriteVerbs
 
-export type WorkitemsTrackerWrite = { tracker: WorkitemsTrackerCli; verb: string }
+export type WorkitemsTrackerWrite = { tracker: WorkitemsTrackerCli | 'adapter'; verb: string }
 
 export type WorkitemsOpaqueReason =
   'expansion' | 'redirection' | 'syntax' | 'shape' | 'mixed' | 'hidden-status'

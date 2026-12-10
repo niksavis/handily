@@ -212,7 +212,8 @@ export const register: Register = (on) => {
           return created.create(args)
         },
         writeVerbs: () => Promise.resolve(writeVerbs),
-        classify: (command) => Promise.resolve(classify(command)),
+        classify: async (command) =>
+          classify(command, (await built.state.get(SNAPSHOT)).value?.adapterWrites),
         trackerFile: (args) => Promise.resolve(trackerFileOf(args)),
         lines: (args) => {
           noteConsumer(reads)
