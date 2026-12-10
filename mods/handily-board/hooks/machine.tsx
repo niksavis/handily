@@ -1157,12 +1157,14 @@ export function drawMachine(
   fix: readonly FailureEntry[] = [],
   waits: readonly RenderElement[] = [],
   others: readonly OtherFailures[] = [],
+  forYou: readonly RenderElement[] = [],
 ): RenderElement {
   const layout = layoutOf(elements, view)
   return elements.Box({
     flexDirection: 'column',
     children: [
       ...fixBlock(elements, fix, waits, others, now, layout.columns),
+      ...forYou,
       ...bodyOf(elements, view, now),
       ...rowLines(elements, needs.rows, layout),
       ...(needs.note === null

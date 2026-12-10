@@ -162,6 +162,35 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   })
 }
 
+export function drawMachineForYou(
+  elements: PaneElements,
+  pane: SharedPane,
+  boards: readonly SharedBoard[],
+  now: number,
+  free: readonly string[],
+): RenderElement[] {
+  const { Box, Text } = elements
+  const rows = boards
+    .flatMap((board) => board.tasks.map((task) => ({ board, task })))
+    .sort((a, b) => (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0))
+  const shown = rows.slice(0, ROWS_AT_MOST)
+  keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
+  if (rows.length === 0) return []
+  const { mark, color } = elements.signals.waitsForYou
+  return [
+    Box({
+      key: 'for-you-head',
+      flexDirection: 'row',
+      children: [
+        Text({ bold: true, children: 'For you' }),
+        Text({ children: INDENT }),
+        Text({ color, children: `${mark} ${String(rows.length)} open` }),
+      ],
+    }),
+    ...shown.map((row) => drawRow(elements, row, pane, now)),
+  ]
+}
+
 export type WaitingElements = Pick<
   PaneElements,
   'Box' | 'Button' | 'Text' | 'bodyColumns' | 'surface' | 'signals'
