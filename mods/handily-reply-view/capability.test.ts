@@ -6,7 +6,13 @@ import {
   TEST_CAPABILITY_PATH,
   TEST_WRITER_VERSION,
 } from './fixtures/capability-world'
-import { capabilityText, folderRule } from './hooks/capability'
+import {
+  type CapabilityHost,
+  type CapabilityVariable,
+  capabilityText,
+  folderRule,
+  writeCapability,
+} from './hooks/capability'
 import { DRAWN_HEADER_WORDS } from './hooks/mermaid'
 import {
   type World,
@@ -24,6 +30,26 @@ const NOW_S = Math.floor(CAPABILITY_NOW / 1000)
 const TWELVE_HOURS_S = 12 * 60 * 60
 
 const KEPT_CAPABILITY = { writerVersion: TEST_WRITER_VERSION, kinds: DRAWN_HEADER_WORDS }
+
+function windowsHost(env: Readonly<Partial<Record<CapabilityVariable, string>>>) {
+  const writes: string[] = []
+  const logs: string[] = []
+  const host: CapabilityHost = {
+    now: () => Promise.resolve(CAPABILITY_NOW),
+    variable: (name) => Promise.resolve(env[name]),
+    isWindows: () => Promise.resolve(true),
+    manifest: () => Promise.resolve(JSON.stringify({ version: TEST_WRITER_VERSION })),
+    read: (path) => Promise.reject(new Error(`ENOENT: no such file or directory, open '${path}'`)),
+    write: (path) => {
+      writes.push(path)
+      return Promise.resolve()
+    },
+    log: (reason) => {
+      logs.push(reason)
+    },
+  }
+  return { host, writes, logs }
+}
 
 async function startSession($: Engine): Promise<void> {
   await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
@@ -145,22 +171,16 @@ describe(CAPABILITY_CRITERION, () => {
       path: '/home/me/.local/state/basicly/capabilities/handily-reply-view.json',
     },
     {
-      name: 'LOCALAPPDATA/basicly/capabilities on Windows',
-      env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', HOME: 'C:\\Users\\me' },
+      name: 'a slash LOCALAPPDATA folder on a Windows platform',
+      env: { LOCALAPPDATA: '/win/local', HOME: '/home/me' },
       platform: 'windows',
-      path: 'C:\\Users\\me\\AppData\\Local/basicly/capabilities/handily-reply-view.json',
+      path: '/win/local/basicly/capabilities/handily-reply-view.json',
     },
     {
-      name: 'HOME/AppData/Local/basicly/capabilities on Windows when LOCALAPPDATA is empty',
-      env: { LOCALAPPDATA: '', HOME: 'C:\\Users\\me' },
+      name: 'HOME/AppData/Local on a Windows platform when LOCALAPPDATA is empty',
+      env: { LOCALAPPDATA: '', HOME: '/home/me' },
       platform: 'windows',
-      path: 'C:\\Users\\me/AppData/Local/basicly/capabilities/handily-reply-view.json',
-    },
-    {
-      name: 'a drive folder of BASICLY_CAPABILITIES_DIR on Windows',
-      env: { BASICLY_CAPABILITIES_DIR: 'D:\\caps\\', HOME: 'C:\\Users\\me' },
-      platform: 'windows',
-      path: 'D:\\caps/handily-reply-view.json',
+      path: '/home/me/AppData/Local/basicly/capabilities/handily-reply-view.json',
     },
   ] as const
   for (const { name, env, platform, path } of FOLDERS) {
@@ -171,6 +191,33 @@ describe(CAPABILITY_CRITERION, () => {
       expect(written).toHaveLength(1)
       expect(written[0]?.slice(-path.length)).toBe(path)
       expect(world.debugLogs).toEqual([])
+    })
+  }
+
+  const WINDOWS_DRIVE_FOLDERS = [
+    {
+      name: 'LOCALAPPDATA/basicly/capabilities on Windows',
+      env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', HOME: 'C:\\Users\\me' },
+      path: 'C:\\Users\\me\\AppData\\Local/basicly/capabilities/handily-reply-view.json',
+    },
+    {
+      name: 'HOME/AppData/Local/basicly/capabilities on Windows when LOCALAPPDATA is empty',
+      env: { LOCALAPPDATA: '', HOME: 'C:\\Users\\me' },
+      path: 'C:\\Users\\me/AppData/Local/basicly/capabilities/handily-reply-view.json',
+    },
+    {
+      name: 'a drive folder of BASICLY_CAPABILITIES_DIR on Windows',
+      env: { BASICLY_CAPABILITIES_DIR: 'D:\\caps\\', HOME: 'C:\\Users\\me' },
+      path: 'D:\\caps/handily-reply-view.json',
+    },
+  ] as const
+  for (const { name, env, path } of WINDOWS_DRIVE_FOLDERS) {
+    test(`writes to ${name}`, async () => {
+      const { host, writes, logs } = windowsHost(env)
+      await writeCapability(host, DRAWN_HEADER_WORDS)
+      expect(writes).toHaveLength(1)
+      expect(writes[0]).toBe(path)
+      expect(logs).toEqual([])
     })
   }
 
