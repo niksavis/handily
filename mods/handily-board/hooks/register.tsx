@@ -169,6 +169,7 @@ import {
 import { lastSegment } from './names'
 import { openedKeys, shownNames, stepText } from './agent-rows'
 import { DEFAULT_PALETTE } from './palette'
+import { type FailureEntry, failureKind, shownFailures, withOutcome } from './failures'
 import { drawMachine, drawMachineGlance } from './machine'
 import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
 import { POLL_INTERVAL_MS } from './store'
@@ -1882,6 +1883,21 @@ function keepCallId(ids: Set<string>, callId: string): void {
   if (ids.size > LOG_KEPT && oldest !== undefined) ids.delete(oldest)
 }
 
+async function noteFix(
+  $: EngineInterface,
+  fixes: { current: FailureEntry[] },
+  input: Readonly<Record<string, unknown>> & { tool: string },
+  isError: boolean,
+): Promise<void> {
+  const { command } = input
+  if (input.tool !== 'Bash' || typeof command !== 'string') return
+  const kind = failureKind(command)
+  if (kind === null) return
+  const before = fixes.current
+  fixes.current = withOutcome(before, kind, isError, await $.clock.now())
+  if (fixes.current !== before) $.ui.invalidate('ui.render')
+}
+
 type CallEvent = { callId: string; agentId: string | undefined; isError: boolean }
 
 async function noteCallEvent(
@@ -2995,6 +3011,7 @@ export const register: Register = (on, options) => {
   const trend: TrendKeep = { current: undefined }
   const steps: StepsKeep = { last: new Map(), counts: new Map() }
   const failures: FailureKeep = { shown: new Set() }
+  const fixes: { current: FailureEntry[] } = { current: [] }
   const foundPlans: PlanKeep = { found: new Map() }
   const resume = { isNoteDue: false }
   const log: LogKeep = { current: EMPTY_LOG, denied: new Set(), runs: new Map() }
@@ -3356,6 +3373,7 @@ export const register: Register = (on, options) => {
       )
       const call = { callId: e.tool_use_id, agentId, isError: answer.isError === true }
       await noteCallEvent($, log, sight, call)
+      await noteFix($, fixes, e, call.isError)
       await noteAfterMainCall($, cue, words)
       return answer
     }
@@ -3909,6 +3927,6 @@ export const register: Register = (on, options) => {
       },
     }
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
-    return drawMachine(elements, view, now, needs)
+    return drawMachine(elements, view, now, needs, shownFailures(fixes.current, now))
   })
 }

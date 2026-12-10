@@ -1,3 +1,5 @@
+import { elapsedText } from './activity'
+
 export type FailureKind = 'commit' | 'push' | 'ci' | 'tests'
 
 const SEGMENT_SPLIT = /&&|\|\||;|\n/
@@ -95,4 +97,35 @@ export function failureKind(command: string): FailureKind | null {
     if (kind !== null) return kind
   }
   return null
+}
+
+export type FixLine = { isPassed: boolean; text: string; age: string }
+
+const KIND_WORDS: Readonly<Record<FailureKind, string>> = {
+  commit: 'commit',
+  push: 'push',
+  ci: 'CI watch',
+  tests: 'tests',
+}
+
+export function fixHead(entries: readonly FailureEntry[]): string {
+  const failed = entries.filter((entry) => entry.passedAt === null).length
+  const passed = entries.length - failed
+  const parts = [
+    ...(failed > 0 ? [`■ ${String(failed)} failed`] : []),
+    ...(passed > 0 ? [`✓ ${String(passed)} passed again`] : []),
+  ]
+  return parts.length === 0 ? '✓ nothing failed' : parts.join(' · ')
+}
+
+export function fixLines(entries: readonly FailureEntry[], now: number): FixLine[] {
+  return entries.map((entry) => {
+    const isPassed = entry.passedAt !== null
+    const word = KIND_WORDS[entry.kind]
+    return {
+      isPassed,
+      text: `${isPassed ? '✓' : '■'} this  ${word} ${isPassed ? 'passed' : 'failed'}`,
+      age: elapsedText(now - (entry.passedAt ?? entry.at)),
+    }
+  })
 }
