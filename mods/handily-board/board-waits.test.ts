@@ -1143,12 +1143,15 @@ async function agentScreen(
     lanes.push(drawnOf(await ui.find({ key: `lane:agent:${id}` })))
   }
   await ui.unmount()
+  return { lines: agentLines(all), lanes }
+}
+
+function agentLines(all: readonly string[]): string[] {
   const first = all.findIndex((line) => line.startsWith('Agents'))
   const input = all.indexOf('[ Add a task ][Add]')
-  return {
-    lines: all.slice(first, input).filter((line) => line !== '' && !line.startsWith('[')),
-    lanes,
-  }
+  if (first === -1) throw new Error('agent screen: no Agents row')
+  if (input === -1) throw new Error('agent screen: no Add input row')
+  return all.slice(first, input).filter((line) => line !== '' && !line.startsWith('['))
 }
 
 const LANE_SCREENS: readonly {
@@ -3789,3 +3792,22 @@ for (const surface of SURFACES) {
     )
   })
 }
+
+describe('the agent screen helper of these tests (handily-yk50be)', () => {
+  test('a screen with no Add input row fails by name instead of dropping the last row', () => {
+    const screenRows = ['Agents  2 running', 'scout  working', 'lane  working']
+    expect(() => agentLines(screenRows)).toThrow('agent screen: no Add input row')
+  })
+
+  test('a screen with no Agents row fails by name', () => {
+    expect(() => agentLines(['scout  working', '[ Add a task ][Add]'])).toThrow(
+      'agent screen: no Agents row',
+    )
+  })
+
+  test('a screen with both rows gives the agent rows between them', () => {
+    expect(
+      agentLines(['Session', 'Agents  1 running', 'scout  working', '', '[ Add a task ][Add]']),
+    ).toEqual(['Agents  1 running', 'scout  working'])
+  })
+})
