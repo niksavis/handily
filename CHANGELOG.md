@@ -6,6 +6,35 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.65.0 - 2026-12-10
+
+The machine tab shows the failures and the open tasks of all sessions, and the usage snapshot takes
+a manual weekly reset.
+
+### Added
+
+- **board: the machine tab shows the failures of this session in a Fix block.** A shell call
+  that runs a commit, a push, a CI watch or a test run and fails shows as one row with its kind
+  and age, at the top of the machine tab. A later call of the same kind that passes marks it
+  passed again for 1 hour. A session that needs the person heads the block with what it waits
+  for and a key from 6 to 9 that opens it. A failure of another session shows with its kind and
+  age; its command stays in that session. (handily-4rcc91)
+- **board: each session keeps its shared board file fresh while it lives.** The board writes the
+  file every 60 seconds even with no open task, with the state of the session (working, waiting or
+  idle), the kind of background work it waits on, and the kind and times of its failures. No
+  command text enters the file. (handily-h409bl)
+- **board: the machine tab shows a For you block.** It lists the open tasks of this session and
+  of other sessions, newest first, with the session, kind and age. A recommended option gets the
+  next free key from 6 to 9 after the Fix block. A task that only its own session may answer gets
+  no key and no button. (handily-g1g9v5)
+
+### Fixed
+
+- **board: the usage snapshot takes a manual weekly reset.** A seven_day reading at most 10
+  percent that is at least 50 points below the stored one starts a new window with `reset_at`. A
+  later reading 50 points or more higher in that cycle is dropped as a lagging session. The rule
+  matches the orch writer. (handily-33msdz)
+
 ## handily-board 0.64.1 - 2026-12-10
 
 An opened task for you can be copied whole.
