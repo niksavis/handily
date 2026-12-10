@@ -5,9 +5,14 @@ import {
   type FailureEntry,
   PASSED_SHOWN_MS,
   failureKind,
+  fixHead,
+  fixLines,
   shownFailures,
   withOutcome,
 } from './hooks/failures'
+import { GLYPH_SETS } from './hooks/glyphs'
+
+const MARKS = { failed: GLYPH_SETS.plain.blocked, passed: GLYPH_SETS.plain.done }
 
 describe('failureKind', () => {
   test('names a commit and a push, with git options before the verb', () => {
@@ -77,5 +82,30 @@ describe('withOutcome', () => {
     expect(shownFailures(entries, HOUR).map((entry) => entry.kind)).toEqual(['push', 'tests'])
     expect(shownFailures(entries, HOUR + HOUR / 2).map((entry) => entry.kind)).toEqual(['tests'])
     expect(shownFailures(entries, PASSED_SHOWN_MS * 30)).toEqual([])
+  })
+})
+
+describe('fixHead and fixLines', () => {
+  const MINUTE = 60 * 1000
+
+  test('counts open and passed failures', () => {
+    expect(fixHead([], MARKS)).toBe('✓ nothing failed')
+    const entries: FailureEntry[] = [
+      { kind: 'commit', at: 0, passedAt: null },
+      { kind: 'ci', at: 0, passedAt: null },
+      { kind: 'push', at: 0, passedAt: MINUTE },
+    ]
+    expect(fixHead(entries, MARKS)).toBe('■ 2 failed · ✓ 1 passed again')
+  })
+
+  test('names the kind, the outcome and the age of each row', () => {
+    const entries: FailureEntry[] = [
+      { kind: 'ci', at: 0, passedAt: null },
+      { kind: 'push', at: 0, passedAt: 10 * MINUTE },
+    ]
+    expect(fixLines(entries, 12 * MINUTE, MARKS)).toEqual([
+      { isPassed: false, text: '■ this  CI watch failed', age: '12m' },
+      { isPassed: true, text: '✓ this  push passed', age: '2m' },
+    ])
   })
 })

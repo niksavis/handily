@@ -8,6 +8,7 @@ import type {
   ThemeKey,
 } from 'claude-code'
 import { elapsedText } from './activity'
+import { type FailureEntry, fixHead, fixLines } from './failures'
 import { wrappedText } from './frame'
 import type { FillShown, MachineView, NeedsView } from './sessions'
 import { needsYouText, type SignalLook, type SignalLooks } from './signals'
@@ -1091,16 +1092,52 @@ export function drawMachineGlance(
   })
 }
 
+function fixBlock(
+  elements: MachineElements,
+  fix: readonly FailureEntry[],
+  now: number,
+  columns: number,
+): RenderElement[] {
+  if (fix.length === 0) return []
+  const marks = { failed: elements.signals.blocked.mark, passed: elements.signals.done.mark }
+  const head = fixHead(fix, marks)
+  const isFailed = fix.some((entry) => entry.passedAt === null)
+  return [
+    lineOf(
+      elements,
+      'fix',
+      [
+        { text: 'Fix', bold: true },
+        { text: GAP + head, color: isFailed ? ERROR_COLOR : 'success' },
+      ],
+      columns,
+    ),
+    ...fixLines(fix, now, marks).map((line, index) =>
+      lineOf(
+        elements,
+        `fix:${String(index)}`,
+        [
+          { text: line.text, ...(line.isPassed ? { dimColor: true } : { color: ERROR_COLOR }) },
+          { text: GAP + line.age, dimColor: true },
+        ],
+        columns,
+      ),
+    ),
+  ]
+}
+
 export function drawMachine(
   elements: MachineElements,
   view: MachineView,
   now: number,
   needs: NeedsView,
+  fix: readonly FailureEntry[] = [],
 ): RenderElement {
   const layout = layoutOf(elements, view)
   return elements.Box({
     flexDirection: 'column',
     children: [
+      ...fixBlock(elements, fix, now, layout.columns),
       ...bodyOf(elements, view, now),
       ...rowLines(elements, needs.rows, layout),
       ...(needs.note === null
