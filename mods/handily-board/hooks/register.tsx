@@ -280,6 +280,7 @@ import {
   attachCommand,
   isNeedsFault,
   openInHerdr,
+  waitingKey,
   waitingSessions,
 } from './waiting'
 import {
@@ -293,7 +294,14 @@ import {
   settleRemote,
   withRemoteBack,
 } from './remote'
-import { type Opened, type SharedPane, type WaitingPane, sharedKey } from './shared-view'
+import {
+  type Opened,
+  type SharedPane,
+  type WaitingPane,
+  drawWaiting,
+  keepHotkeys,
+  sharedKey,
+} from './shared-view'
 import {
   DUE_NOTE_CALLS,
   type KeepInput,
@@ -1883,6 +1891,8 @@ function keepCallId(ids: Set<string>, callId: string): void {
   if (ids.size > LOG_KEPT && oldest !== undefined) ids.delete(oldest)
 }
 
+const FIX_HOTKEYS = ['6', '7', '8', '9']
+
 async function noteFix(
   $: EngineInterface,
   fixes: { current: FailureEntry[] },
@@ -3012,6 +3022,7 @@ export const register: Register = (on, options) => {
   const steps: StepsKeep = { last: new Map(), counts: new Map() }
   const failures: FailureKeep = { shown: new Set() }
   const fixes: { current: FailureEntry[] } = { current: [] }
+  const fixHotkeys = new Map<string, string>()
   const foundPlans: PlanKeep = { found: new Map() }
   const resume = { isNoteDue: false }
   const log: LogKeep = { current: EMPTY_LOG, denied: new Set(), runs: new Map() }
@@ -3917,6 +3928,7 @@ export const register: Register = (on, options) => {
       Text,
       Button,
       bodyColumns,
+      surface: e.surface,
       isInline: placement === 'inline',
       expanded,
       toggle,
@@ -3927,6 +3939,15 @@ export const register: Register = (on, options) => {
       },
     }
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
-    return drawMachine(elements, view, now, needs, shownFailures(fixes.current, now))
+    readWaitingWhenDue($, now)
+    const shared = { ...sharedPaneOf($), hotkeys: fixHotkeys }
+    const waiting = shared.waiting.sessions
+    keepHotkeys(
+      waiting.filter((session) => session.isAttachable).map(waitingKey),
+      FIX_HOTKEYS,
+      fixHotkeys,
+    )
+    const waits = waiting.map((session) => drawWaiting(elements, session, shared, now))
+    return drawMachine(elements, view, now, needs, shownFailures(fixes.current, now), waits)
   })
 }

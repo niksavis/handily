@@ -1,8 +1,10 @@
 import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 import {
+  MACHINE,
   OWN_SESSION_ID,
   PANE,
+  board,
   TEST_BOARDS_DIR,
   TOOL_ADD,
   TOOL_ASSIGN,
@@ -295,6 +297,40 @@ describe('When steerly reports sessions that wait, the block shows each one and 
 function runs(id: string, name: string, kind: string, status: string) {
   return { pid: 7, sessionId: id, name, kind, status }
 }
+
+describe('When a session needs the person, the Fix block of the machine tab shows it with a key that opens it', () => {
+  for (const surface of SURFACES) {
+    test(
+      `the waiting session heads Fix with what it waits for and 6, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        seen.herdrPane = 'w1:p1'
+        await start($)
+        const now = seen.clock.now()
+        seen.needs = needs(waits(now, 's-1', 'lane-a'))
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const first = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.settle()
+        await seen.clock.advance(1_000)
+        await seen.clock.settle()
+        await first.unmount()
+        const ui = await mountTab($, surface, MACHINE, 'dock', 60)
+        const lines = (await screen(ui, 60)).map((line) => line.trimEnd())
+        expect(lines.slice(0, 3)).toEqual([
+          'Fix  ◆ 1 blocked',
+          '◆ lane-a  waits  2m',
+          '  permission prompt',
+        ])
+        expect(lines[3]).toContain('6: open lane-a')
+        await ui.press({ key: `waits:claude:s-1:lane-a:${String(now - 120_000)}` })
+        await seen.clock.settle()
+        expect(seen.herdr[0]?.slice(0, 3)).toEqual(['herdr', 'tab', 'create'])
+        await ui.unmount()
+      },
+    )
+  }
+})
 
 describe('When other sessions run, the Agents part shows each one and opens a background one on a press', () => {
   for (const surface of SURFACES) {
