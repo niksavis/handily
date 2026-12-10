@@ -503,7 +503,8 @@ export async function readStore(host: StoreHost, path: string, now: number): Pro
   }
 }
 
-export type DerivedState = 'dead' | 'stale' | 'needsYou' | 'mayWait' | 'working' | 'quiet'
+export type DerivedState =
+  'dead' | 'stale' | 'needsYou' | 'mayWait' | 'waiting' | 'working' | 'quiet' | 'idle'
 
 export type AskLook = 'decide' | 'oldAsk' | 'approved' | 'withdrawn'
 

@@ -173,9 +173,10 @@ import { lastSegment } from './names'
 import { openedKeys, shownNames, stepText } from './agent-rows'
 import { DEFAULT_PALETTE } from './palette'
 import { type FailureEntry, failureKind, shownFailures, withOutcome } from './failures'
+import { withLive } from './live'
 import { drawMachine, drawMachineGlance, openAskCards } from './machine'
 import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
-import { POLL_INTERVAL_MS } from './store'
+import { POLL_INTERVAL_MS, type StoreRow } from './store'
 import {
   type WarnHost,
   type WarnKeep,
@@ -3938,7 +3939,16 @@ export const register: Register = (on, options) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const host = hostOf($)
     const expanded = new Set(await host.expanded())
-    const { view, now, needs } = await readMachine(sessionsHost($), machine, storeOptions)
+    const read = await readMachine(sessionsHost($), machine, storeOptions)
+    const { now } = read
+    const claude = sharedView.waits.read?.claude ?? []
+    const ownId = await $.session.id()
+    const join = (rows: readonly StoreRow[]) =>
+      withLive(rows, claude, sharedView.boards, now, ownId)
+    const view =
+      read.view.kind === 'rows' ? { ...read.view, rows: join(read.view.rows) } : read.view
+    const needs =
+      read.view.kind === 'rows' ? read.needs : { ...read.needs, rows: join(read.needs.rows) }
     startRedraw($, redraw, attention)
     const { bodyColumns, placement } = e.props
     const toggle = (key: string) => {
@@ -3979,6 +3989,7 @@ export const register: Register = (on, options) => {
       state: null,
       waitsOn: null,
       failures: [],
+      updatedAt: now,
     }
     const forYou = drawMachineForYou(
       {

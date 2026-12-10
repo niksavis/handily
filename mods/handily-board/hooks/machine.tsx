@@ -76,6 +76,7 @@ const ERROR_COLOR: ThemeKey = 'error'
 const WARNING_COLOR: ThemeKey = 'warning'
 const OWN_COLOR: ThemeKey = 'suggestion'
 const STALE_LOOK: SignalLook = { mark: '?', color: 'inactive' }
+const WAITING_LOOK: SignalLook = { mark: '◷', color: 'suggestion' }
 const RETRY_TEXT = `retry in ${elapsedText(POLL_INTERVAL_MS)}`
 const ANSWER_ELSEWHERE = 'answer in the Orchestrator window'
 const NOT_COUNTED = ' (open, not counted)'
@@ -92,8 +93,10 @@ const STATE_WORDS: Readonly<Record<DerivedState, string>> = {
   stale: 'stale',
   needsYou: 'needs you',
   mayWait: 'may wait',
+  waiting: 'waiting',
   working: 'working',
   quiet: 'quiet',
+  idle: 'idle',
 }
 
 const ASK_WORDS: Readonly<Record<AskLook, string>> = {
@@ -120,9 +123,12 @@ function stateLook(state: DerivedState, signals: SignalLooks): SignalLook {
       return STALE_LOOK
     case 'needsYou':
       return signals.waitsForYou
+    case 'waiting':
+      return WAITING_LOOK
     case 'working':
       return signals.doing
     case 'quiet':
+    case 'idle':
       return signals.toDo
   }
 }
@@ -420,7 +426,10 @@ function lastParts(row: SessionRow, room: number, signals: SignalLooks): Part[] 
 
 function waitsParts(row: SessionRow): Part[] {
   const { waitingOn } = row.session
-  if (row.state !== 'needsYou' || waitingOn === null) return []
+  if (waitingOn === null) return []
+  if (row.state === 'waiting')
+    return [{ text: 'on: ', dimColor: true }, { text: escaped(waitingOn) }]
+  if (row.state !== 'needsYou') return []
   return [{ text: 'waits on: ', dimColor: true }, { text: escaped(waitingOn) }]
 }
 
@@ -676,6 +685,7 @@ function sessionDetail(row: SessionRow): string {
   return [
     noteText(row),
     row.state === 'needsYou' && waitingOn !== null ? `waits on: ${escaped(waitingOn)}` : null,
+    row.state === 'waiting' && waitingOn !== null ? `on: ${escaped(waitingOn)}` : null,
     nowText,
     vendor !== null && vendor !== 'claude' ? vendor : null,
   ]
@@ -786,7 +796,7 @@ export function foldedRows(rows: readonly StoreRow[], isOpen: boolean): Folded {
 function foldText(hidden: readonly StoreRow[], isOpen: boolean, isRow: boolean): string {
   const count = String(hidden.length)
   if (isOpen) return `hide ${count}`
-  const states: DerivedState[] = ['mayWait', 'working', 'quiet', 'stale']
+  const states: DerivedState[] = ['mayWait', 'waiting', 'working', 'quiet', 'idle', 'stale']
   const counts = states.flatMap((state) => {
     const many = hidden.filter((row) => row.kind === 'session' && row.state === state).length
     return many === 0 ? [] : [`${String(many)} ${STATE_WORDS[state]}`]

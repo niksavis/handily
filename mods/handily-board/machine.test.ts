@@ -35,6 +35,7 @@ type Needs = { stdout: string; exitCode: number } | { deny: string }
 
 type World = {
   needs: Needs
+  agents: string | undefined
   runs: (readonly string[])[]
   clock: MockClock
   files: Map<string, FakeFile>
@@ -154,6 +155,7 @@ type WorldOptions = {
   surfaces?: RenderSurface[]
   folders?: readonly string[]
   needs?: Needs
+  agents?: string
 }
 
 function needsOf(sessions: readonly unknown[], problems: readonly string[] = []): Needs {
@@ -179,6 +181,7 @@ function needing(agoMs: number, fields: Fields = {}): Fields {
 function world(on: On, options: WorldOptions = {}): World {
   const state: World = {
     needs: options.needs ?? needsOf([]),
+    agents: options.agents,
     runs: [],
     clock: mock.clock(on, { now: NOW }),
     files: new Map(options.files ?? FULL_STORE),
@@ -277,6 +280,17 @@ function world(on: On, options: WorldOptions = {}): World {
   })
   on('process.run', (_$, e) => {
     state.runs.push(e.argv)
+    if (e.argv[0] === 'claude' && state.agents !== undefined) {
+      return {
+        value: {
+          stdout: state.agents,
+          exitCode: 0,
+          stderr: '',
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
+        },
+      }
+    }
     if ('deny' in state.needs) return { deny: state.needs.deny }
     return {
       value: { ...state.needs, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
@@ -1662,4 +1676,57 @@ describe('When the steerly output has a wrong version, a wrong type or a control
     expect(drawn).not.toContain('\u{1b}')
     expect(drawn).toContain('[2J')
   })
+})
+
+const BOARDS = '/home/person/.local/state/handily-board/boards'
+
+function boardFile(id: string, fields: Fields): [string, FakeFile] {
+  const body = {
+    format: 'handily.board',
+    v: 1,
+    session: id,
+    name: id,
+    updated_at: NOW,
+    doing: null,
+    for_person: [],
+    ...fields,
+  }
+  return [`${BOARDS}/${id}.json`, { text: JSON.stringify(body), mtimeMs: NOW }]
+}
+
+function agentsOf(entries: readonly Fields[]): string {
+  return JSON.stringify(
+    entries.map((entry, index) => ({ pid: 9000 + index, kind: 'interactive', ...entry })),
+  )
+}
+
+async function liveScreen($: Engine, seen: World, surface: RenderSurface): Promise<string[]> {
+  await shownAfterRead($, seen)
+  await screenAt($, surface, 'dock', 41)
+  await seen.clock.advance(2 * SECOND)
+  await seen.clock.settle()
+  return screenAt($, surface, 'dock', 41)
+}
+
+describe('When the store, claude agents and the shared board files list one session, the Sessions block shows one row with the strongest state word', () => {
+  for (const surface of SURFACES) {
+    test(
+      `an id in all three sources gives one row, waiting wins over working and quiet, and a new id adds a row, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            boardFile('docs-pass', { state: 'waiting', waits_on: 'gh run watch 18842' }),
+          ],
+          agents: agentsOf([
+            { sessionId: 'docs-pass', name: 'docs-pass', status: 'busy' },
+            { sessionId: 'f00dfeed-1234', name: 'f00dfeed-1234', status: 'idle' },
+          ]),
+        })
+        const lines = await liveScreen($, seen, surface)
+        expect(lines).toEqual(['PROBE'])
+      },
+    )
+  }
 })

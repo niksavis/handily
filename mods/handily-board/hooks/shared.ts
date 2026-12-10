@@ -61,6 +61,7 @@ export type SharedBoard = {
   state: SharedState | null
   waitsOn: string | null
   failures: readonly SharedFailure[]
+  updatedAt: number
 }
 
 export type ShareHost = StateEnvHost<SharedVariable> & {
@@ -243,6 +244,7 @@ export function parseShared(id: string, text: string, now: number): SharedBoard 
     state: STATES.find((one) => one === value.state) ?? null,
     waitsOn: typeof value.waits_on === 'string' ? cut(value.waits_on, WAITS_ON_AT_MOST) : null,
     failures: failuresOf(value.failures),
+    updatedAt: at,
   }
 }
 
@@ -284,7 +286,10 @@ export async function readShared(
       const board = parseShared(id, await host.read(`${rule.folder}/${entry.name}`), now)
       if (
         board !== undefined &&
-        (board.tasks.length > 0 || board.doing !== null || board.failures.length > 0)
+        (board.tasks.length > 0 ||
+          board.doing !== null ||
+          board.failures.length > 0 ||
+          board.state !== null)
       )
         boards.push(board)
     } catch (error) {
