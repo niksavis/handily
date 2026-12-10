@@ -1099,18 +1099,20 @@ function fixBlock(
   columns: number,
 ): RenderElement[] {
   if (fix.length === 0) return []
-  const head = fixHead(fix)
+  const marks = { failed: elements.signals.blocked.mark, passed: elements.signals.done.mark }
+  const head = fixHead(fix, marks)
+  const isFailed = fix.some((entry) => entry.passedAt === null)
   return [
     lineOf(
       elements,
       'fix',
       [
         { text: 'Fix', bold: true },
-        { text: GAP + head, color: head.startsWith('■') ? ERROR_COLOR : 'success' },
+        { text: GAP + head, color: isFailed ? ERROR_COLOR : 'success' },
       ],
       columns,
     ),
-    ...fixLines(fix, now).map((line, index) =>
+    ...fixLines(fix, now, marks).map((line, index) =>
       lineOf(
         elements,
         `fix:${String(index)}`,

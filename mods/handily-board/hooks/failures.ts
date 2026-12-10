@@ -101,6 +101,8 @@ export function failureKind(command: string): FailureKind | null {
 
 export type FixLine = { isPassed: boolean; text: string; age: string }
 
+export type FixMarks = { failed: string; passed: string }
+
 const KIND_WORDS: Readonly<Record<FailureKind, string>> = {
   commit: 'commit',
   push: 'push',
@@ -108,23 +110,27 @@ const KIND_WORDS: Readonly<Record<FailureKind, string>> = {
   tests: 'tests',
 }
 
-export function fixHead(entries: readonly FailureEntry[]): string {
+export function fixHead(entries: readonly FailureEntry[], marks: FixMarks): string {
   const failed = entries.filter((entry) => entry.passedAt === null).length
   const passed = entries.length - failed
   const parts = [
-    ...(failed > 0 ? [`■ ${String(failed)} failed`] : []),
-    ...(passed > 0 ? [`✓ ${String(passed)} passed again`] : []),
+    ...(failed > 0 ? [`${marks.failed} ${String(failed)} failed`] : []),
+    ...(passed > 0 ? [`${marks.passed} ${String(passed)} passed again`] : []),
   ]
-  return parts.length === 0 ? '✓ nothing failed' : parts.join(' · ')
+  return parts.length === 0 ? `${marks.passed} nothing failed` : parts.join(' · ')
 }
 
-export function fixLines(entries: readonly FailureEntry[], now: number): FixLine[] {
+export function fixLines(
+  entries: readonly FailureEntry[],
+  now: number,
+  marks: FixMarks,
+): FixLine[] {
   return entries.map((entry) => {
     const isPassed = entry.passedAt !== null
     const word = KIND_WORDS[entry.kind]
     return {
       isPassed,
-      text: `${isPassed ? '✓' : '■'} this  ${word} ${isPassed ? 'passed' : 'failed'}`,
+      text: `${isPassed ? marks.passed : marks.failed} this  ${word} ${isPassed ? 'passed' : 'failed'}`,
       age: elapsedText(now - (entry.passedAt ?? entry.at)),
     }
   })
