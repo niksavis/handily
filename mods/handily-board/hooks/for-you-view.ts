@@ -4,7 +4,7 @@ import { elapsedText } from './activity'
 import { type ChatMark, type ChatView, openText, promptsSince, staleFor } from './chat'
 import { maskedCredentials } from './credentials'
 import { isClosedByClaude } from './for-you'
-import { approveText } from './tasks'
+import { approveText, taskMarkdown } from './tasks'
 import { seenManyText } from './replies'
 import { wrappedText } from './frame'
 import { logTime } from './log'
@@ -67,6 +67,7 @@ export type ForYouPress = {
   unneeded: (id: number) => void
   said: (id: number) => void
   copy: (text: string, surface: RenderSurface, mark: CopyMark) => Promise<void>
+  copyTask: (text: string, id: number, surface: RenderSurface) => Promise<void>
   opened: (id: number) => void
   clear: () => void
 }
@@ -767,13 +768,29 @@ function openedLines(elements: PaneElements, task: BoardTask, view: ForYouView) 
   const by = task.kind === 'decide' ? ' · options by Claude' : ''
   const room = elements.bodyColumns - UNDER_INDENT
   return [
-    ...wrappedLines(elements, `${asked}${by}`, room, { dimColor: true }),
+    ...askedRows(elements, task, view, { text: `${asked}${by}`, clock: asked }, room),
     ...(task.why === undefined
       ? []
       : wrappedLines(elements, escaped(task.why), room, { dimColor: true })),
     ...commandRows(elements, task, view),
     ...scriptRows(elements, task, view),
   ]
+}
+
+function askedRows(
+  elements: PaneElements,
+  task: BoardTask,
+  view: ForYouView,
+  { text, clock }: { text: string; clock: string },
+  room: number,
+): RenderElement[] {
+  if (!isOpen(task)) return wrappedLines(elements, text, room, { dimColor: true })
+  const button = elements.Button({
+    key: `copy-task:${String(task.id)}`,
+    label: COPY_LABEL,
+    onPress: (press) => view.press.copyTask(taskMarkdown(task, clock), task.id, press.surface),
+  })
+  return besideButtons(elements, `asked:${String(task.id)}`, text, [{ button, label: COPY_LABEL }])
 }
 
 function copiedLabel(elements: PaneElements): string {

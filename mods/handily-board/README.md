@@ -867,7 +867,7 @@ For you  ◆ 3 open
   ```text
   ◆ 2 do      Rotate the staging token
       opened by you at 12:20
-      asked 1m ago
+      asked 1m ago                 [ copy ]
       script · 3 lines      [ copy script ]
       set -eu
       vault kv put kv/staging/probe ttl=24…
@@ -875,6 +875,11 @@ For you  ◆ 3 open
       [ done ] [ reject ]
   ```
 
+- An opened open task for you has a `[ copy ]` button beside its `asked` line. It puts the whole
+  task on the clipboard as Markdown, as the `[ copy ]` of an opened task in Tasks does: the
+  commands in one `sh` code block, the script in a second one, and the options as a numbered
+  list. The Clock line reads `asked 1m ago`. A task that is done, answered or withdrawn has no
+  such button.
 - The board only copies a command. It never runs a command, and it never puts one in your
   prompt box. A mod cannot start the bash mode of Claude Code: a leading `!` that a mod fills
   or submits reaches Claude as text. A probe with Claude Code 2.1.332 measured this, as record

@@ -1139,6 +1139,14 @@ function forYouPress(
         ui.showToast(COPY_FAILED)
       }
     },
+    copyTask: async (text: string, id: number, surface: RenderSurface) => {
+      try {
+        ui.showToast(copiedTaskParts(await ui.copy(text, surface), id))
+      } catch (error) {
+        ui.log(`handily-board: the task was not copied: ${String(error)}`)
+        ui.showToast(COPY_FAILED)
+      }
+    },
     clear: () => {
       act(async () => (await personClear(host)).toastParts)
     },

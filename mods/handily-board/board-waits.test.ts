@@ -2865,7 +2865,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         expect(lines.slice(0, 6)).toEqual([
           '◆ 1 do      Push the release tag',
           '    opened by you at 12:14',
-          '    asked 0s ago',
+          '    asked 0s ago                 [ copy ]',
           `${'    git push origin v1.2.0'.padEnd(36)} copy`,
           '    git push origin main --follow-t… copy',
           '    [ done ] [ reject ]',
@@ -2902,7 +2902,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         await pane.press({ key: 'open:for:1' })
         expect(forYouLines(await screen(pane, 41)).slice(1, 5)).toEqual([
           '    opened by you at 12:14',
-          '    asked 1m ago',
+          '    asked 1m ago                 [ copy ]',
           `${'    git push origin v1.2.0'.padEnd(36)} copy`,
           '    git push origin main --foll… ✓ copied',
         ])
@@ -2923,7 +2923,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         const undone = await mountTasks($, surface)
         expect(forYouLines(await screen(undone, 41)).slice(1, 5)).toEqual([
           '    opened by you at 12:14',
-          '    asked 1m ago',
+          '    asked 1m ago                 [ copy ]',
           `${'    git push origin v1.2.0'.padEnd(36)} copy`,
           '    git push origin main --follow-t… copy',
         ])
@@ -3074,7 +3074,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         expect(forYouLines(await screen(pane, 41))).toEqual([
           '◆ 1 do      Rotate the staging token',
           '    opened by you at 12:14',
-          '    asked 0s ago',
+          '    asked 0s ago                 [ copy ]',
           `${'    script · 3 lines'.padEnd(25)} [ copy script ]`,
           '    set -eu',
           '    vault kv put kv/staging/probe ttl=24…',
@@ -3098,7 +3098,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
           '◆ 1 do     Rotate the staging',
           '           token',
           '    opened by you at 12:14',
-          '    asked 0s ago',
+          '    asked 0s ago      [ copy ]',
           '    script · 3 lines',
           '    [ ✓ copied ]',
           '    set -eu',
@@ -3716,3 +3716,76 @@ describe(ONE_PANE_CRITERION, () => {
     )
   }
 })
+
+const COPY_FOR_YOU_CRITERION =
+  'When the person presses copy on an opened For you task, the board puts the task as Markdown with its commands, options or script on the clipboard.'
+
+const FENCE = '```'
+
+async function copiedForYou($: Engine, on: On, surface: Surface, task: Record<string, unknown>) {
+  const seen = world(on)
+  const copies: string[] = []
+  on('ui.copy', (_$, e) => {
+    copies.push(e.text)
+    return { value: { isCopied: true as const } }
+  })
+  await seen.clock.set(OPENED_AT)
+  await start($)
+  await $.tool.call({ tool: TOOL_ASSIGN, ...task })
+  const pane = await mountTasks($, surface)
+  expect(await pane.find({ key: 'copy-task:1' })).toBeUndefined()
+  await pane.press({ key: 'open:for:1' })
+  await pane.press({ key: 'copy-task:1' })
+  await pane.unmount()
+  return { copies, toasts: seen.toasts }
+}
+
+for (const surface of SURFACES) {
+  describe(COPY_FOR_YOU_CRITERION, () => {
+    test(
+      `copy on an opened For you do task puts its commands in one sh block on the clipboard, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { copies, toasts } = await copiedForYou($, on, surface, {
+          kind: 'do',
+          title: 'Push the release tag',
+          commands: ['git tag v1', 'git push origin v1'],
+        })
+        expect(copies).toEqual([
+          `## Task 1: Push the release tag\n\n- Status: pending\n- Clock: asked 0s ago\n\n### Steps\n\n${FENCE}sh\ngit tag v1\ngit push origin v1\n${FENCE}\n`,
+        ])
+        expect(toasts).toEqual([['✓ Copied', 'task 1 as Markdown']])
+      },
+    )
+
+    test(
+      `copy on an opened For you decide task puts its options as a numbered list on the clipboard, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { copies } = await copiedForYou($, on, surface, {
+          kind: 'decide',
+          title: 'Pick the cache store',
+          options: ['SQLite', 'Redis'],
+        })
+        expect(copies).toEqual([
+          '## Task 1: Pick the cache store\n\n- Status: pending\n- Clock: asked 0s ago\n\n### Options\n\n1. SQLite\n2. Redis\n',
+        ])
+      },
+    )
+
+    test(
+      `copy on an opened For you do task puts its script in an sh block on the clipboard, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { copies } = await copiedForYou($, on, surface, {
+          kind: 'do',
+          title: 'Run the cleanup',
+          script: 'set -e\nls -la',
+        })
+        expect(copies).toEqual([
+          `## Task 1: Run the cleanup\n\n- Status: pending\n- Clock: asked 0s ago\n\n### Script\n\n${FENCE}sh\nset -e\nls -la\n${FENCE}\n`,
+        ])
+      },
+    )
+  })
+}
