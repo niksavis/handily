@@ -34,6 +34,8 @@ import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions }
 import {
   SHARED_READ_EVERY_MS,
   SHARE_EVERY_MS,
+  IDLE_BEAT,
+  type SharedBeat,
   type SharedBoard,
   type SharedReadHost,
   type SharedVariable,
@@ -183,6 +185,7 @@ import {
 } from './limit-warn'
 import {
   BACKGROUND_TICK_MS,
+  type Background,
   type BackgroundKeep,
   NO_TURN,
   type StopFacts,
@@ -950,6 +953,7 @@ type WaitingRead = {
 
 type SharedView = {
   timer: Timer | undefined
+  activeAt: number | undefined
   boards: readonly SharedBoard[]
   at: number | undefined
   isReading: boolean
@@ -966,6 +970,7 @@ type SharedView = {
 const sharedKeep = shareKeep()
 const sharedView: SharedView = {
   timer: undefined,
+  activeAt: undefined,
   boards: [],
   at: undefined,
   isReading: false,
@@ -1007,20 +1012,27 @@ function sharedReadHost($: EngineInterface): SharedReadHost {
   }
 }
 
-async function shareOpenTasks($: EngineInterface, isEnded = false): Promise<void> {
+const ownBeat: { read: () => SharedBeat } = { read: () => IDLE_BEAT }
+
+const BEAT_IDLE_FOR_MS = 2 * 60 * 60 * 1000
+
+async function shareOpenTasks($: EngineInterface, isEnded = false, isBeat = false): Promise<void> {
   try {
     const list = isEnded ? undefined : ((await $.state.get(LIST)).value ?? EMPTY_LIST)
-    await shareTasks(shareHost($), sharedKeep, list)
+    await shareTasks(shareHost($), sharedKeep, list, isEnded ? IDLE_BEAT : ownBeat.read())
   } catch (error) {
     $.ui.log(`handily-board: the open tasks were not shared: ${String(error)}`, { to: 'debug' })
   }
-  if (!sharedKeep.hasOpen) {
+  const now = await $.clock.now()
+  if (!isBeat) sharedView.activeAt = now
+  const isIdle = !sharedKeep.hasOpen && now - (sharedView.activeAt ?? now) >= BEAT_IDLE_FOR_MS
+  if (isEnded || isIdle) {
     sharedView.timer?.cancel()
     sharedView.timer = undefined
     return
   }
   sharedView.timer ??= $.clock.every(SHARE_EVERY_MS, () => {
-    void shareOpenTasks($)
+    void shareOpenTasks($, false, true)
   })
 }
 
@@ -1906,6 +1918,17 @@ async function noteFix(
   const before = fixes.current
   fixes.current = withOutcome(before, kind, isError, await $.clock.now())
   if (fixes.current !== before) $.ui.invalidate('ui.render')
+  void shareOpenTasks($)
+}
+
+function beatOf(
+  isTurnRunning: boolean,
+  current: Background,
+  failures: readonly FailureEntry[],
+): SharedBeat {
+  if (isTurnRunning) return { state: 'working', waitsOn: null, failures }
+  if (current.kind !== 'waiting') return { state: 'idle', waitsOn: null, failures }
+  return { state: 'waiting', waitsOn: current.items[0]?.kind ?? null, failures }
 }
 
 type CallEvent = { callId: string; agentId: string | undefined; isError: boolean }
@@ -3034,6 +3057,7 @@ export const register: Register = (on, options) => {
   const asks: BoardTask[] = []
   const pulses = newPulses()
   const background = newBackgroundKeep()
+  ownBeat.read = () => beatOf(vitals.current.isTurnRunning, background.current, fixes.current)
   const attention: AttentionKeep = {
     setting: statusLineSetting(options),
     text: undefined,
@@ -3385,6 +3409,8 @@ export const register: Register = (on, options) => {
       const call = { callId: e.tool_use_id, agentId, isError: answer.isError === true }
       await noteCallEvent($, log, sight, call)
       await noteFix($, fixes, e, call.isError)
+      sharedView.activeAt = await $.clock.now()
+      if (sharedView.timer === undefined) void shareOpenTasks($)
       await noteAfterMainCall($, cue, words)
       return answer
     }

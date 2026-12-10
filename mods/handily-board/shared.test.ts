@@ -18,7 +18,7 @@ import {
   type World,
 } from './fixtures/board-kit'
 import { attachPid } from './hooks/attach'
-import { SHARED_FOR_MS, parseShared } from './hooks/shared'
+import { SHARED_FOR_MS, SHARE_EVERY_MS, parseShared } from './hooks/shared'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const OWN_FILE = `${TEST_BOARDS_DIR}/${OWN_SESSION_ID}.json`
@@ -149,13 +149,14 @@ describe('When a session has an open task for the person, it shares the task in 
 
 describe('When only one session runs, the board looks as it does today', () => {
   test(
-    'a session with no open task writes no file, and the board shows no other session',
+    'a session with no open task shares no task, and the board shows no other session',
     withWorkitems,
     async ($, on) => {
       const seen = sharedWorld(on)
       await start($)
       expect((await pane($, seen)).join('\n')).not.toContain(HEAD)
-      expect(seen.files.has(OWN_FILE)).toBe(false)
+      const own = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+      expect(own?.tasks ?? []).toEqual([])
     },
   )
 })
@@ -380,6 +381,26 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
     )
   }
 
+  test(
+    'a session with no open task keeps its board file fresh with its state and its failures',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on, { failingTool: 'Bash' })
+      on('session.id', () => ({ value: OWN_SESSION_ID }))
+      await start($)
+      await $.tool.call({ tool: 'Bash', command: 'git push origin lane' })
+      await seen.clock.advance(3 * SHARE_EVERY_MS + 1_000)
+      await seen.clock.settle()
+      const board = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+      expect(board?.tasks).toEqual([])
+      expect(board?.state).toBe('idle')
+      expect(board?.failures.map(({ kind, passedAt }) => ({ kind, passedAt }))).toEqual([
+        { kind: 'push', passedAt: null },
+      ])
+      expect(seen.files.get(OWN_FILE)).not.toContain('origin lane')
+    },
+  )
+
   test('a session shares the title of its task in progress', withWorkitems, async ($, on) => {
     const seen = sharedWorld(on)
     await start($)
@@ -549,7 +570,8 @@ describe('When a background session asks a question, its options show as a task 
       const front = await ask($, seen, 'interactive', 'Apple or cherry?')
       const approval = await ask($, seen, 'background', 'Push the branch?')
       expect([front.deny, approval.deny]).toEqual([undefined, undefined])
-      expect(seen.files.has(OWN_FILE)).toBe(false)
+      const own = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
+      expect(own?.tasks ?? []).toEqual([])
     },
   )
 })

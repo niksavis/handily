@@ -13,6 +13,7 @@ import { statusLineSetting } from './hooks/attention'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks } from './hooks/plan'
 import { settledCallId } from './hooks/waits'
+import { SHARE_EVERY_MS } from './hooks/shared'
 import type { BoardTask } from './types'
 import {
   expectEngineRow,
@@ -949,6 +950,12 @@ async function timerWaits($: Engine): Promise<number[]> {
   return JSON.parse(result.text ?? '[]') as number[]
 }
 
+const WAITING_READ_AFTER_MS = 1_000
+
+async function timerSet($: Engine): Promise<number[]> {
+  return [...new Set(await timerWaits($))].sort((a, b) => a - b)
+}
+
 async function exploreLine($: Engine, surface: Surface): Promise<string> {
   return (await exploreRow($, surface)).line
 }
@@ -1065,19 +1072,19 @@ for (const surface of SURFACES) {
         await exploreRuns($, seen, surface)
         const call = $.tool.call({ tool: 'Bash', command: HELD_COMMAND, agentId: EXPLORE })
         await seen.clock.advance(35_000)
-        expect(await timerWaits($)).toEqual([])
+        expect(await timerSet($)).toEqual([SHARE_EVERY_MS])
         expect(await board($, '')).toBe('Board opened: this session.')
         const ui = await mountTab($, surface, PANE, 'dock', 41)
         const row = async () => (await exploreOn(ui)).line
         expect(await row()).toContain('slow 35s')
         await seen.clock.advance(10_000)
         expect(await row()).toContain('slow 45s')
-        const shown = await timerWaits($)
-        expect(shown).toContain(10_000)
+        const shown = await timerSet($)
+        expect(shown).toEqual([WAITING_READ_AFTER_MS, 10_000, SHARE_EVERY_MS])
         await ui.unmount()
         expect(await board($, 'close')).toBe('Board closed.')
         await seen.clock.advance(3 * MINUTE)
-        expect(await timerWaits($)).toEqual(shown)
+        expect(await timerSet($)).toEqual(shown)
         held.release()
         await call
       },
