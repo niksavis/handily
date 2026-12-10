@@ -9,7 +9,7 @@ import type {
   ThemeKey,
 } from 'claude-code'
 import { elapsedText } from './activity'
-import { type FailureEntry, fixHead, fixLines } from './failures'
+import { type FailureEntry, type FixLine, fixHead, fixLines } from './failures'
 import { wrappedText } from './frame'
 import type { FillShown, MachineView, NeedsView } from './sessions'
 import { needsYouText, type SignalLook, type SignalLooks } from './signals'
@@ -1094,37 +1094,58 @@ export function drawMachineGlance(
   })
 }
 
+export type OtherFailures = { name: string; failures: readonly FailureEntry[] }
+
 function fixBlock(
   elements: MachineElements,
   fix: readonly FailureEntry[],
   waits: readonly RenderElement[],
+  others: readonly OtherFailures[],
   now: number,
   columns: number,
 ): RenderElement[] {
-  if (fix.length === 0 && waits.length === 0) return []
+  const all = [...fix, ...others.flatMap((other) => other.failures)]
+  if (all.length === 0 && waits.length === 0) return []
   const marks = { failed: elements.signals.blocked.mark, passed: elements.signals.done.mark }
-  const isFailed = fix.some((entry) => entry.passedAt === null)
+  const isFailed = all.some((entry) => entry.passedAt === null)
   const { mark, color } = elements.signals.waitsForYou
   const blocked: Part[] =
     waits.length === 0 ? [] : [{ text: `${GAP}${mark} ${String(waits.length)} blocked`, color }]
   const failed: Part[] =
-    fix.length === 0
+    all.length === 0
       ? []
-      : [{ text: GAP + fixHead(fix, marks), color: isFailed ? ERROR_COLOR : 'success' }]
+      : [{ text: GAP + fixHead(all, marks), color: isFailed ? ERROR_COLOR : 'success' }]
+  const line = (key: string, { text, age, isPassed }: FixLine): RenderElement =>
+    lineOf(
+      elements,
+      key,
+      [
+        { text, ...(isPassed ? { dimColor: true } : { color: ERROR_COLOR }) },
+        { text: GAP + age, dimColor: true },
+      ],
+      columns,
+    )
+  const otherLines = others.flatMap((other, at) => {
+    const name = escaped(other.name)
+    return fixLines(other.failures, now, marks, name).flatMap((one, index) => [
+      line(`fix:${String(at)}:${String(index)}`, one),
+      ...(one.isPassed
+        ? []
+        : [
+            lineOf(
+              elements,
+              `fix:${String(at)}:${String(index)}:stays`,
+              [{ text: `  the command stays in ${name}`, dimColor: true }],
+              columns,
+            ),
+          ]),
+    ])
+  })
   return [
     lineOf(elements, 'fix', [{ text: 'Fix', bold: true }, ...blocked, ...failed], columns),
     ...waits,
-    ...fixLines(fix, now, marks).map((line, index) =>
-      lineOf(
-        elements,
-        `fix:${String(index)}`,
-        [
-          { text: line.text, ...(line.isPassed ? { dimColor: true } : { color: ERROR_COLOR }) },
-          { text: GAP + line.age, dimColor: true },
-        ],
-        columns,
-      ),
-    ),
+    ...fixLines(fix, now, marks).map((one, index) => line(`fix:${String(index)}`, one)),
+    ...otherLines,
   ]
 }
 
@@ -1135,12 +1156,13 @@ export function drawMachine(
   needs: NeedsView,
   fix: readonly FailureEntry[] = [],
   waits: readonly RenderElement[] = [],
+  others: readonly OtherFailures[] = [],
 ): RenderElement {
   const layout = layoutOf(elements, view)
   return elements.Box({
     flexDirection: 'column',
     children: [
-      ...fixBlock(elements, fix, waits, now, layout.columns),
+      ...fixBlock(elements, fix, waits, others, now, layout.columns),
       ...bodyOf(elements, view, now),
       ...rowLines(elements, needs.rows, layout),
       ...(needs.note === null
