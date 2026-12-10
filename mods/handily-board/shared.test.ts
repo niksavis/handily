@@ -115,7 +115,10 @@ describe('When 8 sessions have open tasks for the person, the board shows every 
           }),
         )
       }
-      const text = (await pane($, seen)).join('\n')
+      const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
+      await seen.clock.settle()
+      const text = (await screen(ui, 60)).join('\n')
+      await ui.unmount()
       expect(text).toContain(`${HEAD}  ◆ 160 open`)
       expect(text).toContain('Task 20 of c0000007')
       expect(text).not.toContain('more in other sessions')
