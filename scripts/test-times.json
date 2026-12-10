@@ -9,6 +9,7 @@
   "handily-board/decisions.test.ts": 12,
   "handily-board/findings.test.ts": 5588,
   "handily-board/history.test.ts": 1729,
+  "handily-board/limit-proof.test.ts": 2,
   "handily-board/machine.test.ts": 18209,
   "handily-board/parity.test.ts": 47780,
   "handily-board/reload.test.ts": 391,
