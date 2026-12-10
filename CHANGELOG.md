@@ -6,6 +6,34 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.64.0 - 2026-12-10
+
+The board copies an opened task as Markdown.
+
+### Added
+
+- **The board copies an opened task as Markdown.** An opened task row has a `[ copy ]` button.
+  It puts the title, the status and the clock on the clipboard, then the commands and the
+  script of a do task in `sh` code blocks and the options of a decide task as a list. A failed
+  copy shows a toast that names the reason. (handily-tzqb8p)
+
+### Changed
+
+- **A refused task close names the way out.** When the person answered a task in their own words,
+  such as "yes, i approve", `task_close` still refuses to close it, for every task kind. The
+  refusal now tells Claude not to try again with other words, to ask the person for
+  `/board pick N K`, `/board answer N` or `/board done N`, or to close it with `not_needed`.
+  (handily-tbbz4w)
+- **A refused close offers the option that Claude tried.** When Claude closes a task that
+  approves an action with words that do not hold the option, the refusal now offers the press and
+  the approval text of that option, not of the recommended one. (handily-fycw6l)
+- **task_assign refuses options that differ only in case.** A decide task with options such as
+  "Go" and "go" is refused, as an option given twice already was. A short reply of the person
+  matches an option without case, so both options would match it. (handily-jas43e)
+- **The approve wildcard check reads URLs.** A `*`, a glob bracket or a percent-encoded `*` in
+  the path or the fragment of a URL now makes `task_assign` refuse the approve command. Only the
+  query of a URL, from `?` to `#`, is still left out of the check. (handily-j4k3f2)
+
 ## handily-board 0.63.0 - 2026-12-09
 
 A task can name the exact command, its target and its condition, and one press fills the approval.
