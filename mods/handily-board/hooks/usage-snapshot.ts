@@ -14,6 +14,8 @@ export const RECENT_SPAN_S = 15 * 60
 export const HOLD_PERCENT = 90
 export const CLOSE_PERCENT = 100
 export const CLOSE_USED_PERCENT = 95
+export const RESET_FLOOR = 10
+export const RESET_DROP = 50
 
 export const WINDOW_KINDS = ['five_hour', 'seven_day'] as const
 
@@ -36,6 +38,7 @@ export type SnapshotWindow = {
   resets_at: number
   read_at: number
   readings: readonly SnapshotReading[]
+  reset_at?: number
 }
 
 export type SnapshotWindows = Readonly<Partial<Record<WindowKind, unknown>>>
@@ -152,7 +155,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function validWindow(value: unknown): SnapshotWindow | undefined {
   if (!isRecord(value)) return undefined
-  const { used_percentage: used, resets_at: resetsAt, read_at: readAt, readings } = value
+  const {
+    used_percentage: used,
+    resets_at: resetsAt,
+    read_at: readAt,
+    readings,
+    reset_at: resetAt,
+  } = value
   const isValid =
     isPercent(used) &&
     isTime(resetsAt) &&
@@ -161,7 +170,13 @@ export function validWindow(value: unknown): SnapshotWindow | undefined {
     Array.isArray(readings) &&
     readings.every(isReading)
   if (!isValid) return undefined
-  return { used_percentage: used, resets_at: resetsAt, read_at: readAt, readings }
+  return {
+    used_percentage: used,
+    resets_at: resetsAt,
+    read_at: readAt,
+    readings,
+    ...(isTime(resetAt) ? { reset_at: resetAt } : {}),
+  }
 }
 
 export function storedWindows(text: string): SnapshotWindows {
@@ -192,12 +207,22 @@ function freshWindow(reading: WindowReading): SnapshotWindow {
   }
 }
 
-function isDropped(kept: SnapshotWindow, reading: WindowReading): boolean {
+function isOutOfOrder(kept: SnapshotWindow, reading: WindowReading): boolean {
   const newest = kept.readings.at(-1)
   return (
     kept.resets_at - reading.resetsAt > RESET_SHIFT_S ||
-    reading.percent < kept.used_percentage ||
     (newest !== undefined && reading.at < newest[0])
+  )
+}
+
+function isReset(kept: SnapshotWindow, reading: WindowReading): boolean {
+  return reading.percent <= RESET_FLOOR && kept.used_percentage - reading.percent >= RESET_DROP
+}
+
+function isDropped(kept: SnapshotWindow, reading: WindowReading): boolean {
+  return (
+    reading.percent < kept.used_percentage ||
+    (kept.reset_at !== undefined && reading.percent - kept.used_percentage >= RESET_DROP)
   )
 }
 
@@ -209,6 +234,8 @@ export function mergedWindow(stored: unknown, reading: WindowReading, nowS: numb
     kept.resets_at <= nowS ||
     reading.resetsAt - kept.resets_at > RESET_SHIFT_S
   if (isNewWindow) return freshWindow(reading)
+  if (isOutOfOrder(kept, reading)) return stored
+  if (isReset(kept, reading)) return { ...freshWindow(reading), reset_at: reading.at }
   if (isDropped(kept, reading)) return stored
   const before = kept.readings.at(-2)
   const isCloseToBefore = before !== undefined && reading.at - before[0] < READING_STEP_S
@@ -218,6 +245,7 @@ export function mergedWindow(stored: unknown, reading: WindowReading, nowS: numb
     resets_at: reading.resetsAt,
     read_at: reading.at,
     readings: [...earlier, [reading.at, reading.percent] as const].slice(-READINGS_MOST),
+    ...(kept.reset_at === undefined ? {} : { reset_at: kept.reset_at }),
   }
 }
 
