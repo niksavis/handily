@@ -138,7 +138,7 @@ required. A missing source shows one dim line that names it (mock 3.18).
 | --- | --- | --- |
 | A call of this session ended with an error | `tool.call` with `isError`, kept as the Log event `error` with the tool and its target (`noteCallEvent` in `hooks/register.tsx`; target from `toolTarget` in `hooks/activity.ts`, credentials masked) | built |
 | A non-zero exit of a Bash call reaches `isError` | the engine; a commit refused by a hook exits 1 | assumed, probe P1 |
-| The kind of the failure | the target's first words: `git commit` → commit; `git push` → push; `gh run watch … --exit-status` and `gh pr checks` → CI watch; `npm test`, `npm run check`, `npm run lint`, `npm run typecheck`, `pytest`, `vitest`, `cargo test`, `go test` → tests. Other errors stay in the Log only | new |
+| The kind of the failure | the first words of the `command` input of the Bash call, not the Log target (in Code Mode the Log target is the `description`, measured in 9): `git commit` → commit; `git push` → push; `gh run watch … --exit-status` and `gh pr checks` → CI watch; `npm test`, `npm run check`, `npm run lint`, `npm run typecheck`, `pytest`, `vitest`, `cargo test`, `go test` → tests. Other errors stay in the Log only | new |
 | A commit or push denied by a permission check | `tool.check` `decision` `deny`, Log event `denied` (`noteCheck` in `hooks/register.tsx`). Only commit and push targets go to Fix | built source, new row |
 | The first 3 lines of the output, this session only | the answer of `tool.call` | assumed, probe P2 |
 | An agent of this session failed | `$.agent.list()` `status` `failed` (`hooks/agents.ts`) | built |
@@ -236,14 +236,9 @@ The shared file carries the readings of the sessions that still work.
 
 - **Format.** `hooks/shared.ts` writes `handily.board` with `v` 1. `parseShared` reads only the keys
   it names, so the new keys keep `v` 1. A board of an older version ignores them.
-- **`failures`.** At most 10 entries of the last 24 hours, each `{ kind, target, exit, at, passed_at
-  }`:
-  - `target` is the masked first line from `toolTarget`, at most 80 characters;
+- **`failures`.** At most 10 entries of the last 24 hours, each `{ kind, exit, at, passed_at }`:
   - `exit` is a number or null;
-  - no output enters the file.
-
-  This conflicts with the rule of the designed board file (C1) that no tool input enters the file
-  (open question 4).
+  - no command and no output enter the file (open question 4, decided).
 - **`state` and `waits_on`.**
   - `working` comes from `vitals.isTurnRunning`.
   - `waiting` and `waits_on` come from `background.ts`, the first background item.
@@ -843,28 +838,29 @@ Each question has the recommended answer.
 
 1. **Design A or B?** A: the this machine tab is the cockpit. B pushes this session's own work below
    row 10 (3.17). A keeps one pane and one read path.
-2. **orch status and orch pace.** Neither has a versioned JSON form today: they print text.
-   Recommended:
-   - Read neither in version 1.
-   - Ask the orch owner for `orch status --json` and `orch pace --json`, each with `"version": 1`,
-     an id per session, and words from the state map of 2.3.
-   - When `orch status --json` exists, read it as steerly is read: optional, from `PATH`, from the
-     home folder, 10 s timeout, another version refused by name. It replaces the store read for the
-     fields it covers, so a fact keeps one source.
-   - Do not read `orch pace`. The snapshot file already gives the same numbers from the same engine
-     readings, and two pace numbers that disagree would confuse more than they tell.
+2. **orch status and orch pace.** Decided by the Orchestrator on 2026-12-10:
+   - Version 1 reads neither `orch status` nor `orch pace`. Usage comes from the usage snapshot
+     file (2.4).
+   - Nobody asks orch for a JSON form. The session status of orch moves into steerly as
+     `steerly status` (steerly-51ij3).
+   - When `steerly status --json` exists, the board reads it as it reads `steerly needs --json`
+     today: optional, from `PATH`, from the home folder, 10 s timeout, another version refused by
+     name.
 3. **A reader for CI that no session watches** (`gh run list --json …`)? Not in version 1. It adds a
    child process and a network call for each repository, and it needs the repository of each
    session.
    - CI shows when a session watches it (`gh run watch --exit-status`, `gh pr checks`) or reports it
      in the store `last`.
    - Revisit as an optional setting `ci`, off by default.
-4. **May `failures` hold the masked command?** Yes, for the listed kinds only, at most 80
-   characters, after `maskedCredentials` and `escaped`.
-   - The person needs to know which commit failed.
-   - The designed board file (C1) says no tool input enters the file. Record this as a named
-     exception there.
-   - The alternative is kind and time only, with `open lane-a` to see the command.
+4. **May `failures` hold the masked command?** No. Decided by the Orchestrator on 2026-12-10:
+   - The rule of the designed board file (C1) stays: no tool input enters a file that every program
+     of the user can read. No exception is recorded.
+   - Each `failures` entry holds the kind and the times only: `{ kind, exit, at, passed_at }`.
+   - A failure of another session shows its kind, its age and `[ open lane-a ]`. The command shows
+     only in that session. The command lines under failures of other sessions in mocks 3.3, 3.5,
+     3.7 and 3.8 are replaced by that button. A failure of this session keeps its command and output,
+     because they stay in memory.
+   - Revisit only with a measured need.
 5. **Which failures go to Fix?** The fixed list of 2.1: commit, push, CI watch, tests, a denied
    commit or push, an agent that failed, and a store `last_ok` of `false`. Every other error stays
    in the Log, so Fix does not fill with noise.
@@ -941,14 +937,28 @@ Each question has the recommended answer.
 
 ## 9. Probes and live checks before the build
 
-- **P1:** a Bash call that exits 1, such as a commit refused by a hook, reaches `tool.call` with
-  `isError`.
-- **P2:** the answer of `tool.call` carries the output text that the expander of 3.3 shows.
-- **L1:** the body rows of a docked pane at 24 and 40 lines in fullscreen.
-- **L2:** `m`, `t` and `6` to `9` fire on the cockpit after ctrl+x tab.
-- **L3:** Ctrl-C during a turn while the cockpit holds the keyboard.
+Measured on Claude Code 2.1.341 on 2026-12-10 (handily-mhfjk2), in a private tmux session with the
+installed board, terminal 200 columns wide.
 
-## 10. Terminal checklist
+- **P1: passed.** The test session ran a `git commit` with an unknown option. Git exited 129. The
+  board Log showed `failed Bash`, and the Session line counted `1 error`. The session ran in Code
+  Mode, so the Bash call came from a script and not from the Bash tool directly. A session with
+  Code Mode off was not measured.
+- **P1, kind finding.** The Log target of that call was its `description`, not its command:
+  `toolTarget` in `hooks/activity.ts` reads `description` before `command`. So the kind of a
+  failure (2.1) must come from the `command` input, not from the Log target.
+- **P2: sourced, not measured.** The engine types of 2.1.341 (`ToolCallResult`) say that a result
+  with `isError` carries `text`, "the error as the model reads it". No live check read that text
+  from the board.
+- **L1: measured.** The docked pane has no frame. It has one close row at the top and a divider
+  on the left, and it is 89 columns wide in a 200-column terminal. Its body has 18 rows at 24
+  terminal lines and 34 rows at 40 lines, the footer included. So the body is the terminal height
+  minus 6 rows, with a one-line prompt. At 24 lines the board showed `15 rows do not fit` on its
+  first body row.
+- **L1, consequence.** The mocks of 3 assume 20 body rows and a frame. At 24 lines only 18 rows
+  exist. The fold of 3.0 must fit the states of 3.3 (19 rows), 3.4 and 3.5 (20 rows) into 18 rows.
+- **L2:** `m`, `t` and `6` to `9` fire on the cockpit after ctrl+x tab. Not measured yet.
+- **L3:** Ctrl-C during a turn while the cockpit holds the keyboard. Not measured yet.
 
 | Check | Result | State that shows it |
 | --- | --- | --- |
