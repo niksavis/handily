@@ -6,6 +6,18 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.64.1 - 2026-12-10
+
+An opened task for you can be copied whole.
+
+### Fixed
+
+- **An opened task for you can be copied whole.** The `[ copy ]` button of 0.64.0 was drawn only
+  on tasks in Tasks, and a task for you never shows there, so the commands, the options and the
+  script were never copied. An opened open task under For you now has a `[ copy ]` button beside
+  its `asked` line that puts the task on the clipboard as Markdown: the commands in one `sh`
+  block, the script in a second one and the options as a numbered list. (handily-8t2ynr)
+
 ## handily-board 0.64.0 - 2026-12-10
 
 The board copies an opened task as Markdown.
