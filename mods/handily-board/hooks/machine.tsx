@@ -4,6 +4,7 @@ import type {
   ElementConstructor,
   PromptFilled,
   RenderElement,
+  RenderSurface,
   TextProps,
   ThemeKey,
 } from 'claude-code'
@@ -32,6 +33,7 @@ export type MachineElements = {
   Text: ElementConstructor<TextProps>
   Button: ElementConstructor<ButtonProps>
   bodyColumns: number
+  surface: RenderSurface
   isInline: boolean
   expanded: ReadonlySet<string>
   toggle: (key: string) => void
@@ -1095,23 +1097,23 @@ export function drawMachineGlance(
 function fixBlock(
   elements: MachineElements,
   fix: readonly FailureEntry[],
+  waits: readonly RenderElement[],
   now: number,
   columns: number,
 ): RenderElement[] {
-  if (fix.length === 0) return []
+  if (fix.length === 0 && waits.length === 0) return []
   const marks = { failed: elements.signals.blocked.mark, passed: elements.signals.done.mark }
-  const head = fixHead(fix, marks)
   const isFailed = fix.some((entry) => entry.passedAt === null)
+  const { mark, color } = elements.signals.waitsForYou
+  const blocked: Part[] =
+    waits.length === 0 ? [] : [{ text: `${GAP}${mark} ${String(waits.length)} blocked`, color }]
+  const failed: Part[] =
+    fix.length === 0
+      ? []
+      : [{ text: GAP + fixHead(fix, marks), color: isFailed ? ERROR_COLOR : 'success' }]
   return [
-    lineOf(
-      elements,
-      'fix',
-      [
-        { text: 'Fix', bold: true },
-        { text: GAP + head, color: isFailed ? ERROR_COLOR : 'success' },
-      ],
-      columns,
-    ),
+    lineOf(elements, 'fix', [{ text: 'Fix', bold: true }, ...blocked, ...failed], columns),
+    ...waits,
     ...fixLines(fix, now, marks).map((line, index) =>
       lineOf(
         elements,
@@ -1132,12 +1134,13 @@ export function drawMachine(
   now: number,
   needs: NeedsView,
   fix: readonly FailureEntry[] = [],
+  waits: readonly RenderElement[] = [],
 ): RenderElement {
   const layout = layoutOf(elements, view)
   return elements.Box({
     flexDirection: 'column',
     children: [
-      ...fixBlock(elements, fix, now, layout.columns),
+      ...fixBlock(elements, fix, waits, now, layout.columns),
       ...bodyOf(elements, view, now),
       ...rowLines(elements, needs.rows, layout),
       ...(needs.note === null

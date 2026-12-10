@@ -53,7 +53,11 @@ function hotkeyed(pane: SharedPane, rows: readonly Row[]): string[] {
   ]
 }
 
-function keepHotkeys(keys: readonly string[], free: readonly string[], held: Map<string, string>) {
+export function keepHotkeys(
+  keys: readonly string[],
+  free: readonly string[],
+  held: Map<string, string>,
+): void {
   const kept = keys.flatMap((key) => {
     const hotkey = held.get(key)
     return hotkey !== undefined && free.includes(hotkey) ? [[key, hotkey] as const] : []
@@ -158,8 +162,13 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   })
 }
 
-function drawWaiting(
-  elements: PaneElements,
+export type WaitingElements = Pick<
+  PaneElements,
+  'Box' | 'Button' | 'Text' | 'bodyColumns' | 'surface' | 'signals'
+>
+
+export function drawWaiting(
+  elements: WaitingElements,
   session: WaitingSession,
   pane: SharedPane,
   now: number,
