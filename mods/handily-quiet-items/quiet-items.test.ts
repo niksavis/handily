@@ -489,7 +489,7 @@ describe('quiet row', () => {
       const calls = engineBeneath(on, world)
       world.callChange = {
         ...emptyDiff(),
-        closed: [item('T-1', 'Fix the date parser', 'done', null)],
+        closed: [{ ...item('T-1', 'Fix the date parser', 'closed', null), rawStatus: 'done' }],
       }
       await startSession($)
       const command = 'node tools/tracker.mjs close T-1'
@@ -503,7 +503,7 @@ describe('quiet row', () => {
       const calls = engineBeneath(on, world)
       world.callChange = {
         ...emptyDiff(),
-        updated: [item('T-1', 'Fix the date parser', 'todo', 1)],
+        updated: [{ ...item('T-1', 'Fix the date parser', 'open', 1), rawStatus: 'todo' }],
       }
       await startSession($)
       const command = 'node tools/tracker.mjs comments add T-1 done'
