@@ -32,6 +32,7 @@ import {
 } from './attention'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import {
+  openTasks,
   SHARED_READ_EVERY_MS,
   SHARE_EVERY_MS,
   IDLE_BEAT,
@@ -202,7 +203,7 @@ import {
   waitingStatusText,
 } from './background'
 import { ENGINE_ORIGIN, QUESTION_TOOL, askedQuestion, settledCallId } from './waits'
-import { type PaneWork, agentsOpener, drawGlance, drawPane } from './pane'
+import { type PaneWork, agentsOpener, drawGlance, drawPane, ownAnswer } from './pane'
 import {
   PLAN_TOOL,
   type PlanAnswer,
@@ -283,7 +284,6 @@ import {
   attachCommand,
   isNeedsFault,
   openInHerdr,
-  waitingKey,
   waitingSessions,
 } from './waiting'
 import {
@@ -298,11 +298,11 @@ import {
   withRemoteBack,
 } from './remote'
 import {
+  drawMachineForYou,
   type Opened,
   type SharedPane,
   type WaitingPane,
   drawWaiting,
-  keepHotkeys,
   sharedKey,
 } from './shared-view'
 import {
@@ -1904,6 +1904,7 @@ function keepCallId(ids: Set<string>, callId: string): void {
 }
 
 const FIX_HOTKEYS = ['6', '7', '8', '9']
+const OWN_BOARD_ID = 'this-session'
 
 async function noteFix(
   $: EngineInterface,
@@ -3968,10 +3969,34 @@ export const register: Register = (on, options) => {
     readWaitingWhenDue($, now)
     const shared = { ...sharedPaneOf($), hotkeys: fixHotkeys }
     const waiting = shared.waiting.sessions
-    keepHotkeys(
-      waiting.filter((session) => session.isAttachable).map(waitingKey),
+    const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
+    const answerOwn = ownAnswer(host, uiOf($, uiKeeps), list, now)
+    const ownBoard: SharedBoard = {
+      id: OWN_BOARD_ID,
+      name: 'this',
+      doing: null,
+      tasks: openTasks(list),
+      state: null,
+      waitsOn: null,
+      failures: [],
+    }
+    const forYou = drawMachineForYou(
+      {
+        ...elements,
+        Input: e.surface === 'mobile' ? undefined : $.ui.resolve(e).Input,
+        canFrame: false,
+        palette: await shownPalette($, e.surface),
+      },
+      {
+        ...shared,
+        send: (board, task, verb, text) => {
+          if (board.id === OWN_BOARD_ID) answerOwn(task, verb, text)
+          else shared.send(board, task, verb, text)
+        },
+      },
+      [ownBoard, ...sharedView.boards],
+      now,
       FIX_HOTKEYS,
-      fixHotkeys,
     )
     const waits = waiting.map((session) => drawWaiting(elements, session, shared, now))
     void refreshShared($, now)
@@ -3979,6 +4004,6 @@ export const register: Register = (on, options) => {
       .map((board) => ({ name: board.name, failures: shownFailures(board.failures, now) }))
       .filter((other) => other.failures.length > 0)
     const own = shownFailures(fixes.current, now)
-    return drawMachine(elements, view, now, needs, own, waits, others)
+    return drawMachine(elements, view, now, needs, own, waits, others, forYou)
   })
 }

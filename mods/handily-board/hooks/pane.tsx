@@ -60,6 +60,8 @@ import {
   sendAnswer,
 } from './for-you'
 import { drawForYou, freeHotkeys } from './for-you-view'
+import type { RemoteVerb } from './remote'
+import type { SharedTask } from './shared'
 import { type SharedPane, drawRunning, drawShared } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
@@ -1042,6 +1044,27 @@ async function drawPlan(
       })
     },
   })
+}
+
+export function ownAnswer(
+  host: TaskHost,
+  ui: PaneUi,
+  list: BoardList,
+  now: number,
+): (task: SharedTask, verb: RemoteVerb, text: string | null) => void {
+  const press = forYouPress(host, ui, actor(ui), { chat: ui.chat(), list }, now)
+  return (task, verb, text) => {
+    switch (verb) {
+      case 'done':
+        press.done(task.id)
+        return
+      case 'answered':
+        press.answer(task.id, text ?? '')
+        return
+      case 'chose':
+        press.pick(task.id, task.options.indexOf(text ?? '') + 1)
+    }
+  }
 }
 
 function forYouPress(

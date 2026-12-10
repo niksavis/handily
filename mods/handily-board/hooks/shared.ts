@@ -96,7 +96,7 @@ function isOpenForPerson(task: BoardTask): boolean {
   return isForPerson(task) && task.result === undefined && task.isWithdrawn !== true
 }
 
-function openTasks(list: BoardList): SharedTask[] {
+export function openTasks(list: BoardList): SharedTask[] {
   return list.tasks
     .filter(isOpenForPerson)
     .slice(0, TASKS_AT_MOST)
