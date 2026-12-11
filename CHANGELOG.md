@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-simple-view 0.17.0 - 2026-12-11
+
+Read, Grep and Glob rows open in the call tab.
+
+### Added
+
+- **Read, Grep and Glob rows open in the call tab.** These rows now have `more` and `copy`, as a
+  `Bash` row has. A `Read` shows its lines with line numbers, or as markdown or JSON by the file.
+  A `Grep` with content shows in the grep format with the pattern marked. A `Glob` lists one path
+  per line. (handily-cpt5jv)
+
 ## handily-board 0.72.0 - 2026-12-11
 
 The board file has its own folder, a published format and a tool that reads it.
