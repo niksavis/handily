@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.71.0 - 2026-12-11
+
+The Session section shows when the prompt cache has probably expired.
+
+### Added
+
+- **The board shows when the prompt cache has probably expired.** The Session section adds a row
+  such as `cache likely cold 12m · next send writes ~301k` once the lifetime of the last main-loop
+  cache write has passed: one hour or five minutes, as the reply reported it. A session that wrote
+  no cache shows no row. (handily-s6fav)
+
 ## handily-board 0.70.2 - 2026-12-11
 
 The Usage block of the this machine tab comes before Sessions, so the 5-hour verdict stays in view.
