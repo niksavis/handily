@@ -288,15 +288,23 @@ function recentRate(window: SnapshotWindow, nowS: number): number | undefined {
   return ((last[1] - first[1]) * 3600) / spanS
 }
 
-function averageRate(kind: WindowKind, window: SnapshotWindow, nowS: number): number {
+function averageRate(kind: WindowKind, window: SnapshotWindow, nowS: number): number | undefined {
   const sinceS = nowS - (window.resets_at - WINDOW_SPAN_S[kind])
-  if (sinceS < AVERAGE_LEAST_S[kind]) return 0
+  if (sinceS < AVERAGE_LEAST_S[kind]) return undefined
   return (window.used_percentage * 3600) / sinceS
 }
 
-export function rateOf(kind: WindowKind, window: SnapshotWindow, nowS: number): number {
+export function knownRateOf(
+  kind: WindowKind,
+  window: SnapshotWindow,
+  nowS: number,
+): number | undefined {
   const recent = kind === 'five_hour' ? recentRate(window, nowS) : undefined
   return recent ?? averageRate(kind, window, nowS)
+}
+
+export function rateOf(kind: WindowKind, window: SnapshotWindow, nowS: number): number {
+  return knownRateOf(kind, window, nowS) ?? 0
 }
 
 export function windowPlan(kind: WindowKind, window: SnapshotWindow, nowS: number): WindowPlan {

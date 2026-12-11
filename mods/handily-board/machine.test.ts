@@ -334,24 +334,34 @@ async function board($: Engine, args: string): Promise<string> {
 
 type Placement = RenderPropsOf['Pane']['placement']
 
-function paneProps(placement: Placement, bodyColumns: number): RenderPropsOf['Pane'] {
+function paneProps(
+  placement: Placement,
+  bodyColumns: number,
+  bodyRows = 80,
+): RenderPropsOf['Pane'] {
   return {
     title: 'this machine',
     isFocused: false,
     bodyColumns,
     placement,
-    scroll: { offset: 0, bodyRows: 80 },
+    scroll: { offset: 0, bodyRows },
     view: {},
   }
 }
 
-async function mountTab($: Engine, surface: RenderSurface, placement: Placement, columns: number) {
+async function mountTab(
+  $: Engine,
+  surface: RenderSurface,
+  placement: Placement,
+  columns: number,
+  bodyRows = 80,
+) {
   return $.ui.mount({
     plugin: PLUGIN,
     surface,
     component: 'Pane',
     requestId: MACHINE,
-    props: paneProps(placement, columns),
+    props: paneProps(placement, columns, bodyRows),
   })
 }
 
@@ -404,8 +414,9 @@ async function screenAt(
   surface: RenderSurface,
   placement: Placement,
   columns: number,
+  bodyRows = 80,
 ): Promise<string[]> {
-  const ui = await mountTab($, surface, placement, columns)
+  const ui = await mountTab($, surface, placement, columns, bodyRows)
   const lines = await screen(ui, columns)
   await ui.unmount()
   return lines
@@ -429,6 +440,15 @@ function sessionListings(seen: World): number {
 }
 
 const RULE_41 = '─'.repeat(41)
+
+function noUsage(columns: number): string[] {
+  return ['─'.repeat(columns), 'Usage  ○ no reading yet', 'limits show after the first reply']
+}
+
+function beforeUsage(lines: readonly string[], columns: number): string[] {
+  expect(lines.slice(-3)).toEqual(noUsage(columns))
+  return lines.slice(0, -3)
+}
 
 const MOCK_41 = [
   'For you  ◆ 1 open',
@@ -498,6 +518,7 @@ describe(NO_SETTING_CRITERION, () => {
         'handily-board option store in /config to',
         'the folder that holds sessions/ and',
         'asks/.',
+        ...noUsage(41),
       ])
       expect(storeLists(seen)).toEqual([])
       expect(seen.reads).toEqual([SNAPSHOT])
@@ -516,6 +537,7 @@ describe(NO_SETTING_CRITERION, () => {
         'The handily-board option store in /config is not usable: it is a relative',
         'path.',
         'Set it to the absolute path of the folder that holds sessions/ and asks/.',
+        ...noUsage(76),
       ])
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
@@ -572,6 +594,7 @@ describe(NO_SETTING_CRITERION, () => {
         'Sessions',
         'The store is read only in a terminal',
         'session.',
+        ...noUsage(41),
       ])
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
@@ -588,7 +611,7 @@ describe(LIST_CRITERION, () => {
       const seen = world(on)
       await shownAfterRead($, seen)
       const lines = await screenAt($, surface, 'dock', 41)
-      expect(lines).toEqual(MOCK_41)
+      expect(lines).toEqual([...MOCK_41, ...noUsage(41)])
       expectAskOnce(lines, 'handily-s3yqhr')
     })
 
@@ -596,7 +619,7 @@ describe(LIST_CRITERION, () => {
       const seen = world(on)
       await shownAfterRead($, seen)
       const lines = await screenAt($, surface, 'inline', 76)
-      expect(lines).toEqual(MOCK_76)
+      expect(lines).toEqual([...MOCK_76, ...noUsage(76)])
       expectAskOnce(lines, 'handily-s3yqhr')
     })
   }
@@ -705,6 +728,7 @@ describe(LIST_CRITERION, () => {
         'Sessions  1 · 12s',
         '? ahead  stale                         0s',
         '  app · clock ahead',
+        ...noUsage(41),
       ])
     },
   )
@@ -746,11 +770,13 @@ describe(LIST_CRITERION, () => {
         '~/work/.orch',
         'Check the option store in /config.',
         '  retry in 15s',
+        ...noUsage(41),
       ])
       expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
         'Sessions',
         'The store folder is missing: ~/work/.orch',
         'Check the option store in /config.  retry in 15s',
+        ...noUsage(76),
       ])
       expect(seen.lists).toContain('/home/person/work/.orch/sessions')
     },
@@ -766,10 +792,12 @@ describe(LIST_CRITERION, () => {
         'Sessions  0 · 12s',
         'No session has written to the store.',
         'No ask is open.',
+        ...noUsage(41),
       ])
       expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
         'Sessions  0 · read 12s ago',
         'No session has written to the store. No ask is open.',
+        ...noUsage(76),
       ])
     },
   )
@@ -792,6 +820,7 @@ describe(LIST_CRITERION, () => {
         '◆ api-login  needs you                 4m',
         '  api · claude',
         '  waits on: owner go for the 0.24.0 rele…',
+        ...noUsage(41),
       ])
       const head = drawnOf(await ui.find({ key: 'card:session:api-login:head' }))
       expect(head?.children[0]?.props.dimColor).toBe(true)
@@ -810,6 +839,7 @@ describe(LIST_CRITERION, () => {
       'The store was not read: permission',
       'denied. The debug log names the file.',
       '  retry in 15s',
+      ...noUsage(41),
     ])
   })
 
@@ -835,7 +865,7 @@ describe(LIST_CRITERION, () => {
       expect(read).toContain(`${STORE}/sessions/s000.json`)
       const lines = await screenAt($, 'terminal', 'dock', 41)
       expect(lines[0]).toBe('Sessions  200 · 12s')
-      expect(lines.slice(-2)).toEqual([
+      expect(beforeUsage(lines, 41).slice(-2)).toEqual([
         '5 files over the limit of 200 not read',
         '3 ask files over the limit of 50 not read',
       ])
@@ -880,6 +910,7 @@ describe(LIST_CRITERION, () => {
         '? old ask    handily-cd34    Merge the lane? (open, not counted)          2d',
         '✓ approved   handily-s3yqhr  Release handily-board 0.24.0?                3m',
         '○ withdrawn  handily-ab12    Which region should the probe use?          40m',
+        ...noUsage(76),
       ])
       const approved = drawnOf(await ui.find({ key: 'card:ask:handily-s3yqhr:head' }))
       expect(approved?.children.map((part) => part.props.color ?? 'dim')).toEqual([
@@ -920,6 +951,7 @@ describe(LIST_CRITERION, () => {
           '▶ lane\\u0000a1  working                4m',
           '  handily · claude',
           '  ▸ Ship\\u2066 it\\u001b[31m',
+          ...noUsage(41),
         ])
       },
     )
@@ -1006,6 +1038,7 @@ describe(DEAD_CRITERION, () => {
         '■ gone    dead     process gone                                           1m',
         '■ reused  dead     process gone                                           1m',
         '▶ alive   working                                                         1m',
+        ...noUsage(76),
       ])
     },
   )
@@ -1034,6 +1067,7 @@ describe(DEAD_CRITERION, () => {
         '◆ gone  needs you                      1m',
         RULE_41,
         '▶ reused  working                      1m',
+        ...noUsage(41),
       ])
       expect(seen.reads.filter((path) => /^\/proc\/\d+/.test(path))).toEqual([])
     },
@@ -1239,8 +1273,9 @@ describe(BAD_FILE_CRITERION, () => {
           '  a1b2c3d4.json: not JSON',
           '  e5f6a7b8.json: over 16 KiB',
           '  handily-zz99.json: record is not the f…',
+          ...noUsage(41),
         ])
-        expect((await screenAt($, surface, 'inline', 76)).at(-1)).toBe(
+        expect(beforeUsage(await screenAt($, surface, 'inline', 76), 76).at(-1)).toBe(
           '■ 4 files not read: 9c0d1e2f.json id is not the file name · a1b2c3d4.json n…',
         )
         expect(seen.reads).not.toContain(`${STORE}/sessions/e5f6a7b8.json`)
@@ -1262,10 +1297,10 @@ describe(BAD_FILE_CRITERION, () => {
           files: [rawFile('sessions/bidi.json', JSON.stringify({ v: '\u{202e}abc', id: 'bidi' }))],
         })
         await shownAfterRead($, seen)
-        expect((await screenAt($, surface, 'dock', 41)).at(-1)).toBe(
+        expect(beforeUsage(await screenAt($, surface, 'dock', 41), 41).at(-1)).toBe(
           '  bidi.json: v is "\\u202eabc"; this boar…',
         )
-        expect((await screenAt($, surface, 'inline', 76)).at(-1)).toBe(
+        expect(beforeUsage(await screenAt($, surface, 'inline', 76), 76).at(-1)).toBe(
           '■ 1 file not read: bidi.json v is "\\u202eabc"; this board reads v 1',
         )
       },
@@ -1417,6 +1452,9 @@ describe(WIDTH_CRITERION, () => {
         '    next: rehearsal 7c a',
         '▶ w0         working    ',
         '[ +57 more · 3 working ·',
+        '─'.repeat(24),
+        'Usage  ○ no reading yet',
+        'limits show after the fi',
       ])
       expect(drawnOf(await ui.find({ key: 'machine:more' }))?.text).toBe(
         '[ +57 more · 3 working · 9 quiet · 45 stale ]',
@@ -1424,7 +1462,7 @@ describe(WIDTH_CRITERION, () => {
       await ui.press({ key: 'machine:more' })
       await ui.unmount()
       const open = await screenAt($, 'terminal', 'inline', 76)
-      expect(open.at(-1)).toBe('[ hide 57 ]')
+      expect(beforeUsage(open, 76).at(-1)).toBe('[ hide 57 ]')
       expect(open.filter((line) => /^[▶○?◆■] /.test(line))).toHaveLength(64)
     },
   )
@@ -1448,7 +1486,7 @@ describe(WIDTH_CRITERION, () => {
           '▶ dev  this  working                   1m',
           '▶ w0  working                          4m',
         ])
-        expect(lines.at(-1)).toBe('[ +57 · 3 working · 9 quiet · 45 stale ]')
+        expect(beforeUsage(lines, 41).at(-1)).toBe('[ +57 · 3 working · 9 quiet · 45 stale ]')
         await ui.unmount()
       },
     )
@@ -1484,8 +1522,9 @@ describe('With glyphs nerd the this machine tab swaps each signal mark one for o
       on('config.list', () => ({ value: [NERD_ROW] }))
       await shownAfterRead($, seen)
       const drawn = await screenAt($, surface, 'dock', 41)
-      expect(drawn).toEqual(surface === 'terminal' ? MOCK_41.map(nerdSwapped) : MOCK_41)
-      expect(drawn.map(displayWidth)).toEqual(MOCK_41.map(displayWidth))
+      const mock = [...MOCK_41, ...noUsage(41)]
+      expect(drawn).toEqual(surface === 'terminal' ? mock.map(nerdSwapped) : mock)
+      expect(drawn.map(displayWidth)).toEqual(mock.map(displayWidth))
     })
   }
 })
@@ -1598,6 +1637,7 @@ describe('When steerly reports a session that waits for the person, the this mac
         RULE_41,
         '? codex  may wait                      5m',
         '  codex',
+        ...noUsage(41),
       ])
       expect(seen.runs).toEqual([NEEDS_ARGV])
       expect(storeLists(seen)).toEqual([])
@@ -1650,6 +1690,7 @@ describe('When steerly is missing or too old, the tab shows its store rows as be
     expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
       ...MOCK_41,
       'steerly is not installed.',
+      ...noUsage(41),
     ])
   })
 
@@ -1659,6 +1700,7 @@ describe('When steerly is missing or too old, the tab shows its store rows as be
     expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
       ...MOCK_41,
       'steerly is too old for this board.',
+      ...noUsage(41),
     ])
   })
 
@@ -1668,6 +1710,7 @@ describe('When steerly is missing or too old, the tab shows its store rows as be
     expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
       ...MOCK_41,
       'steerly: codex: no session folder.',
+      ...noUsage(41),
     ])
   })
 })
@@ -1773,6 +1816,7 @@ describe('When the store, claude agents and the shared board files list one sess
           '─────────────────────────────────────────',
           '? scout  stale                         3h',
           '  app · claude · last write 3h ago',
+          ...noUsage(41),
         ])
       },
     )
@@ -1902,8 +1946,8 @@ describe('When the usage snapshot file holds readings of the last 30 minutes, th
           ],
         })
         expect(usageLines(await liveScreen($, seen, surface))).toEqual([
-          'Usage  reading 1m old',
-          '5h 62% · +12%/h · ~89% at reset 2h',
+          'Usage  ○ 5h slow · reading 1m old',
+          '5h 62% · +12%/h · 11% unused at reset 2h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
         ])
       },
@@ -1931,8 +1975,8 @@ describe('When the usage snapshot file holds readings of the last 30 minutes, th
           ],
         })
         expect(usageLines(await liveScreen($, seen, surface))).toEqual([
-          'Usage  reading 1m old',
-          '5h 80% · +24%/h · full ~50m',
+          'Usage  ◆ 5h too fast · full ~50m',
+          '5h 80% · +24%/h · waits 1h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
         ])
       },
@@ -1958,15 +2002,18 @@ describe('When the usage snapshot file holds readings of the last 30 minutes, th
           ],
         })
         expect(usageLines(await liveScreen($, seen, surface))).toEqual([
-          'Usage  reading 31m old · no verdict',
-          '5h 62% · 7d 31%',
+          'Usage  ○ reading 31m old · no verdict',
+          `5h 62% · 7d 31% at ${localClock((NOW_S - 31 * 60) * SECOND)}`,
         ])
       },
     )
 
-    test(`no snapshot file draws no Usage block, on ${surface}`, WITH_STORE, async ($, on) => {
+    test(`no snapshot file says no reading yet, on ${surface}`, WITH_STORE, async ($, on) => {
       const seen = world(on)
-      expect(usageLines(await liveScreen($, seen, surface))).toEqual([])
+      expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+        'Usage  ○ no reading yet',
+        'limits show after the first reply',
+      ])
     })
 
     test(
@@ -1988,6 +2035,128 @@ describe('When the usage snapshot file holds readings of the last 30 minutes, th
         await screenAt($, surface, 'dock', 41)
         await seen.clock.settle()
         expect(snapshotReads()).toBe(2)
+      },
+    )
+  }
+})
+
+function localClock(ms: number): string {
+  const date = new Date(ms)
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${two(date.getHours())}:${two(date.getMinutes())}`
+}
+
+const ON_TRACK = {
+  used_percentage: 70,
+  resets_at: NOW_S + 2 * HOUR_S + 600,
+  read_at: NOW_S - 60,
+  readings: [
+    [NOW_S - 30 * 60, 64],
+    [NOW_S - 60, 70],
+  ],
+}
+
+describe('When the newest reading of the usage snapshot file is under 30 minutes old, the Usage head shows the verdict of the 5-hour window', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a projection of 90 to 100 percent reads on track, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+      },
+    )
+
+    test(
+      `a window with no rate yet reads no pace yet and shows no burn, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            snapshotFile(
+              {
+                used_percentage: 5,
+                resets_at: NOW_S + 5 * HOUR_S - 10 * 60,
+                read_at: NOW_S - 60,
+                readings: [
+                  [NOW_S - 9 * 60, 3],
+                  [NOW_S - 60, 5],
+                ],
+              },
+              WEEK,
+            ),
+          ],
+        })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  ○ 5h no pace yet · reading 1m old',
+          '5h 5% · reset in 4h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+      },
+    )
+
+    test(
+      `a 7d window that fills before its reset joins the head, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const week = {
+          used_percentage: 80,
+          resets_at: NOW_S + 3 * 24 * HOUR_S + 600,
+          read_at: NOW_S - 60,
+          readings: [[NOW_S - 60, 80]],
+        }
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, week)] })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  ◆ 5h on track · 7d too fast · 1m',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 80% · +0.8%/h · full ~23h',
+        ])
+      },
+    )
+  }
+})
+
+describe('When the this machine tab does not fit its pane, the Usage rows of the 5h and 7d windows fold into one expander', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a short pane folds the two rows into one button, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        await liveScreen($, seen, surface)
+        const lines = await screenAt($, surface, 'dock', 41, 12)
+        expect(usageLines(lines).slice(0, 2)).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '[ 5h 70% · 7d 31% ]',
+        ])
+        const ui = await mountTab($, surface, 'dock', 41, 12)
+        await ui.press({ key: 'usage:more' })
+        await ui.unmount()
+        await seen.clock.settle()
+        expect(usageLines(await screenAt($, surface, 'dock', 41, 12))).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+      },
+    )
+
+    test(
+      `an inline tab draws the Usage block in one row, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        await liveScreen($, seen, surface)
+        const lines = await screenAt($, surface, 'inline', 100)
+        expect(lines.filter((line) => line.startsWith('Usage'))).toEqual([
+          'Usage  ✓ 5h on track · 5h 70% +12%/h ~97% · 7d 31% +0.3%/h ~54% · 1m',
+        ])
+        expect(lines.filter((line) => line.startsWith('5h '))).toEqual([])
       },
     )
   }

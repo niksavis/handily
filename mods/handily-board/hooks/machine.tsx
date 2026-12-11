@@ -27,7 +27,8 @@ import {
   SESSION_FILES_AT_MOST,
 } from './store'
 import { escaped } from './tasks'
-import type { UsageText } from './usage-view'
+import { treeRows } from './fit'
+import type { UsageMark, UsageText } from './usage-view'
 import { displayWidth, fitted, padToWidth } from './width'
 
 export type MachineElements = {
@@ -35,6 +36,7 @@ export type MachineElements = {
   Text: ElementConstructor<TextProps>
   Button: ElementConstructor<ButtonProps>
   bodyColumns: number
+  bodyRows?: number
   surface: RenderSurface
   isInline: boolean
   expanded: ReadonlySet<string>
@@ -1196,43 +1198,114 @@ export function drawMachine(
   usage?: UsageText,
 ): RenderElement {
   const layout = layoutOf(elements, view)
-  return elements.Box({
-    flexDirection: 'column',
-    children: [
-      ...fixBlock(elements, fix, waits, others, now, layout.columns),
-      ...forYou,
-      ...bodyOf(elements, withoutOpenAsks(view), now),
-      ...rowLines(elements, needs.rows, layout),
-      ...(needs.note === null
-        ? []
-        : [
-            lineOf(
-              elements,
-              'steerly',
-              [{ text: escaped(needs.note), dimColor: true }],
-              layout.columns,
-            ),
-          ]),
-      ...(usage === undefined ? [] : usageBlock(elements, usage, layout.columns)),
-    ],
-  })
+  const draw = (isUsageFolded: boolean) => [
+    ...fixBlock(elements, fix, waits, others, now, layout.columns),
+    ...forYou,
+    ...bodyOf(elements, withoutOpenAsks(view), now),
+    ...rowLines(elements, needs.rows, layout),
+    ...(needs.note === null
+      ? []
+      : [
+          lineOf(
+            elements,
+            'steerly',
+            [{ text: escaped(needs.note), dimColor: true }],
+            layout.columns,
+          ),
+        ]),
+    ...(usage === undefined ? [] : usageBlock(elements, usage, layout, isUsageFolded)),
+  ]
+  const whole = draw(false)
+  const { bodyRows } = elements
+  const rowsOf = (tree: readonly RenderElement[]) =>
+    tree.reduce((sum, child) => sum + treeRows(child, elements.bodyColumns), 0)
+  const isOver = bodyRows !== undefined && rowsOf(whole) > bodyRows
+  return elements.Box({ flexDirection: 'column', children: isOver ? draw(true) : whole })
 }
 
-function usageBlock(elements: MachineElements, usage: UsageText, columns: number): RenderElement[] {
+const USAGE_FOLD_KEY = 'usage:more'
+const USAGE_HEAD = 'Usage'
+const USAGE_GAP = '  '
+
+function usageLook(mark: UsageMark, signals: SignalLooks): SignalLook {
+  switch (mark) {
+    case 'good':
+      return signals.done
+    case 'warn':
+      return signals.waitsForYou
+    case 'none':
+      return signals.toDo
+  }
+}
+
+function usageLine(
+  elements: MachineElements,
+  usage: UsageText,
+  text: string,
+  columns: number,
+): RenderElement {
+  const look = usageLook(usage.mark, elements.signals)
+  return lineOf(
+    elements,
+    'usage',
+    [
+      { text: USAGE_HEAD, bold: true },
+      { text: USAGE_GAP },
+      looked(`${look.mark} `, look.color, !usage.isFresh),
+      { text, dimColor: !usage.isFresh },
+    ],
+    columns,
+  )
+}
+
+function usageRows(
+  elements: MachineElements,
+  usage: UsageText,
+  columns: number,
+  isFolded: boolean,
+): RenderElement[] {
+  if (isFolded && usage.folded !== undefined && !elements.expanded.has(USAGE_FOLD_KEY)) {
+    return [
+      elements.Box({
+        key: `${USAGE_FOLD_KEY}:box`,
+        children: [
+          elements.Button({
+            key: USAGE_FOLD_KEY,
+            label: fitted(usage.folded, Math.max(columns - 4, 1)),
+            onPress: () => {
+              elements.toggle(USAGE_FOLD_KEY)
+            },
+          }),
+        ],
+      }),
+    ]
+  }
+  return usage.rows.map((row, index) =>
+    lineOf(elements, `usage:${String(index)}`, [{ text: row }], columns),
+  )
+}
+
+function usageBlock(
+  elements: MachineElements,
+  usage: UsageText,
+  layout: Layout,
+  isFolded: boolean,
+): RenderElement[] {
+  const { columns } = layout
+  const look = usageLook(usage.mark, elements.signals)
+  const inlineWidth =
+    usage.inline === undefined
+      ? Number.POSITIVE_INFINITY
+      : displayWidth(`${USAGE_HEAD}${USAGE_GAP}${look.mark} ${usage.inline}`)
+  if (layout.isRow && usage.inline !== undefined && inlineWidth <= columns) {
+    return [
+      rule(elements, 'usage-rule', columns),
+      usageLine(elements, usage, usage.inline, columns),
+    ]
+  }
   return [
     rule(elements, 'usage-rule', columns),
-    lineOf(
-      elements,
-      'usage',
-      [
-        { text: 'Usage', bold: true },
-        { text: '  ' },
-        { text: usage.head, dimColor: !usage.isFresh },
-      ],
-      columns,
-    ),
-    ...usage.rows.map((row, index) =>
-      lineOf(elements, `usage:${String(index)}`, [{ text: row }], columns),
-    ),
+    usageLine(elements, usage, usage.head, columns),
+    ...usageRows(elements, usage, columns, isFolded),
   ]
 }

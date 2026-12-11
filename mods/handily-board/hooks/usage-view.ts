@@ -5,37 +5,51 @@ import {
   WINDOW_KINDS,
   type WindowKind,
   epochSeconds,
-  rateOf,
+  knownRateOf,
   validWindow,
 } from './usage-snapshot'
 
 export const USAGE_READ_EVERY_MS = 15_000
 const USAGE_STALE_S = 30 * 60
 const FULL_PERCENT = 100
+const ON_TRACK_PERCENT = 90
 const SECOND_MS = 1000
 const HOUR_S = 3600
+const SEP = ' · '
 
 export type UsageRead = { windows: SnapshotWindows } | undefined
 
-export type UsageText = { head: string; isFresh: boolean; rows: readonly string[] }
+export type UsageMark = 'good' | 'warn' | 'none'
+
+export type UsageText = {
+  mark: UsageMark
+  head: string
+  isFresh: boolean
+  rows: readonly string[]
+  folded: string | undefined
+  inline: string | undefined
+}
 
 const NAMES: Readonly<Record<WindowKind, string>> = { five_hour: '5h', seven_day: '7d' }
 
-type Shown = { kind: WindowKind; window: SnapshotWindow }
+const NO_READING: UsageText = {
+  mark: 'none',
+  head: 'no reading yet',
+  isFresh: false,
+  rows: ['limits show after the first reply'],
+  folded: undefined,
+  inline: undefined,
+}
+
+type Pace =
+  | { kind: 'none'; leftS: number }
+  | { kind: 'full'; rate: number; fullS: number; leftS: number }
+  | { kind: 'reset'; rate: number; projected: number; leftS: number }
+
+type Shown = { kind: WindowKind; window: SnapshotWindow; pace: Pace }
 
 function percentText(value: number): string {
   return `${String(Math.round(value))}%`
-}
-
-function aheadText(window: SnapshotWindow, kind: WindowKind, nowS: number): string {
-  const rate = rateOf(kind, window, nowS)
-  const leftS = window.resets_at - nowS
-  if (leftS <= 0) return 'reset'
-  const used = window.used_percentage
-  const fullS = rate > 0 ? ((FULL_PERCENT - used) / rate) * HOUR_S : Number.POSITIVE_INFINITY
-  if (fullS < leftS) return `full ~${elapsedText(fullS * SECOND_MS)}`
-  const projected = used + (rate * leftS) / HOUR_S
-  return `~${percentText(projected)} at reset ${elapsedText(leftS * SECOND_MS)}`
 }
 
 function rateText(rate: number): string {
@@ -43,30 +57,121 @@ function rateText(rate: number): string {
   return `+${shown}%/h`
 }
 
-function freshRow({ kind, window }: Shown, nowS: number): string {
-  const rate = rateOf(kind, window, nowS)
-  return [
-    `${NAMES[kind]} ${percentText(window.used_percentage)}`,
-    rateText(rate),
-    aheadText(window, kind, nowS),
-  ].join(' · ')
+function timeText(seconds: number): string {
+  return elapsedText(seconds * SECOND_MS)
 }
 
-export function usageText(read: UsageRead, nowMs: number): UsageText | undefined {
+function paceOf(kind: WindowKind, window: SnapshotWindow, nowS: number): Pace {
+  const leftS = window.resets_at - nowS
+  const rate = knownRateOf(kind, window, nowS)
+  if (rate === undefined || leftS <= 0) return { kind: 'none', leftS }
+  const room = FULL_PERCENT - window.used_percentage
+  const fullS = rate > 0 ? (room / rate) * HOUR_S : Number.POSITIVE_INFINITY
+  if (fullS < leftS) return { kind: 'full', rate, fullS, leftS }
+  return { kind: 'reset', rate, projected: window.used_percentage + (rate * leftS) / HOUR_S, leftS }
+}
+
+function isFiveHourSlow(one: Shown): boolean {
+  return (
+    one.kind === 'five_hour' && one.pace.kind === 'reset' && one.pace.projected < ON_TRACK_PERCENT
+  )
+}
+
+function usedText({ kind, window }: Shown): string {
+  return `${NAMES[kind]} ${percentText(window.used_percentage)}`
+}
+
+function aheadText(one: Shown): string {
+  const { pace } = one
+  if (pace.kind === 'full') {
+    return one.kind === 'five_hour'
+      ? `waits ${timeText(pace.leftS - pace.fullS)}`
+      : `full ~${timeText(pace.fullS)}`
+  }
+  if (pace.kind === 'reset' && isFiveHourSlow(one)) {
+    return `${percentText(FULL_PERCENT - pace.projected)} unused at reset ${timeText(pace.leftS)}`
+  }
+  if (pace.kind === 'reset')
+    return `~${percentText(pace.projected)} at reset ${timeText(pace.leftS)}`
+  return pace.leftS > 0 ? `reset in ${timeText(pace.leftS)}` : 'reset'
+}
+
+function rowText(one: Shown): string {
+  if (one.pace.kind === 'none') return [usedText(one), aheadText(one)].join(SEP)
+  return [usedText(one), rateText(one.pace.rate), aheadText(one)].join(SEP)
+}
+
+function inlinePart(one: Shown): string {
+  const { pace } = one
+  if (pace.kind === 'none') return usedText(one)
+  const ahead =
+    pace.kind === 'full' ? `full ~${timeText(pace.fullS)}` : `~${percentText(pace.projected)}`
+  return [usedText(one), rateText(pace.rate), ahead].join(' ')
+}
+
+type Verdict = { mark: UsageMark; words: string }
+
+function fiveHourVerdict(one: Shown | undefined): Verdict {
+  if (one === undefined) return { mark: 'none', words: '5h no pace yet' }
+  const { pace } = one
+  if (pace.kind === 'full') {
+    return { mark: 'warn', words: `5h too fast${SEP}full ~${timeText(pace.fullS)}` }
+  }
+  if (pace.kind === 'none') return { mark: 'none', words: '5h no pace yet' }
+  if (pace.projected < ON_TRACK_PERCENT) return { mark: 'none', words: '5h slow' }
+  return { mark: 'good', words: '5h on track' }
+}
+
+function isTooFast(one: Shown | undefined): boolean {
+  return one?.pace.kind === 'full'
+}
+
+export function usageText(read: UsageRead, nowMs: number): UsageText {
+  const nowS = epochSeconds(nowMs)
   const shown: Shown[] = WINDOW_KINDS.flatMap((kind) => {
     const window = validWindow(read?.windows[kind])
-    return window === undefined ? [] : [{ kind, window }]
+    return window === undefined ? [] : [{ kind, window, pace: paceOf(kind, window, nowS) }]
   })
-  if (shown.length === 0) return undefined
-  const nowS = epochSeconds(nowMs)
+  if (shown.length === 0) return NO_READING
   const readAt = Math.max(...shown.map(({ window }) => window.read_at))
   const ageS = Math.max(nowS - readAt, 0)
-  const age = `reading ${elapsedText(ageS * SECOND_MS)} old`
+  const age = timeText(ageS)
+  const used = shown.map(usedText).join(SEP)
   if (ageS > USAGE_STALE_S) {
-    const last = shown.map(
-      ({ kind, window }) => `${NAMES[kind]} ${percentText(window.used_percentage)}`,
-    )
-    return { head: `${age} · no verdict`, isFresh: false, rows: [last.join(' · ')] }
+    return {
+      mark: 'none',
+      head: `reading ${age} old${SEP}no verdict`,
+      isFresh: false,
+      rows: [`${used} at ${clockOf(readAt)}`],
+      folded: undefined,
+      inline: undefined,
+    }
   }
-  return { head: age, isFresh: true, rows: shown.map((one) => freshRow(one, nowS)) }
+  const fiveHour = shown.find((one) => one.kind === 'five_hour')
+  const week = shown.find((one) => one.kind === 'seven_day')
+  const verdict = fiveHourVerdict(fiveHour)
+  const isWeekFast = isTooFast(week)
+  const mark: UsageMark = isWeekFast ? 'warn' : verdict.mark
+  const head = isWeekFast
+    ? [verdict.words, '7d too fast', age].join(SEP)
+    : verdict.mark === 'warn'
+      ? verdict.words
+      : [verdict.words, `reading ${age} old`].join(SEP)
+  return {
+    mark,
+    head,
+    isFresh: true,
+    rows: shown.map(rowText),
+    folded: used,
+    inline: [verdict.words, ...shown.map(inlinePart), age].join(SEP),
+  }
+}
+
+function twoDigits(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function clockOf(atS: number): string {
+  const date = new Date(atS * SECOND_MS)
+  return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
 }

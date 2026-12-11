@@ -2092,24 +2092,42 @@ vendors never show `unsure`.
 
 ### Usage
 
-The tab ends with a Usage block when the usage snapshot file holds a reading. Every board merges
-its own 5-hour and 7-day readings into that one file, so an idle session still shows the readings
-of the sessions that work. The tab reads the file at most every 15 seconds while it draws. A
-capture from the tests, docked at 41 columns:
+The tab ends with a Usage block. Every board merges its own 5-hour and 7-day readings into the
+usage snapshot file, so an idle session still shows the readings of the sessions that work. The
+tab reads the file at most every 15 seconds while it draws. A capture from the tests, docked at 41
+columns:
 
 ```text
-Usage  reading 1m old
-5h 62% · +12%/h · ~89% at reset 2h
+Usage  ✓ 5h on track · reading 1m old
+5h 70% · +12%/h · ~97% at reset 2h
 7d 31% · +0.3%/h · ~54% at reset 3d
 ```
 
-- The head gives the age of the newest reading.
+The head gives the verdict of the 5-hour window and the age of the newest reading:
+
+| Verdict            | Rule                                                       |
+| ------------------ | ---------------------------------------------------------- |
+| `✓ 5h on track`    | the projection at the reset is 90 to 100 percent           |
+| `◆ 5h too fast`    | the window fills before its reset; the head names the time |
+| `○ 5h slow`        | the projection at the reset is below 90 percent            |
+| `○ 5h no pace yet` | the readings give no rate yet                              |
+
 - Each row gives the used percent, the burn per hour and the projection at the reset. The burn is
   the rise over the last 60 minutes when the readings span 15 minutes, else the window average.
-- A window that fills before its reset shows the time to full instead, such as `full ~50m`.
-- A newest reading over 30 minutes old shows `reading 31m old · no verdict` in dim and only the
-  used percents, such as `5h 62% · 7d 31%`.
-- With no file, or a file with no valid window, the tab draws no Usage block.
+  The average needs 30 minutes of a 5-hour window and one day of the 7-day window.
+- A slow 5h row names the unused share, such as `11% unused at reset 2h`. A too fast 5h row
+  names the wait after the window is full, such as `waits 1h`. A row with no rate yet shows the
+  used percent and the time to the reset, such as `5h 5% · reset in 4h`.
+- A 7-day window that fills before its reset joins the head as `7d too fast`, with the
+  `◆` mark.
+- A newest reading over 30 minutes old shows `○ reading 31m old · no verdict` in dim and the used
+  percents with the clock time of that reading, such as `5h 62% · 7d 31% at 15:29`.
+- With no file, or a file with no valid window, the block shows `○ no reading yet` and the line
+  `limits show after the first reply`.
+- When the tab is taller than its pane, the two window rows fold into one button, such as
+  `[ 5h 70% · 7d 31% ]`. A press opens them.
+- An inline tab draws the block in one row when it fits, such as
+  `Usage  ✓ 5h on track · 5h 70% +12%/h ~97% · 7d 31% +0.3%/h ~54% · 1m`.
 
 ### States
 

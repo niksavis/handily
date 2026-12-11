@@ -4013,6 +4013,7 @@ export const register: Register = (on, options) => {
       Text,
       Button,
       bodyColumns,
+      bodyRows: e.props.scroll.bodyRows,
       surface: e.surface,
       isInline: placement === 'inline',
       expanded,
