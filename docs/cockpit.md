@@ -118,14 +118,18 @@ and the fold rules of 3.0 apply.
    - open asks of the store, newest first.
 
    Recommended options get the digit keys.
-4. **Sessions.** One row for each session: mark, name, state, item, age.
-   - A second line says what the session waits for, when it waits.
-   - Enter opens the row: project, vendor, now text, last result, and the sources that list it.
-5. **Usage.** Three rows:
+4. **Usage.** Three rows:
    - The head holds the 5h verdict and the reading age. The 7d verdict joins it only when it is `too
      fast`.
    - One row for each window: used percent, burn, and the projection at reset, or `full ~45m` before
      the reset.
+   - Usage comes before Sessions. The person reads the 5h verdict to pace the day, so the verdict
+     has a fixed place near the top. The Sessions block grows with every session on the machine,
+     and a live check of 0.70.1 at 120 by 48 pushed a last Usage block below the visible rows
+     (handily-q9twxj).
+5. **Sessions.** One row for each session: mark, name, state, item, age.
+   - A second line says what the session waits for, when it waits.
+   - Enter opens the row: project, vendor, now text, last result, and the sources that list it.
 
 ## 2. Where each fact comes from
 
@@ -287,16 +291,16 @@ The shared file carries the readings of the sessions that still work.
 │ Fix  ✓ nothing failed or blocked          │  never folds
 │ For you  nothing open                     │  never folds
 │ ───────────────────────────────────────── │
+│ Usage  ✓ 5h on track · reading 1m old     │  the verdict (bx84cu decision 11)
+│ 5h 62% · +12%/h · ~97% at reset 2h        │  used · burn · at reset
+│ 7d 31% · +2%/h · ~58% at reset 3d         │
+│ ───────────────────────────────────────── │
 │ Sessions  4 · 2 working · 1 waiting       │  one row for each session
 │ ▶ api       working    api-ab12        3m │
 │ ▶ docs      working    docs-cd34       1m │
 │ ◷ lane-a    waiting    web-ef56       12m │  waits on background work
 │     on: gh run watch 18842 --exit-status  │
 │ ○ ops this  idle       ops-gh78        8m │  this session
-│ ───────────────────────────────────────── │
-│ Usage  ✓ 5h on track · reading 1m old     │  the verdict (bx84cu decision 11)
-│ 5h 62% · +12%/h · ~97% at reset 2h        │  used · burn · at reset
-│ 7d 31% · +2%/h · ~58% at reset 3d         │
 │ t: this session · h: keys · Esc: leave    │  footer, dim; keys bold
 ╰───────────────────────────────────────────╯
 ```
@@ -319,15 +323,15 @@ Looks:
 │     [ 6: open lane-b ]                    │  opens it over the board
 │ For you  nothing open                     │
 │ ───────────────────────────────────────── │
+│ Usage  ✓ 5h on track · reading 1m old     │
+│ 5h 62% · +12%/h · ~97% at reset 2h        │
+│ 7d 31% · +2%/h · ~58% at reset 3d         │
+│ ───────────────────────────────────────── │
 │ Sessions  4 · 1 needs you · 2 working     │
 │ ◆ lane-b    needs you  web-ef56       40m │
 │ ▶ api       working    api-ab12        3m │
 │ ▶ docs      working    docs-cd34       1m │
 │ ○ ops this  idle       ops-gh78        8m │
-│ ───────────────────────────────────────── │
-│ Usage  ✓ 5h on track · reading 1m old     │
-│ 5h 62% · +12%/h · ~97% at reset 2h        │
-│ 7d 31% · +2%/h · ~58% at reset 3d         │
 │ 6: open · t: this session · h: keys       │
 ╰───────────────────────────────────────────╯
 ```
@@ -361,15 +365,15 @@ The other blocked form, a dead session, replaces the Fix rows:
 │ ✓ docs      push passed               20m │  dim: a later git push ended 0
 │ For you  nothing open                     │
 │ ───────────────────────────────────────── │
+│ Usage  ✓ 5h on track · reading 1m old     │
+│ 5h 62% · +12%/h · ~97% at reset 2h        │
+│ 7d 31% · +2%/h · ~58% at reset 3d         │
+│ ───────────────────────────────────────── │
 │ Sessions  4 · 3 working · 1 idle          │
 │ ▶ api       working    api-ab12        1m │
 │ ▶ lane-a    working    web-ef56        2m │
 │ ▶ docs      working    docs-cd34       1m │
 │ ○ ops this  idle       ops-gh78        8m │
-│ ───────────────────────────────────────── │
-│ Usage  ✓ 5h on track · reading 1m old     │
-│ 5h 62% · +12%/h · ~97% at reset 2h        │
-│ 7d 31% · +2%/h · ~58% at reset 3d         │
 │ t: this session · h: keys · Esc: leave    │
 ╰───────────────────────────────────────────╯
 ```
@@ -422,11 +426,11 @@ A failure of this session, pressed open (its output is in memory):
 │     Release api 1.4.0?                    │
 │     answer in the lead window             │  no button: it names a release
 │ ───────────────────────────────────────── │
+│ Usage  ✓ 5h on track · reading 1m old     │
+│ ───────────────────────────────────────── │
 │ Sessions  4 · 3 working · 1 idle          │
 │ ○ ops this  idle       ops-gh78        8m │  this session never folds
 │ [ +3 · 3 working ]                        │  folded to fit the pane
-│ ───────────────────────────────────────── │
-│ Usage  ✓ 5h on track · reading 1m old     │
 │ ▸ 5h 62% +12%/h · 7d 31% +2%/h            │  folded to one expander row
 │ 6: ★ 8443 · t: this session · h: keys     │
 ╰───────────────────────────────────────────╯
@@ -451,13 +455,13 @@ A failure of this session, pressed open (its output is in memory):
 │     Which port does staging use?          │
 │     [ 7: ★ 8443 ] [ 8080 ]                │
 │ ───────────────────────────────────────── │
+│ Usage  ◆ 5h too fast · full ~45m          │  warning: the window fills early
+│ ───────────────────────────────────────── │
 │ Sessions  11 · 1 needs you · 1 dead       │
 │ ◆ lane-d    needs you  web-rs34       22m │
 │ ■ lane-e    dead       web-tu56       25m │
 │ ▶ ops this  working    ops-gh78        1m │
 │ [ +8 · 5 working · 2 idle · 1 stale ]     │  never hides blocked or this
-│ ───────────────────────────────────────── │
-│ Usage  ◆ 5h too fast · full ~45m          │  warning: the window fills early
 │ ▸ 5h 82% +24%/h · 7d 44% +3%/h            │  rows 2 and 3 fold into one
 │ 6: open · 7: ★ 8443 · h: keys             │
 ╰───────────────────────────────────────────╯
@@ -518,15 +522,15 @@ One row is open at a time, and a press on another row closes it.
 │ ✓ docs      push passed    20m │
 │ For you  nothing open          │
 │ ────────────────────────────── │
+│ Usage  ✓ 5h on track · 1m      │  the reading age stays, its words drop
+│ 5h 62% · ~97% at reset 2h      │  the burn moves into the details
+│ 7d 31% · ~58% at reset 3d      │
+│ ────────────────────────────── │
 │ Sessions  4 · 3 working        │
 │ ▶ api       working         1m │  the item moves into the opened row
 │ ▶ lane-a    working         2m │
 │ ▶ docs      working         1m │
 │ ○ ops this  idle            8m │
-│ ────────────────────────────── │
-│ Usage  ✓ 5h on track · 1m      │  the reading age stays, its words drop
-│ 5h 62% · ~97% at reset 2h      │  the burn moves into the details
-│ 7d 31% · ~58% at reset 3d      │
 │ t · h: keys · Esc              │  labels drop, keys stay
 ╰────────────────────────────────╯
 ```
@@ -554,13 +558,13 @@ One row is open at a time, and a press on another row closes it.
 │ ◆ docs      decide           Which port does staging use?                 6m │
 │     [ 6: ★ 8443 ] [ 8080 ]                                                   │
 │ ──────────────────────────────────────────────────────────────────────────── │
+│ Usage  ✓ 5h on track · 5h 62% +12%/h ~97% at reset · 7d 31% +2%/h ~58%    1m │
+│ ──────────────────────────────────────────────────────────────────────────── │
 │ Sessions  4 · 3 working · 1 idle                                             │
 │ ▶ api       working    api-ab12   now: fix the failing unit test          1m │
 │ ▶ lane-a    working    web-ef56   now: reword the commit with the recor…  2m │
 │ ▶ docs      working    docs-cd34  now: write the install page             1m │
 │ ○ ops this  idle       ops-gh78   last: ✓ released board 0.41.0           8m │  store last
-│ ──────────────────────────────────────────────────────────────────────────── │
-│ Usage  ✓ 5h on track · 5h 62% +12%/h ~97% at reset · 7d 31% +2%/h ~58%    1m │
 │ 6: ★ 8443 · t: this session · h: keys · Esc: leave                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
@@ -578,15 +582,15 @@ Inline, Usage takes one row, and its age is the reading age.
 │     [ 6: open lane-b ]               │
 │ For you  nothing open                │
 │ ──────────────────────────────────── │
+│ Usage  ✓ 5h on track · 1m            │
+│ 5h 62% · +12%/h · ~97% at reset      │
+│ 7d 31% · +2%/h · ~58% at reset       │
+│ ──────────────────────────────────── │
 │ Sessions  4 · 1 needs you            │
 │ ◆ lane-b    needs you  web-ef56  40m │
 │ ▶ api       working    api-ab12   3m │
 │ ▶ docs      working    docs-cd34  1m │
 │ ○ ops this  idle       ops-gh78   8m │
-│ ──────────────────────────────────── │
-│ Usage  ✓ 5h on track · 1m            │
-│ 5h 62% · +12%/h · ~97% at reset      │
-│ 7d 31% · +2%/h · ~58% at reset       │
 │ 6: open · t · h: keys · Esc          │
 ╰──────────────────────────────────────╯
 ```
@@ -624,11 +628,11 @@ The buttons are native buttons and have no digit labels. The desktop app was not
 │     Reload the board plugin               │
 │     [ done ] · /board done 7              │
 │ ───────────────────────────────────────── │
-│ Sessions  reading…                        │
-│ ───────────────────────────────────────── │
 │ Usage  ✓ 5h on track · reading 1m old     │
 │ 5h 62% · +12%/h · ~97% at reset 2h        │
 │ 7d 31% · +2%/h · ~58% at reset 3d         │
+│ ───────────────────────────────────────── │
+│ Sessions  reading…                        │
 ╰───────────────────────────────────────────╯
 ```
 
@@ -640,10 +644,10 @@ The buttons are native buttons and have no digit labels. The desktop app was not
 │ Fix  ✓ nothing failed or blocked          │
 │ For you  nothing open                     │
 │ ───────────────────────────────────────── │
+│ Usage  ○ no reading yet                   │  no snapshot file and no reply
+│ ───────────────────────────────────────── │
 │ Sessions  1 · no other session            │  dim
 │ ○ ops this  idle       ops-gh78        8m │
-│ ───────────────────────────────────────── │
-│ Usage  ○ no reading yet                   │  no snapshot file and no reply
 │ limits show after the first reply         │
 ╰───────────────────────────────────────────╯
 ```
@@ -659,15 +663,15 @@ after`.
 │ Fix  ✓ nothing failed or blocked          │
 │ For you  nothing open                     │
 │ ───────────────────────────────────────── │
+│ Usage  ○ reading 31m old · no verdict     │  no reading for 30 minutes
+│ 5h 62% · 7d 31% at 13:34                  │
+│ ───────────────────────────────────────── │
 │ Sessions  4 · from the read of 2m ago     │  rows dim
 │ ▶ api       working    api-ab12        5m │
 │ ▶ docs      working    docs-cd34       3m │
 │ ▶ lane-a    working    web-ef56       14m │
 │ ○ ops this  idle       ops-gh78       10m │
 │ claude agents gave no list of sessions.   │  the reason, dim
-│ ───────────────────────────────────────── │
-│ Usage  ○ reading 31m old · no verdict     │  no reading for 30 minutes
-│ 5h 62% · 7d 31% at 13:34                  │
 ╰───────────────────────────────────────────╯
 ```
 
@@ -779,7 +783,7 @@ typed twin. The mouse is optional.
 - **The footer** shows the keys of the focused part, with `h` for the full list. At body 30 it keeps
   the keys and drops the labels. The board uses `h`, not `?` (handily-dr5989).
 - **Focus.** The engine draws it in reverse video. After `/board machine` the pane holds the
-  keyboard. Tab first reaches the first button or row of Fix, then For you, Sessions, Usage and the
+  keyboard. Tab first reaches the first button or row of Fix, then For you, Usage, Sessions and the
   footer. After a press, the focus stays on the pressed row, and the view does not scroll
   (handily-7vcozj).
 - **Mouse.**

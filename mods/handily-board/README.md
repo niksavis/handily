@@ -2105,7 +2105,8 @@ the block keeps the full counts.
 
 ### Usage
 
-The tab ends with a Usage block. Every board merges its own 5-hour and 7-day readings into the
+The Usage block comes after Fix and For you, above Sessions, so the verdict keeps its place near
+the top however many sessions run. Every board merges its own 5-hour and 7-day readings into the
 usage snapshot file, so an idle session still shows the readings of the sessions that work. The
 tab reads the file at most every 15 seconds while it draws. A capture from the tests, docked at 41
 columns:

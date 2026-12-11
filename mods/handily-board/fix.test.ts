@@ -278,5 +278,57 @@ describe('When the Fix block of the this machine tab holds more than 6 failures,
         expect(lines).toContain('[ +24 more · 24 passed again ]')
       },
     )
+
+    test(
+      `with 30 failures and 6 tall session cards the Usage head and its row stay in a 120 by 48 window, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        on('session.id', () => ({ value: 'own' }))
+        await startOn($, surface)
+        const now = seen.clock.now()
+        for (const name of ['lane-b', 'lane-c', 'lane-e']) {
+          const many = [
+            failed('tests', now, 20),
+            ...Array.from({ length: 9 }, (_, index) => passed('tests', now, index + 1)),
+          ]
+          seen.files.set(`${TEST_BOARDS_DIR}/${name}-id.json`, failuresFile(name, now, many))
+        }
+        for (const name of ['work-a', 'work-b', 'work-c', 'work-d', 'work-e', 'work-f']) {
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${name}-id.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              v: 1,
+              session: `${name}-id`,
+              name,
+              updated_at: now,
+              doing: { text: 'builds the store reader', at: now - MINUTE },
+              for_person: [],
+              state: 'waiting',
+              waits_on: 'gh run watch 18842',
+              failures: [],
+            }),
+          )
+        }
+        await fixLinesOf($, surface, seen)
+        const ui = await $.ui.mount({
+          plugin: PLUGIN,
+          surface,
+          component: 'Pane',
+          requestId: MACHINE,
+          props: { ...paneProps('dock', 120), scroll: { offset: 0, bodyRows: 46 } },
+        })
+        const lines = await screen(ui, 120)
+        await ui.unmount()
+        expect(lines.some((line) => line.endsWith('rows do not fit'))).toBe(true)
+        const usage = lines.findIndex((line) => line.startsWith('Usage'))
+        expect(lines.slice(usage, usage + 2)).toEqual([
+          'Usage  ○ no reading yet',
+          'limits show after the first reply',
+        ])
+        expect(usage + 2).toBeLessThanOrEqual(46)
+      },
+    )
   }
 })

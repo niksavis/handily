@@ -442,12 +442,20 @@ function sessionListings(seen: World): number {
 const RULE_41 = '─'.repeat(41)
 
 function noUsage(columns: number): string[] {
-  return ['─'.repeat(columns), 'Usage  ○ no reading yet', 'limits show after the first reply']
+  return ['Usage  ○ no reading yet', 'limits show after the first reply', '─'.repeat(columns)]
+}
+
+function withNoUsage(lines: readonly string[], columns: number): string[] {
+  const at = lines.findIndex((line) => line.startsWith('Sessions'))
+  if (at < 0) throw new Error('the expected lines hold no Sessions head')
+  return [...lines.slice(0, at), ...noUsage(columns), ...lines.slice(at)]
 }
 
 function beforeUsage(lines: readonly string[], columns: number): string[] {
-  expect(lines.slice(-3)).toEqual(noUsage(columns))
-  return lines.slice(0, -3)
+  const at = lines.findIndex((line) => line.startsWith('Usage'))
+  expect(lines.slice(at, at + 3)).toEqual(noUsage(columns))
+  expect(lines[at + 3]?.startsWith('Sessions')).toBe(true)
+  return [...lines.slice(0, at), ...lines.slice(at + 3)]
 }
 
 const MOCK_41 = [
@@ -512,14 +520,18 @@ describe(NO_SETTING_CRITERION, () => {
     test(`with no store option the tab names the option and lists no folder, on ${surface}`, async ($, on) => {
       const seen = world(on)
       await showMachine($, seen)
-      expect(await screenAt($, surface, 'dock', 41)).toEqual([
-        'Sessions',
-        'No store folder is set. Set the',
-        'handily-board option store in /config to',
-        'the folder that holds sessions/ and',
-        'asks/.',
-        ...noUsage(41),
-      ])
+      expect(await screenAt($, surface, 'dock', 41)).toEqual(
+        withNoUsage(
+          [
+            'Sessions',
+            'No store folder is set. Set the',
+            'handily-board option store in /config to',
+            'the folder that holds sessions/ and',
+            'asks/.',
+          ],
+          41,
+        ),
+      )
       expect(storeLists(seen)).toEqual([])
       expect(seen.reads).toEqual([SNAPSHOT])
       expectBoardsOnly(seen)
@@ -532,13 +544,17 @@ describe(NO_SETTING_CRITERION, () => {
     async ($, on) => {
       const seen = world(on, { files: [...FULL_STORE, boardFile('resting-board', {})] })
       await showMachine($, seen)
-      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
-        'Sessions',
-        'The handily-board option store in /config is not usable: it is a relative',
-        'path.',
-        'Set it to the absolute path of the folder that holds sessions/ and asks/.',
-        ...noUsage(76),
-      ])
+      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual(
+        withNoUsage(
+          [
+            'Sessions',
+            'The handily-board option store in /config is not usable: it is a relative',
+            'path.',
+            'Set it to the absolute path of the folder that holds sessions/ and asks/.',
+          ],
+          76,
+        ),
+      )
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
     },
@@ -590,12 +606,9 @@ describe(NO_SETTING_CRITERION, () => {
         files: [...FULL_STORE, boardFile('resting-board', {})],
       })
       await showMachine($, seen)
-      expect(await screenAt($, 'desktop', 'dock', 41)).toEqual([
-        'Sessions',
-        'The store is read only in a terminal',
-        'session.',
-        ...noUsage(41),
-      ])
+      expect(await screenAt($, 'desktop', 'dock', 41)).toEqual(
+        withNoUsage(['Sessions', 'The store is read only in a terminal', 'session.'], 41),
+      )
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
     },
@@ -611,7 +624,7 @@ describe(LIST_CRITERION, () => {
       const seen = world(on)
       await shownAfterRead($, seen)
       const lines = await screenAt($, surface, 'dock', 41)
-      expect(lines).toEqual([...MOCK_41, ...noUsage(41)])
+      expect(lines).toEqual(withNoUsage(MOCK_41, 41))
       expectAskOnce(lines, 'handily-s3yqhr')
     })
 
@@ -619,7 +632,7 @@ describe(LIST_CRITERION, () => {
       const seen = world(on)
       await shownAfterRead($, seen)
       const lines = await screenAt($, surface, 'inline', 76)
-      expect(lines).toEqual([...MOCK_76, ...noUsage(76)])
+      expect(lines).toEqual(withNoUsage(MOCK_76, 76))
       expectAskOnce(lines, 'handily-s3yqhr')
     })
   }
@@ -724,12 +737,12 @@ describe(LIST_CRITERION, () => {
         files: [sessionFile('ahead', -10 * MINUTE, { name: 'ahead', project: 'app' })],
       })
       await shownAfterRead($, seen)
-      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-        'Sessions  1 · 12s',
-        '? ahead  stale                         0s',
-        '  app · clock ahead',
-        ...noUsage(41),
-      ])
+      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+        withNoUsage(
+          ['Sessions  1 · 12s', '? ahead  stale                         0s', '  app · clock ahead'],
+          41,
+        ),
+      )
     },
   )
 
@@ -764,20 +777,28 @@ describe(LIST_CRITERION, () => {
     async ($, on) => {
       const seen = world(on, { files: [], folders: [] })
       await shownAfterRead($, seen)
-      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-        'Sessions',
-        'The store folder is missing:',
-        '~/work/.orch',
-        'Check the option store in /config.',
-        '  retry in 15s',
-        ...noUsage(41),
-      ])
-      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
-        'Sessions',
-        'The store folder is missing: ~/work/.orch',
-        'Check the option store in /config.  retry in 15s',
-        ...noUsage(76),
-      ])
+      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+        withNoUsage(
+          [
+            'Sessions',
+            'The store folder is missing:',
+            '~/work/.orch',
+            'Check the option store in /config.',
+            '  retry in 15s',
+          ],
+          41,
+        ),
+      )
+      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual(
+        withNoUsage(
+          [
+            'Sessions',
+            'The store folder is missing: ~/work/.orch',
+            'Check the option store in /config.  retry in 15s',
+          ],
+          76,
+        ),
+      )
       expect(seen.lists).toContain('/home/person/work/.orch/sessions')
     },
   )
@@ -788,17 +809,18 @@ describe(LIST_CRITERION, () => {
     async ($, on) => {
       const seen = world(on, { files: [] })
       await shownAfterRead($, seen)
-      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-        'Sessions  0 · 12s',
-        'No session has written to the store.',
-        'No ask is open.',
-        ...noUsage(41),
-      ])
-      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
-        'Sessions  0 · read 12s ago',
-        'No session has written to the store. No ask is open.',
-        ...noUsage(76),
-      ])
+      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+        withNoUsage(
+          ['Sessions  0 · 12s', 'No session has written to the store.', 'No ask is open.'],
+          41,
+        ),
+      )
+      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual(
+        withNoUsage(
+          ['Sessions  0 · read 12s ago', 'No session has written to the store. No ask is open.'],
+          76,
+        ),
+      )
     },
   )
 
@@ -811,17 +833,21 @@ describe(LIST_CRITERION, () => {
       seen.listDenial = 'EACCES: permission denied'
       await seen.clock.advance(2 * MINUTE)
       const ui = await mountTab($, 'terminal', 'dock', 41)
-      expect(await screen(ui, 41)).toEqual([
-        'Sessions  1 · 2m',
-        'The store was not read: permission',
-        'denied. The debug log names the file.',
-        '  retry in 15s',
-        'Showing the read of 2m ago.',
-        '◆ api-login  needs you                 4m',
-        '  api · claude',
-        '  waits on: owner go for the 0.24.0 rele…',
-        ...noUsage(41),
-      ])
+      expect(await screen(ui, 41)).toEqual(
+        withNoUsage(
+          [
+            'Sessions  1 · 2m',
+            'The store was not read: permission',
+            'denied. The debug log names the file.',
+            '  retry in 15s',
+            'Showing the read of 2m ago.',
+            '◆ api-login  needs you                 4m',
+            '  api · claude',
+            '  waits on: owner go for the 0.24.0 rele…',
+          ],
+          41,
+        ),
+      )
       const head = drawnOf(await ui.find({ key: 'card:session:api-login:head' }))
       expect(head?.children[0]?.props.dimColor).toBe(true)
       expect(head?.children.map((part) => part.props.color)).not.toContain('warning')
@@ -834,13 +860,17 @@ describe(LIST_CRITERION, () => {
     const seen = world(on)
     seen.listDenial = 'EACCES: permission denied'
     await shownAfterRead($, seen)
-    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-      'Sessions',
-      'The store was not read: permission',
-      'denied. The debug log names the file.',
-      '  retry in 15s',
-      ...noUsage(41),
-    ])
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+      withNoUsage(
+        [
+          'Sessions',
+          'The store was not read: permission',
+          'denied. The debug log names the file.',
+          '  retry in 15s',
+        ],
+        41,
+      ),
+    )
   })
 
   test(
@@ -864,7 +894,7 @@ describe(LIST_CRITERION, () => {
       expect(read).not.toContain(`${STORE}/sessions/s204.json`)
       expect(read).toContain(`${STORE}/sessions/s000.json`)
       const lines = await screenAt($, 'terminal', 'dock', 41)
-      expect(lines[0]).toBe('Sessions  200 · 12s')
+      expect(lines[3]).toBe('Sessions  200 · 12s')
       expect(beforeUsage(lines, 41).slice(-2)).toEqual([
         '5 files over the limit of 200 not read',
         '3 ask files over the limit of 50 not read',
@@ -901,17 +931,21 @@ describe(LIST_CRITERION, () => {
       const ui = await mountTab($, 'terminal', 'inline', 76)
       const shown = await screen(ui, 76)
       expectAskOnce(shown, 'handily-open1')
-      expect(shown).toEqual([
-        'For you  ◆ 1 open',
-        '◆ decide  handily-open1                                                  23h',
-        '  Merge it?',
-        '  answer in the Orchestrator window',
-        'Sessions  0 · read 12s ago',
-        '? old ask    handily-cd34    Merge the lane? (open, not counted)          2d',
-        '✓ approved   handily-s3yqhr  Release handily-board 0.24.0?                3m',
-        '○ withdrawn  handily-ab12    Which region should the probe use?          40m',
-        ...noUsage(76),
-      ])
+      expect(shown).toEqual(
+        withNoUsage(
+          [
+            'For you  ◆ 1 open',
+            '◆ decide  handily-open1                                                  23h',
+            '  Merge it?',
+            '  answer in the Orchestrator window',
+            'Sessions  0 · read 12s ago',
+            '? old ask    handily-cd34    Merge the lane? (open, not counted)          2d',
+            '✓ approved   handily-s3yqhr  Release handily-board 0.24.0?                3m',
+            '○ withdrawn  handily-ab12    Which region should the probe use?          40m',
+          ],
+          76,
+        ),
+      )
       const approved = drawnOf(await ui.find({ key: 'card:ask:handily-s3yqhr:head' }))
       expect(approved?.children.map((part) => part.props.color ?? 'dim')).toEqual([
         'success',
@@ -946,13 +980,17 @@ describe(LIST_CRITERION, () => {
           ],
         })
         await shownAfterRead($, seen)
-        expect(await screenAt($, surface, 'dock', 41)).toEqual([
-          'Sessions  1 · 12s',
-          '▶ lane\\u0000a1  working                4m',
-          '  handily · claude',
-          '  ▸ Ship\\u2066 it\\u001b[31m',
-          ...noUsage(41),
-        ])
+        expect(await screenAt($, surface, 'dock', 41)).toEqual(
+          withNoUsage(
+            [
+              'Sessions  1 · 12s',
+              '▶ lane\\u0000a1  working                4m',
+              '  handily · claude',
+              '  ▸ Ship\\u2066 it\\u001b[31m',
+            ],
+            41,
+          ),
+        )
       },
     )
   }
@@ -970,7 +1008,7 @@ describe(LIST_CRITERION, () => {
       })
       await shownAfterRead($, seen)
       const lines = await screenAt($, 'terminal', 'dock', 41)
-      expect(lines[1]).toBe('▶ dev  this  working                   1m')
+      expect(lines[4]).toBe('▶ dev  this  working                   1m')
       expect(lines).toContain('  new.json: v is 2; this board reads v 1')
       expect(lines).toContain('  old.json: v is missing; this board rea…')
       expect(seen.logs).toContain(
@@ -1033,13 +1071,17 @@ describe(DEAD_CRITERION, () => {
         ],
       })
       await shownAfterRead($, seen)
-      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
-        'Sessions  3 · 2 dead · read 12s ago',
-        '■ gone    dead     process gone                                           1m',
-        '■ reused  dead     process gone                                           1m',
-        '▶ alive   working                                                         1m',
-        ...noUsage(76),
-      ])
+      expect(await screenAt($, 'terminal', 'inline', 76)).toEqual(
+        withNoUsage(
+          [
+            'Sessions  3 · 2 dead · read 12s ago',
+            '■ gone    dead     process gone                                           1m',
+            '■ reused  dead     process gone                                           1m',
+            '▶ alive   working                                                         1m',
+          ],
+          76,
+        ),
+      )
     },
   )
 
@@ -1060,15 +1102,19 @@ describe(DEAD_CRITERION, () => {
       })
       seen.hasProc = false
       await shownAfterRead($, seen)
-      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-        'Sessions  2 · 1 needs you · 12s',
-        'No process check on this system; a',
-        'session that ended shows as stale.',
-        '◆ gone  needs you                      1m',
-        RULE_41,
-        '▶ reused  working                      1m',
-        ...noUsage(41),
-      ])
+      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+        withNoUsage(
+          [
+            'Sessions  2 · 1 needs you · 12s',
+            'No process check on this system; a',
+            'session that ended shows as stale.',
+            '◆ gone  needs you                      1m',
+            RULE_41,
+            '▶ reused  working                      1m',
+          ],
+          41,
+        ),
+      )
       expect(seen.reads.filter((path) => /^\/proc\/\d+/.test(path))).toEqual([])
     },
   )
@@ -1260,21 +1306,25 @@ describe(BAD_FILE_CRITERION, () => {
           ],
         })
         await shownAfterRead($, seen)
-        expect(await screenAt($, surface, 'dock', 41)).toEqual([
-          'Sessions  1 · 12s',
-          '▶ dev  this  working                   1m',
-          '  development · claude',
-          '  ▸ builds the work overview',
-          '  next: rehearsal 7c after 16:20',
-          RULE_41,
-          '■ 4 files not read; the debug log has',
-          '  each reason',
-          '  9c0d1e2f.json: id is not the file name',
-          '  a1b2c3d4.json: not JSON',
-          '  e5f6a7b8.json: over 16 KiB',
-          '  handily-zz99.json: record is not the f…',
-          ...noUsage(41),
-        ])
+        expect(await screenAt($, surface, 'dock', 41)).toEqual(
+          withNoUsage(
+            [
+              'Sessions  1 · 12s',
+              '▶ dev  this  working                   1m',
+              '  development · claude',
+              '  ▸ builds the work overview',
+              '  next: rehearsal 7c after 16:20',
+              RULE_41,
+              '■ 4 files not read; the debug log has',
+              '  each reason',
+              '  9c0d1e2f.json: id is not the file name',
+              '  a1b2c3d4.json: not JSON',
+              '  e5f6a7b8.json: over 16 KiB',
+              '  handily-zz99.json: record is not the f…',
+            ],
+            41,
+          ),
+        )
         expect(beforeUsage(await screenAt($, surface, 'inline', 76), 76).at(-1)).toBe(
           '■ 4 files not read: 9c0d1e2f.json id is not the file name · a1b2c3d4.json n…',
         )
@@ -1443,6 +1493,9 @@ describe(WIDTH_CRITERION, () => {
         '  Release handily-board ',
         '  options: go | not now',
         '  answer in the Orchestr',
+        'Usage  ○ no reading yet',
+        'limits show after the fi',
+        '─'.repeat(24),
         'Sessions  63 · 2 need yo',
         '◆ api-login  needs you  ',
         '◆ lane-c7    needs you  ',
@@ -1452,9 +1505,6 @@ describe(WIDTH_CRITERION, () => {
         '    next: rehearsal 7c a',
         '▶ w0         working    ',
         '[ +57 more · 3 working ·',
-        '─'.repeat(24),
-        'Usage  ○ no reading yet',
-        'limits show after the fi',
       ])
       expect(drawnOf(await ui.find({ key: 'machine:more' }))?.text).toBe(
         '[ +57 more · 3 working · 9 quiet · 45 stale ]',
@@ -1522,7 +1572,7 @@ describe('With glyphs nerd the this machine tab swaps each signal mark one for o
       on('config.list', () => ({ value: [NERD_ROW] }))
       await shownAfterRead($, seen)
       const drawn = await screenAt($, surface, 'dock', 41)
-      const mock = [...MOCK_41, ...noUsage(41)]
+      const mock = withNoUsage(MOCK_41, 41)
       expect(drawn).toEqual(surface === 'terminal' ? mock.map(nerdSwapped) : mock)
       expect(drawn.map(displayWidth)).toEqual(mock.map(displayWidth))
     })
@@ -1629,16 +1679,20 @@ describe('When steerly reports a session that waits for the person, the this mac
         files: [...FULL_STORE, boardFile('resting-board', {})],
       })
       await showMachine($, seen)
-      expect(await screenAt($, surface, 'dock', 41)).toEqual([
-        'Sessions  2 · 1 needs you · 0s',
-        '◆ lane-c  needs you                    2m',
-        '  handily · claude',
-        '  waits on: input needed',
-        RULE_41,
-        '? codex  may wait                      5m',
-        '  codex',
-        ...noUsage(41),
-      ])
+      expect(await screenAt($, surface, 'dock', 41)).toEqual(
+        withNoUsage(
+          [
+            'Sessions  2 · 1 needs you · 0s',
+            '◆ lane-c  needs you                    2m',
+            '  handily · claude',
+            '  waits on: input needed',
+            RULE_41,
+            '? codex  may wait                      5m',
+            '  codex',
+          ],
+          41,
+        ),
+      )
       expect(seen.runs).toEqual([NEEDS_ARGV])
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
@@ -1687,31 +1741,25 @@ describe('When steerly is missing or too old, the tab shows its store rows as be
       needs: { deny: 'ENOENT: Executable not found in $PATH: "steerly"' },
     })
     await shownAfterRead($, seen)
-    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-      ...MOCK_41,
-      'steerly is not installed.',
-      ...noUsage(41),
-    ])
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+      withNoUsage([...MOCK_41, 'steerly is not installed.'], 41),
+    )
   })
 
   test('a steerly with no --json adds one line under the store rows', WITH_STORE, async ($, on) => {
     const seen = world(on, { needs: { stdout: '', exitCode: 2 } })
     await shownAfterRead($, seen)
-    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-      ...MOCK_41,
-      'steerly is too old for this board.',
-      ...noUsage(41),
-    ])
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+      withNoUsage([...MOCK_41, 'steerly is too old for this board.'], 41),
+    )
   })
 
   test('a tool that steerly could not read is named in one line', WITH_STORE, async ($, on) => {
     const seen = world(on, { needs: needsOf([], ['codex: no session folder.']) })
     await shownAfterRead($, seen)
-    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual([
-      ...MOCK_41,
-      'steerly: codex: no session folder.',
-      ...noUsage(41),
-    ])
+    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+      withNoUsage([...MOCK_41, 'steerly: codex: no session folder.'], 41),
+    )
   })
 })
 
@@ -1787,37 +1835,41 @@ describe('When the store, claude agents and the shared board files list one sess
           ]),
         })
         const lines = await liveScreen($, seen, surface)
-        expect(lines.slice(lines.findIndex((line) => line.startsWith('Sessions')))).toEqual([
-          'Sessions  7 · 1 needs you · 1 dead · 14s',
-          '◆ api-login  needs you                 2m',
-          '  api · claude',
-          '  waits on: owner go for the 0.24.0 rele…',
-          '─────────────────────────────────────────',
-          '■ old-lane  dead                      25m',
-          '  handily · claude · process gone',
-          '  ▸ runs npm run check · 25m old',
-          '─────────────────────────────────────────',
-          '◷ docs-pass  waiting                  14s',
-          '  docs · claude',
-          '  on: gh run watch 18842',
-          '  ▸ reviewed the README · 40m old',
-          '─────────────────────────────────────────',
-          '▶ dev  this  working                   1m',
-          '  development · claude',
-          '  ▸ builds the work overview',
-          '  next: rehearsal 7c after 16:20',
-          '─────────────────────────────────────────',
-          '▶ lane-b  working                      4m',
-          '  handily · codex',
-          '  ▸ writes the store reader',
-          '─────────────────────────────────────────',
-          '○ f00dfeed  idle                        ?',
-          '  claude',
-          '─────────────────────────────────────────',
-          '? scout  stale                         3h',
-          '  app · claude · last write 3h ago',
-          ...noUsage(41),
-        ])
+        expect(lines.slice(lines.findIndex((line) => line.startsWith('Sessions')) - 3)).toEqual(
+          withNoUsage(
+            [
+              'Sessions  7 · 1 needs you · 1 dead · 14s',
+              '◆ api-login  needs you                 2m',
+              '  api · claude',
+              '  waits on: owner go for the 0.24.0 rele…',
+              '─────────────────────────────────────────',
+              '■ old-lane  dead                      25m',
+              '  handily · claude · process gone',
+              '  ▸ runs npm run check · 25m old',
+              '─────────────────────────────────────────',
+              '◷ docs-pass  waiting                  14s',
+              '  docs · claude',
+              '  on: gh run watch 18842',
+              '  ▸ reviewed the README · 40m old',
+              '─────────────────────────────────────────',
+              '▶ dev  this  working                   1m',
+              '  development · claude',
+              '  ▸ builds the work overview',
+              '  next: rehearsal 7c after 16:20',
+              '─────────────────────────────────────────',
+              '▶ lane-b  working                      4m',
+              '  handily · codex',
+              '  ▸ writes the store reader',
+              '─────────────────────────────────────────',
+              '○ f00dfeed  idle                        ?',
+              '  claude',
+              '─────────────────────────────────────────',
+              '? scout  stale                         3h',
+              '  app · claude · last write 3h ago',
+            ],
+            41,
+          ),
+        )
       },
     )
   }
@@ -1919,7 +1971,14 @@ const WEEK = {
 
 function usageLines(lines: readonly string[]): string[] {
   const at = lines.findIndex((line) => line.startsWith('Usage'))
-  return at < 0 ? [] : lines.slice(at, at + 3)
+  if (at < 0) return []
+  const end = lines.findIndex((line, index) => index > at && line.startsWith('─'))
+  return lines.slice(at, end < 0 ? undefined : end)
+}
+
+function withoutUsage(lines: readonly string[]): string[] {
+  const at = lines.findIndex((line) => line.startsWith('Usage'))
+  return [...lines.slice(0, at), ...lines.slice(at + usageLines(lines).length)]
 }
 
 describe('When the usage snapshot file holds readings of the last 30 minutes, the Usage block shows the 5h and 7d used percent, burn and projection with the reading age', () => {
@@ -2133,8 +2192,8 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
         const short = roomy.length - 1
         const lines = await screenAt($, surface, 'dock', 41, short)
         expect(lines).toHaveLength(short)
-        expect(lines.slice(0, -2)).toEqual(roomy.slice(0, -3))
-        expect(lines.slice(lines.findIndex((line) => line.startsWith('Usage')))).toEqual([
+        expect(withoutUsage(lines)).toEqual(withoutUsage(roomy))
+        expect(usageLines(lines)).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '[ 5h 70% · 7d 31% ]',
         ])
@@ -2143,7 +2202,7 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
         await ui.unmount()
         await seen.clock.settle()
         const open = await screenAt($, surface, 'dock', 41, short)
-        expect(open.slice(open.findIndex((line) => line.startsWith('Usage')))).toEqual([
+        expect(usageLines(open)).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '5h 70% · +12%/h · ~97% at reset 2h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
@@ -2154,7 +2213,7 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
         await again.unmount()
         await seen.clock.settle()
         const shut = await screenAt($, surface, 'dock', 41, short)
-        expect(shut.slice(shut.findIndex((line) => line.startsWith('Usage')))).toEqual([
+        expect(usageLines(shut)).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '[ 5h 70% · 7d 31% ]',
         ])
@@ -2171,7 +2230,7 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
         const lines = await screen(ui, 41)
         expect(await ui.find({ key: 'usage:more' })).toBeUndefined()
         await ui.unmount()
-        expect(lines.slice(lines.findIndex((line) => line.startsWith('Usage')))).toEqual([
+        expect(usageLines(lines)).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '5h 70% · +12%/h · ~97% at reset 2h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
@@ -2204,6 +2263,31 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
           'Usage  ✓ 5h on track · 5h 70% +12%/h ~97% · 7d 31% +0.3%/h ~54% · 1m',
         ])
         expect(lines.filter((line) => line.startsWith('5h '))).toEqual([])
+      },
+    )
+  }
+})
+
+describe('When the this machine tab is drawn at 120 columns and 46 body rows with 2 failures, 5 session cards and a usage snapshot, the Usage head and its rows are in the drawn lines', () => {
+  for (const surface of SURFACES) {
+    test(
+      `the Usage block comes before the Sessions head, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        await liveScreen($, seen, surface)
+        const lines = await screenAt($, surface, 'dock', 120, 46)
+        const usage = lines.findIndex((line) => line.startsWith('Usage'))
+        const sessions = lines.findIndex((line) => line.startsWith('Sessions'))
+        expect(lines.slice(usage, usage + 3)).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+        expect(usage).toBeGreaterThanOrEqual(0)
+        expect(lines[usage + 3]).toBe('─'.repeat(120))
+        expect(usage + 3).toBeLessThan(sessions)
+        expect(usage + 3).toBeLessThanOrEqual(46)
       },
     )
   }

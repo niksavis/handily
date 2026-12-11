@@ -1254,6 +1254,7 @@ export function drawMachine(
   const draw = (isUsageFolded: boolean) => [
     ...fixBlock(elements, fix, waits, others, now, layout.columns),
     ...forYou,
+    ...(usage === undefined ? [] : usageBlock(elements, usage, layout, isUsageFolded)),
     ...bodyOf(elements, withoutOpenAsks(view), now),
     ...rowLines(elements, needs.rows, layout),
     ...(needs.note === null
@@ -1266,7 +1267,6 @@ export function drawMachine(
             layout.columns,
           ),
         ]),
-    ...(usage === undefined ? [] : usageBlock(elements, usage, layout, isUsageFolded)),
   ]
   const whole = draw(false)
   const { bodyRows } = elements
@@ -1364,13 +1364,13 @@ function usageBlock(
       : displayWidth(`${USAGE_HEAD}${USAGE_GAP}${look.mark} ${usage.inline}`)
   if (layout.isRow && usage.inline !== undefined && inlineWidth <= columns) {
     return [
-      rule(elements, 'usage-rule', columns),
       usageLine(elements, usage, usage.inline, columns),
+      rule(elements, 'usage-rule', columns),
     ]
   }
   return [
-    rule(elements, 'usage-rule', columns),
     usageLine(elements, usage, usage.head, columns),
     ...usageRows(elements, usage, columns, isFolded),
+    rule(elements, 'usage-rule', columns),
   ]
 }
