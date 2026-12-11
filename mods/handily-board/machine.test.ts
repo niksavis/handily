@@ -183,9 +183,7 @@ const SNAPSHOT = '/home/person/.local/state/basicly/usage-snapshots/handily-boar
 
 function expectBoardsOnly(seen: World): void {
   expect(seen.lists.filter((path) => path === BOARDS).length).toBeLessThanOrEqual(1)
-  expect(seen.reads.filter((path) => !path.startsWith(`${BOARDS}/`) && path !== SNAPSHOT)).toEqual(
-    [],
-  )
+  expect(seen.reads.filter((path) => !path.startsWith(`${BOARDS}/`))).toEqual([SNAPSHOT])
 }
 
 function storeLists(seen: World): string[] {
