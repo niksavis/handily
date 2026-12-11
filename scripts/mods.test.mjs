@@ -269,6 +269,26 @@ for (const [task, result] of [
   })
 }
 
+const newModRepo = makeRepoWithUntypedMod()
+after(() => rmSync(newModRepo, { recursive: true, force: true }))
+const newModResult = spawnSync(
+  process.execPath,
+  [join(newModRepo, 'scripts', 'mods.mjs'), 'types'],
+  {
+    cwd: newModRepo,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: headlessClaude },
+  },
+)
+
+test('types fails by name with the interactive command when a headless run lays no types for a new mod', () => {
+  assert.equal(newModResult.status, 1, newModResult.stdout + newModResult.stderr)
+  const failures = newModResult.stderr.split('\n').filter((line) => line.startsWith('FAIL '))
+  assert.deepEqual(failures, [
+    'FAIL untyped: Claude Code wrote no types; load the mod once in an interactive session: claude --plugin-dir mods/untyped',
+  ])
+})
+
 const unlistedRepo = makeRepoWithUnlaidContract({ listsDependency: false })
 const unlistedResult = runMods(unlistedRepo, 'types', headlessClaude)
 
