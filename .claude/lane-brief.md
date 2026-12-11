@@ -14,11 +14,12 @@ merges. You do not merge to main, push, or write to the tracker or the ledger.
    description. Stay inside the scope. `npm run marketplace` generates the marketplace file, and
    you may commit its output.
 4. Read docs/design.md, docs/mocks.md (your mod's section: its texts are the spec),
-   .claude/CLAUDE.md, AGENTS.md, .claude/rules/mod-authoring.md, and mods/workitems/README.md
-   with mods/workitems/types/index.d.ts for the provider contract.
-5. Load the `plugin-authoring` skill before mod code. The generated
-   `.claude-plugin/types/claude-code/index.d.ts` is the API authority: grep it. Write mods in
-   `mods/<name>/`, not in the skill's session folder.
+   .claude/CLAUDE.md, AGENTS.md, .claude/rules/mod-authoring.md, and
+   mods/handily-workitems/README.md with mods/handily-workitems/types/index.d.ts for the
+   provider contract.
+5. Load the `plugin-authoring` skill before mod code, with `tools.Skill` in a REPL script or
+   with the Skill tool. The generated `.claude-plugin/types/claude-code/index.d.ts` is the API
+   authority: grep it. Write mods in `mods/<name>/`, not in the skill's session folder.
 
 ## Rules and traps
 
