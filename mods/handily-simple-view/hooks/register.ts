@@ -305,7 +305,7 @@ async function remember(
   facts: Omit<CallFacts, 'seq' | 'generation'>,
 ): Promise<void> {
   const turn = memory.counting.then(() => keepCount($, memory, facts))
-  memory.counting = turn
+  memory.counting = turn.catch(() => undefined)
   await turn
 }
 

@@ -98,6 +98,7 @@ type World = {
   delayMs: number
   isRootRefused: boolean
   isCallWriteRefused: boolean
+  callWritesToRefuse: number
   isModeReadRefused: boolean
   groups: boolean[]
   copies: string[]
@@ -186,6 +187,7 @@ function engineBeneath(on: On): World {
     delayMs: 0,
     isRootRefused: false,
     isCallWriteRefused: false,
+    callWritesToRefuse: 0,
     isModeReadRefused: false,
     groups: [],
     copies: [],
@@ -244,11 +246,16 @@ function engineBeneath(on: On): World {
   on('session.root', () =>
     world.isRootRefused ? { deny: 'the fake root is unavailable' } : { value: ROOT },
   )
-  on('state.set', (_$, e, next) =>
-    world.isCallWriteRefused && e.plugin === 'handily-simple-view' && e.key === 'calls'
+  on('state.set', (_$, e, next) => {
+    const isCallWrite = e.plugin === 'handily-simple-view' && e.key === 'calls'
+    if (isCallWrite && world.callWritesToRefuse > 0) {
+      world.callWritesToRefuse -= 1
+      return { deny: 'the fake state refuses the write' }
+    }
+    return world.isCallWriteRefused && isCallWrite
       ? { deny: 'the fake state refuses the write' }
-      : next(e),
-  )
+      : next(e)
+  })
   on('state.get', (_$, e, next) => {
     if (e.plugin === 'handily-simple-view' && e.key === 'timing') world.timingReads += 1
     return world.isModeReadRefused && e.plugin === 'handily-simple-view' && e.key === 'mode'
@@ -4882,6 +4889,24 @@ describe('/simple show', () => {
       true,
     )
     expect(world.shown.filter((line) => line.includes('/simple show misses'))).toEqual([])
+  })
+
+  viewTest('a count update that fails does not stall the updates after it', async (world, $) => {
+    world.callWritesToRefuse = 1
+    const pending = Array.from({ length: 4 }, (_, index) =>
+      $.tool.call({ tool: 'Bash', command: `echo ${String(index)}` }),
+    )
+    await world.clock.settle()
+    await Promise.all(pending)
+    const range = '/simple show takes a call number from 1 to 4, where 1 is the last tool call.'
+    expect(await commandText($, 'show')).toBe(range)
+    const shown = await Promise.all(
+      [1, 2, 3, 4].map((back) => commandText($, `show ${String(back)}`)),
+    )
+    expect(shown.filter((text) => text.startsWith('No call'))).toHaveLength(1)
+    expect(shown.filter((text) => text.includes('"command": "echo'))).toHaveLength(3)
+    await runBash(world, $, { command: 'echo after' })
+    expect(await commandText($, 'show 1')).toContain('"command": "echo after"')
   })
 
   viewTest('counts every call of 8 calls that run at the same time', async (world, $) => {
