@@ -12,6 +12,7 @@
   "handily-board/fix.test.ts": 935,
   "handily-board/history.test.ts": 1729,
   "handily-board/limit-proof.test.ts": 2,
+  "handily-board/live.test.ts": 3,
   "handily-board/machine-for-you.test.ts": 563,
   "handily-board/machine.test.ts": 9088,
   "handily-board/parity.test.ts": 47780,
