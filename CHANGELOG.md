@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.70.2 - 2026-12-11
+
+The Usage block of the this machine tab comes before Sessions, so the 5-hour verdict stays in view.
+
+### Changed
+
+- **The Usage block of the this machine tab comes before Sessions.** The person reads the 5-hour
+  verdict to pace the day, so it keeps a fixed place under Fix and For you. Before, many session
+  cards pushed a last Usage block out of a 120 by 48 window. (handily-q9twxj)
+
 ## handily-board 0.70.1 - 2026-12-11
 
 The Fix block shows at most 6 failures, so the Usage block stays in the pane.
