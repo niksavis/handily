@@ -2090,6 +2090,19 @@ is right. A read counts as whole when it does not fail, its output is not cut, a
 200 sessions; any other read starts the count again. This session and the sessions of other
 vendors never show `unsure`.
 
+### Fix
+
+The tab starts with a Fix block when a commit, a push, a CI watch or a test run failed in this
+session or in another board of this machine, or when a session waits for you. A blocked session
+shows with what it waits for and its open button. Each failure shows its session, kind and age.
+A failure of another session adds the line `the command stays in <name>`. A failure that passed
+again shows dim for one hour.
+
+Fix shows at most 6 failures: failed ones first, then those that passed again, newest first. A
+button holds the rest with its counts, such as `[ +2 more · 2 passed again ]`. A press shows
+every failure and a `[ hide ]` button. The cap never hides a blocked session, and the head of
+the block keeps the full counts.
+
 ### Usage
 
 The tab ends with a Usage block. Every board merges its own 5-hour and 7-day readings into the

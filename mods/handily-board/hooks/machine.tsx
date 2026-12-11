@@ -1116,6 +1116,28 @@ export function drawMachineGlance(
 
 export type OtherFailures = { name: string; failures: readonly FailureEntry[] }
 
+const FIX_SHOWN = 6
+const FIX_FOLD_KEY = 'fix:more'
+
+type FixItem = { entry: FailureEntry; name: string | null; key: string }
+
+function fixOrder(a: FixItem, b: FixItem): number {
+  const isFailedA = a.entry.passedAt === null
+  const isFailedB = b.entry.passedAt === null
+  if (isFailedA !== isFailedB) return isFailedA ? -1 : 1
+  return (b.entry.passedAt ?? b.entry.at) - (a.entry.passedAt ?? a.entry.at)
+}
+
+function fixMoreText(hidden: readonly FixItem[]): string {
+  const failedCount = hidden.filter((item) => item.entry.passedAt === null).length
+  const passedCount = hidden.length - failedCount
+  return [
+    `+${String(hidden.length)} more`,
+    ...(failedCount > 0 ? [`${String(failedCount)} failed`] : []),
+    ...(passedCount > 0 ? [`${String(passedCount)} passed again`] : []),
+  ].join(SEPARATOR)
+}
+
 function fixBlock(
   elements: MachineElements,
   fix: readonly FailureEntry[],
@@ -1145,27 +1167,58 @@ function fixBlock(
       ],
       columns,
     )
-  const otherLines = others.flatMap((other, at) => {
-    const name = escaped(other.name)
-    return fixLines(other.failures, now, marks, name).flatMap((one, index) => [
-      line(`fix:${String(at)}:${String(index)}`, one),
-      ...(one.isPassed
+  const items: FixItem[] = [
+    ...fix.map((entry, index) => ({ entry, name: null, key: `fix:${String(index)}` })),
+    ...others.flatMap((other, at) =>
+      other.failures.map((entry, index) => ({
+        entry,
+        name: escaped(other.name),
+        key: `fix:${String(at)}:${String(index)}`,
+      })),
+    ),
+  ].sort(fixOrder)
+  const isOpen = elements.expanded.has(FIX_FOLD_KEY)
+  const shown = isOpen ? items : items.slice(0, FIX_SHOWN)
+  const hidden = items.slice(FIX_SHOWN)
+  const itemLines = shown.flatMap((item) => {
+    const one = fixLines([item.entry], now, marks, item.name ?? undefined)[0]
+    if (one === undefined) return []
+    return [
+      line(item.key, one),
+      ...(item.name === null || one.isPassed
         ? []
         : [
             lineOf(
               elements,
-              `fix:${String(at)}:${String(index)}:stays`,
-              [{ text: `  the command stays in ${name}`, dimColor: true }],
+              `${item.key}:stays`,
+              [{ text: `  the command stays in ${item.name}`, dimColor: true }],
               columns,
             ),
           ]),
-    ])
+    ]
   })
+  const more =
+    hidden.length === 0
+      ? []
+      : [
+          elements.Box({
+            key: `${FIX_FOLD_KEY}:box`,
+            children: [
+              elements.Button({
+                key: FIX_FOLD_KEY,
+                label: fitted(isOpen ? 'hide' : fixMoreText(hidden), Math.max(columns - 4, 1)),
+                onPress: () => {
+                  elements.toggle(FIX_FOLD_KEY)
+                },
+              }),
+            ],
+          }),
+        ]
   return [
     lineOf(elements, 'fix', [{ text: 'Fix', bold: true }, ...blocked, ...failed], columns),
     ...waits,
-    ...fixLines(fix, now, marks).map((one, index) => line(`fix:${String(index)}`, one)),
-    ...otherLines,
+    ...itemLines,
+    ...more,
   ]
 }
 
