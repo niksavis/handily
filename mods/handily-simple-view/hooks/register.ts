@@ -53,6 +53,7 @@ import {
   READING_TOOLS,
   filePathTarget,
   readingCount,
+  readingView,
   readingTarget,
   streamingTarget,
 } from './reading'
@@ -758,7 +759,21 @@ async function readingUse(
   const root = (await rootOf($, props.tool_use_id)) ?? ''
   const target = readingTarget(props.tool, props.input, props.output, root)
   if (target === null) return null
-  return readingRow(look, props.tool, target, count)
+  const view = readingView(props.tool, props.input, props.output, root)
+  if (view === null) return readingRow(look, props.tool, target, count)
+  const output: CallOutput = { text: view.text, lines: view.lines, savedTo: null }
+  const viewed: ViewedCall = {
+    toolUseId: props.tool_use_id,
+    head: headOf(props.tool, count, null),
+    label: target.join('  '),
+    command: null,
+    output,
+    isErrored: false,
+    isRunning: false,
+    source: view.source,
+  }
+  const buttons = await buttonsFor($, draw, viewed, output)
+  return withHint($, draw, props.tool_use_id, readingRow(look, props.tool, target, count, buttons))
 }
 
 function genericState(props: RenderPropsOf['ToolUse']): GenericState {

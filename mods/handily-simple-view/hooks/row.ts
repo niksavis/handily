@@ -404,12 +404,23 @@ export function readingRow(
   tool: string,
   target: readonly string[],
   count: string | null,
+  buttons: RowButtons | null = null,
 ): RenderElement {
-  return line(look, 'row', count === null ? 'subtle' : 'success', [
-    { text: tool },
-    ...target.map((text) => ({ text, style: { wrap: 'truncate-end' as const }, canShrink: true })),
-    { text: count ?? PENDING_TEXT, style: { dimColor: true } },
-  ])
+  return line(
+    look,
+    'row',
+    count === null ? 'subtle' : 'success',
+    [
+      { text: tool },
+      ...target.map((text) => ({
+        text,
+        style: { wrap: 'truncate-end' as const },
+        canShrink: true,
+      })),
+      { text: count ?? PENDING_TEXT, style: { dimColor: true } },
+    ],
+    rowButtons(look, buttons),
+  )
 }
 
 function keptTargetCells(target: readonly string[]): Cell[] {

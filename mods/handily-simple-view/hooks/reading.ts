@@ -1,4 +1,5 @@
 import { isRecord, shownPath } from './output'
+import { isJsonText, isMarkdownPath, type KindSource } from './kinds'
 import { shownText } from './shown'
 
 export const READING_TOOLS: ReadonlySet<string> = new Set(['Read', 'Grep', 'Glob'])
@@ -109,4 +110,74 @@ export function readingTarget(
   }
   const target = streamingTarget(tool, input, root)
   return target === null || target.length === 0 ? null : target
+}
+
+export type ReadingView = { lines: string[]; text: string; source: KindSource }
+
+function numberedLines(lines: readonly string[], startLine: number): string[] {
+  const width = String(startLine + lines.length - 1).length
+  return lines.map((line, index) => `${String(startLine + index).padStart(width)}  ${line}`)
+}
+
+function linesOf(text: string): string[] {
+  const trimmed = text.replace(/\n+$/u, '')
+  return trimmed === '' ? [] : trimmed.split(/\r?\n/u)
+}
+
+function readView(output: unknown): ReadingView | null {
+  if (!isRecord(output) || output.type !== 'text' || !isRecord(output.file)) return null
+  const { filePath, content, startLine } = output.file
+  if (typeof filePath !== 'string' || typeof content !== 'string') return null
+  const lines = linesOf(content)
+  if (lines.length === 0) return null
+  const first =
+    typeof startLine === 'number' && Number.isInteger(startLine) && startLine > 0 ? startLine : 1
+  const isFormatted = isMarkdownPath(filePath) || isJsonText(content)
+  return {
+    lines: isFormatted ? lines : numberedLines(lines, first),
+    text: content,
+    source: { tool: 'Read', path: filePath },
+  }
+}
+
+function pathsView(names: unknown, root: string): ReadingView | null {
+  if (!Array.isArray(names)) return null
+  const lines = names.flatMap((name) => (typeof name === 'string' ? [shownPath(name, root)] : []))
+  return lines.length === 0 ? null : { lines, text: lines.join('\n'), source: { tool: 'list' } }
+}
+
+function grepView(input: unknown, output: unknown, root: string): ReadingView | null {
+  if (!isRecord(output)) return null
+  if (output.mode === 'files_with_matches') return pathsView(output.filenames, root)
+  if (typeof output.content !== 'string') return null
+  const lines = linesOf(output.content)
+  if (lines.length === 0) return null
+  const record = isRecord(input) ? input : {}
+  const pattern = typeof record.pattern === 'string' ? record.pattern : ''
+  return {
+    lines,
+    text: output.content,
+    source:
+      output.mode === 'content'
+        ? { tool: 'Grep', pattern, isIgnoringCase: record['-i'] === true }
+        : { tool: 'list' },
+  }
+}
+
+export function readingView(
+  tool: string,
+  input: unknown,
+  output: unknown,
+  root: string,
+): ReadingView | null {
+  switch (tool) {
+    case 'Read':
+      return readView(output)
+    case 'Grep':
+      return grepView(input, output, root)
+    case 'Glob':
+      return isRecord(output) ? pathsView(output.filenames, root) : null
+    default:
+      return null
+  }
 }

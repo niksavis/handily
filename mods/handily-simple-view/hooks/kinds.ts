@@ -237,3 +237,31 @@ export function kindOf(command: string | null, lines: readonly string[], text: s
   if (lines.length > 0 && isMarkdownRead(parts)) return { kind: 'markdown' }
   return { kind: 'plain' }
 }
+
+export type KindSource =
+  | { tool: 'Read'; path: string }
+  | { tool: 'Grep'; pattern: string; isIgnoringCase: boolean }
+  | { tool: 'list' }
+
+export function isMarkdownPath(path: string): boolean {
+  return MARKDOWN_FILE.test(path)
+}
+
+export function kindOfSource(source: KindSource, lines: readonly string[], text: string): Kind {
+  if (source.tool === 'Read') {
+    if (lines.length > 0 && isMarkdownPath(source.path)) return { kind: 'markdown' }
+    return isJsonText(text) ? { kind: 'json', text } : { kind: 'plain' }
+  }
+  if (source.tool === 'Grep') {
+    const rows = grepRows(lines)
+    if (rows === null) return { kind: 'plain' }
+    const { pattern } = source
+    const isLiteral = pattern !== '' && !REGEX_CHARACTERS.test(pattern)
+    return {
+      kind: 'grep',
+      query: { pattern: isLiteral ? pattern : null, isIgnoringCase: source.isIgnoringCase },
+      rows,
+    }
+  }
+  return { kind: 'plain' }
+}

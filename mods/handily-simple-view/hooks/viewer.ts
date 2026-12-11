@@ -1,6 +1,7 @@
 import type { Elements, RenderElement, RenderSurface } from 'claude-code'
 import { callBody, KIND_WORDS, type BodyBlock } from './call-body'
 import { plural, type CallOutput } from './fold'
+import type { KindSource } from './kinds'
 import { shownLine } from './shown'
 import { displayWidth, fitted } from './width'
 import { plainLine, wrappedLine, type Span, type StyledLine } from './wrap'
@@ -22,6 +23,7 @@ export type ViewedCall = {
   output: CallOutput
   isErrored: boolean
   isRunning: boolean
+  source?: KindSource | undefined
 }
 
 export type ViewerSite = { call: ViewedCall | null; unread: string | null }
@@ -183,7 +185,7 @@ function bodyBlocks(site: ViewerSite, call: ViewedCall, surface: RenderSurface):
   const bodies = drawnBodies.get(call) ?? new Map<RenderSurface, ViewerBody>()
   const kept = bodies.get(surface)
   if (kept !== undefined) return kept
-  const body = callBody(call.command, call.output.lines, surface)
+  const body = callBody(call.command, call.output.lines, surface, call.source)
   const drawn = { word: KIND_WORDS[body.kind], blocks: body.blocks, left: body.left }
   bodies.set(surface, drawn)
   drawnBodies.set(call, bodies)

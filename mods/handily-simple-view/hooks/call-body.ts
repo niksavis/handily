@@ -4,7 +4,7 @@ import { diffPieces, fileLines, oneLineLog, pieceLines, type DiffPiece } from '.
 import { DRAWN_CHARACTERS_AT_MOST } from './fold'
 import { grepLines } from './grep-lines'
 import { jsonLines } from './json-lines'
-import { kindOf, type Kind, type OutputKind } from './kinds'
+import { kindOf, kindOfSource, type Kind, type KindSource, type OutputKind } from './kinds'
 import { shownLine } from './shown'
 import { lineText, plainLine, type StyledLine } from './wrap'
 
@@ -145,11 +145,15 @@ export function callBody(
   command: string | null,
   lines: readonly string[],
   surface: RenderSurface,
+  source?: KindSource,
 ): CallBody {
   const { before, body, after } = keptParts(lines)
   const cut = sourceCut(body)
   const shown = cut.lines.map(shownLine)
-  const kind = kindOf(command, shown, jsonSource(body))
+  const kind =
+    source === undefined
+      ? kindOf(command, shown, jsonSource(body))
+      : kindOfSource(source, shown, jsonSource(body))
   const drawn = bodyOf(kind, shown, surface)
   const dim = (part: readonly string[]): BodyBlock[] =>
     part.length === 0

@@ -3138,7 +3138,7 @@ describe('row labels with a control character', () => {
     const result = readOutput(path, 1, 18, 18)
     expect(
       await rowLines($, useProps('toolu_c4', 'Read', { file_path: path }, { result })),
-    ).toEqual(['+●+ Read  src/a\\u001bb.ts  ~18 lines~'])
+    ).toEqual([edges('+●+ Read  src/a\\u001bb.ts  ~18 lines~', '[ more ] [ copy ]')])
   })
 
   viewTest('drops colour codes from the first error line of a failed command', async (world, $) => {
@@ -5338,5 +5338,148 @@ describe('the engine row check', () => {
     expect(() => {
       expectNoEngineRow({ type: 'engine', ref: 1 })
     }).toThrow()
+  })
+})
+
+describe('more and the call tab of Read, Grep and Glob rows', () => {
+  const kindRule = (word: string) => `── ${word} ${'─'.repeat(VIEWER_BODY - word.length - 4)}`
+  const APP = `${ROOT}/src/app.ts`
+  const readOf = (path: string, content: string, startLine: number) => ({
+    type: 'text',
+    file: {
+      filePath: path,
+      content,
+      numLines: content.split('\n').length,
+      startLine,
+      totalLines: 400,
+    },
+  })
+
+  for (const surface of SURFACES) {
+    viewTest(`a Read, a Grep and a Glob row draw more and copy on ${surface}`, async (_w, $) => {
+      const rowOf = async (id: string, tool: string, input: unknown, result: unknown) => {
+        const ui = await mountAt($, useProps(id, tool, input, { result }), WIDE, surface)
+        const lines = sketch(await ui.drawn())
+        await ui.unmount()
+        return lines
+      }
+      const read = await rowOf('toolu_m1', 'Read', { file_path: APP }, readOf(APP, 'a\nb', 10))
+      const grep = await rowOf(
+        'toolu_m2',
+        'Grep',
+        { pattern: 'TODO', output_mode: 'content' },
+        grepOutput({ mode: 'content', content: 'src/a.ts:3:TODO fix', numLines: 1 }),
+      )
+      const glob = await rowOf(
+        'toolu_m3',
+        'Glob',
+        { pattern: '**/*.ts' },
+        globOutput({ filenames: [APP], numFiles: 1 }),
+      )
+      for (const row of [read, grep, glob]) {
+        expect(row).toHaveLength(1)
+        expect(row[0]?.endsWith('[ more ] [ copy ]')).toBe(true)
+      }
+    })
+  }
+
+  for (const surface of SURFACES) {
+    viewTest(
+      `more on a Read shows its lines numbered from the first line read on ${surface}`,
+      async (_w, $) => {
+        const props = useProps(
+          'toolu_m4',
+          'Read',
+          { file_path: APP },
+          {
+            result: readOf(APP, 'const a = 1\nconst b = 2', 9),
+          },
+        )
+        expect(await shownInTab($, props, surface)).toEqual([' 9  const a = 1', '10  const b = 2'])
+        expect((await viewerText($, surface)).slice(0, 2)).toEqual([
+          'Read · lines 9-10 of 400',
+          'src/app.ts',
+        ])
+      },
+    )
+  }
+
+  viewTest('more on a Read of a JSON file shows the json kind', async (_w, $) => {
+    const props = useProps(
+      'toolu_m5',
+      'Read',
+      { file_path: PLUGIN_JSON },
+      {
+        result: readOf(PLUGIN_JSON, '{"name":"handily"}', 1),
+      },
+    )
+    await shownInTab($, props)
+    expect((await viewerText($))[2]).toBe(kindRule('json'))
+  })
+
+  viewTest('more on a Read of a markdown file shows the markdown kind', async (_w, $) => {
+    const path = `${ROOT}/README.md`
+    const props = useProps(
+      'toolu_m6',
+      'Read',
+      { file_path: path },
+      {
+        result: readOf(path, '# Title\n\nSome text', 1),
+      },
+    )
+    await shownInTab($, props)
+    expect((await viewerText($))[2]).toBe(kindRule('markdown'))
+  })
+
+  viewTest('more on a Grep with content shows the grep kind', async (_w, $) => {
+    const props = useProps(
+      'toolu_m7',
+      'Grep',
+      { pattern: 'TODO', output_mode: 'content' },
+      {
+        result: grepOutput({
+          mode: 'content',
+          content: 'src/a.ts:3:TODO fix\nsrc/b.ts:9:a TODO here',
+          numLines: 2,
+        }),
+      },
+    )
+    await shownInTab($, props)
+    expect((await viewerText($))[2]).toBe(kindRule('grep'))
+  })
+
+  viewTest('more on a Glob and on a Grep of files lists one path per line', async (_w, $) => {
+    const glob = useProps(
+      'toolu_m8',
+      'Glob',
+      { pattern: '**/*.ts' },
+      {
+        result: globOutput({ filenames: [APP, `${ROOT}/src/b.ts`], numFiles: 2 }),
+      },
+    )
+    expect(await shownInTab($, glob)).toEqual(['src/app.ts', 'src/b.ts'])
+    const files = useProps(
+      'toolu_m9',
+      'Grep',
+      { pattern: 'TODO' },
+      {
+        result: grepOutput({ mode: 'files_with_matches', filenames: [APP], numFiles: 1 }),
+      },
+    )
+    expect(await shownInTab($, files)).toEqual(['src/app.ts'])
+  })
+
+  viewTest('a Read of an image has no text and keeps its row with no more', async (_w, $) => {
+    const props = useProps(
+      'toolu_m10',
+      'Read',
+      { file_path: `${ROOT}/a.png` },
+      {
+        result: { type: 'image', file: { base64: 'AA', type: 'image/png', originalSize: 2 } },
+      },
+    )
+    const ui = await mountAt($, props, WIDE)
+    expect(sketch(await ui.drawn()).join('\n')).not.toContain('[ more ]')
+    await ui.unmount()
   })
 })

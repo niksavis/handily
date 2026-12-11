@@ -5,9 +5,9 @@ tool or a tool that a plugin adds. `Bash`, `Edit`, `Write`, `Read`, `Grep` and `
 rows. Every other tool has the generic row: the tool name, a short summary of the input, the
 state, and the size of the result and the time. A call that asks you or shows you a plan keeps
 the row of Claude Code.
-A `Bash` row with output has a `more` button that shows the output in the `call` tab, and a
-`copy` button that copies it. A press never changes the height of the row. A call that failed,
-also inside a REPL script, draws one row and one reason line under it.
+A `Bash`, `Read`, `Grep` or `Glob` row with output has a `more` button that shows the output in
+the `call` tab, and a `copy` button that copies it. A press never changes the height of the row.
+A call that failed, also inside a REPL script, draws one row and one reason line under it.
 `/simple off` and `/simple on` switch the view for the session. `/simple show N` prints one
 call in full, and `/simple open N` shows it in the `call` tab. The model still reads the full
 tool result. Only the screen changes.
@@ -307,8 +307,8 @@ in place of the result:
 
 ## Open and copy the output
 
-A finished `Bash` row with output ends with two buttons. They stand at the right edge of the row,
-dim until the pointer is on them.
+A finished `Bash`, `Read`, `Grep` or `Glob` row with output ends with two buttons. They stand at
+the right edge of the row, dim until the pointer is on them.
 
 ```text
 ● Run the unit tests  npm  exit 0  140 lines  3.0s                          [ more ] [ copy ]
@@ -382,9 +382,20 @@ line 140
 ### Output kinds in the call tab
 
 The `call` tab draws the output of a `Bash` call in the format of its kind. The mod finds the
-kind from the command and the text, and never guesses. Any other output is plain text. The top
-rule names the kind, such as `── grep ───`. The head keeps the command, the exit code and the
-time.
+kind from the command and the text, and never guesses. A `Read`, `Grep` or `Glob` call takes its
+kind from the tool:
+
+- A `Read` of a `.md` or `.markdown` file is markdown, and a `Read` of one JSON object or array is
+  JSON. Any other `Read` is plain text with each line number, from the first line that the call
+  read. The tab has no syntax colour.
+- A `Grep` with the output mode `content` is grep, with a literal pattern bold. The modes
+  `files_with_matches` and `count` are plain text.
+- A `Glob` lists one path per line.
+- A `Read` of an image, a PDF or a notebook has no text, so its row has no `more`.
+- `/simple open N` shows the kept tool result as plain text.
+  Any other output is plain text. The top
+  rule names the kind, such as `── grep ───`. The head keeps the command, the exit code and the
+  time.
 
 | Kind     | When                                                                                                                                       | Drawn as                                                                                                                                  |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
