@@ -1978,6 +1978,7 @@ function usageLines(lines: readonly string[]): string[] {
 
 function withoutUsage(lines: readonly string[]): string[] {
   const at = lines.findIndex((line) => line.startsWith('Usage'))
+  if (at < 0) throw new Error('the lines hold no Usage head')
   return [...lines.slice(0, at), ...lines.slice(at + usageLines(lines).length)]
 }
 
@@ -2268,26 +2269,70 @@ describe('When the this machine tab does not fit its pane, the Usage rows of the
   }
 })
 
-describe('When the this machine tab is drawn at 120 columns and 46 body rows with 2 failures, 5 session cards and a usage snapshot, the Usage head and its rows are in the drawn lines', () => {
+function liveFailures(name: string): [string, FakeFile] {
+  const passedAgain = Array.from({ length: 9 }, (_, index) => ({
+    kind: 'tests',
+    at: NOW - (index + 2) * MINUTE,
+    passed_at: NOW - (index + 1) * MINUTE,
+  }))
+  return boardFile(`${name}-id`, {
+    name,
+    state: 'idle',
+    failures: [{ kind: 'tests', at: NOW - 20 * MINUTE, passed_at: null }, ...passedAgain],
+  })
+}
+
+function needsYouCard(name: string): [string, FakeFile] {
+  return sessionFile(name, 5 * MINUTE, {
+    name,
+    state: 'needs-you',
+    waits_on: 'owner go for the push',
+  })
+}
+
+describe('When the this machine tab is drawn at 120 columns and 46 body rows with 30 failures over 3 boards, 10 sessions that need you, the 7 store files and a usage snapshot, the tab does not fit and the Usage head and its rows are in rows 1 to 46', () => {
   for (const surface of SURFACES) {
     test(
       `the Usage block comes before the Sessions head, on ${surface}`,
       WITH_STORE,
       async ($, on) => {
-        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            ...['lane-f1', 'lane-f2', 'lane-f3'].map(liveFailures),
+            ...['nu-a', 'nu-b', 'nu-c', 'nu-d', 'nu-e', 'nu-f', 'nu-g', 'nu-h', 'nu-i', 'nu-j'].map(
+              needsYouCard,
+            ),
+            snapshotFile(ON_TRACK, WEEK),
+          ],
+        })
         await liveScreen($, seen, surface)
         const lines = await screenAt($, surface, 'dock', 120, 46)
+        expect(lines[0]).toMatch(/^\d+ rows do not fit$/)
+        expect(lines[1]).toBe('Fix  ■ 3 failed · ✓ 27 passed again')
         const usage = lines.findIndex((line) => line.startsWith('Usage'))
         const sessions = lines.findIndex((line) => line.startsWith('Sessions'))
+        expect(usage).toBeGreaterThan(0)
         expect(lines.slice(usage, usage + 3)).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '[ 5h 70% · 7d 31% ]',
+          '─'.repeat(120),
+        ])
+        expect(usage + 1).toBeLessThan(46)
+        expect(sessions).toBe(usage + 3)
+        const ui = await mountTab($, surface, 'dock', 120, 46)
+        await ui.press({ key: 'usage:more' })
+        await ui.unmount()
+        await seen.clock.settle()
+        const open = await screenAt($, surface, 'dock', 120, 46)
+        const opened = open.findIndex((line) => line.startsWith('Usage'))
+        expect(open[0]).toMatch(/^\d+ rows do not fit$/)
+        expect(open.slice(opened, opened + 3)).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '5h 70% · +12%/h · ~97% at reset 2h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
         ])
-        expect(usage).toBeGreaterThanOrEqual(0)
-        expect(lines[usage + 3]).toBe('─'.repeat(120))
-        expect(usage + 3).toBeLessThan(sessions)
-        expect(usage + 3).toBeLessThanOrEqual(46)
+        expect(opened + 2).toBeLessThan(46)
       },
     )
   }

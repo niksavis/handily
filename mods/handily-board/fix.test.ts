@@ -327,7 +327,8 @@ describe('When the Fix block of the this machine tab holds more than 6 failures,
           'Usage  ○ no reading yet',
           'limits show after the first reply',
         ])
-        expect(usage + 2).toBeLessThanOrEqual(46)
+        expect(usage).toBeGreaterThan(0)
+        expect(usage + 1).toBeLessThan(46)
       },
     )
   }
