@@ -6,6 +6,16 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-simple-view 0.16.2 - 2026-12-11
+
+simple-view counts every tool call that runs at the same time and keeps its miss note out of the transcript.
+
+### Fixed
+
+- **simple-view counts every call that runs at the same time.** Several tool calls of one REPL
+  script no longer race on the kept count, so `/simple show` numbers each of them, and the miss
+  note goes to the debug log, not to the transcript. (handily-l9r2un)
+
 ## handily-board 0.71.0 - 2026-12-11
 
 The Session section shows when the prompt cache has probably expired.
