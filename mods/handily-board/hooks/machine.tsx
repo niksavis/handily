@@ -9,6 +9,7 @@ import type {
   ThemeKey,
 } from 'claude-code'
 import { elapsedText } from './activity'
+import { waitingLook } from './background'
 import { type FailureEntry, type FixLine, fixHead, fixLines } from './failures'
 import { wrappedText } from './frame'
 import type { FillShown, MachineView, NeedsView } from './sessions'
@@ -76,7 +77,6 @@ const ERROR_COLOR: ThemeKey = 'error'
 const WARNING_COLOR: ThemeKey = 'warning'
 const OWN_COLOR: ThemeKey = 'suggestion'
 const STALE_LOOK: SignalLook = { mark: '?', color: 'inactive' }
-const WAITING_LOOK: SignalLook = { mark: '◷', color: 'suggestion' }
 const RETRY_TEXT = `retry in ${elapsedText(POLL_INTERVAL_MS)}`
 const ANSWER_ELSEWHERE = 'answer in the Orchestrator window'
 const NOT_COUNTED = ' (open, not counted)'
@@ -124,7 +124,7 @@ function stateLook(state: DerivedState, signals: SignalLooks): SignalLook {
     case 'needsYou':
       return signals.waitsForYou
     case 'waiting':
-      return WAITING_LOOK
+      return waitingLook(signals)
     case 'working':
       return signals.doing
     case 'quiet':
