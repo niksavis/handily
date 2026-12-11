@@ -41,7 +41,8 @@ const EMPTY_LINE =
 const TOOK_WIDTH = 6
 const COST_WIDTH = 7
 const TOKENS_WIDTH = 6
-const TESTS_CELL = 'tests —'
+const TESTS_SHORT_WIDTH = 10
+const TESTS_WIDE_WIDTH = 12
 
 export type HistoryElements = {
   Box: ElementConstructor<BoxProps>
@@ -223,20 +224,24 @@ function padStartTo(text: string, width: number): string {
 function tableRight(row: HistoryRow, marks: HistoryMarks, isShort: boolean): string {
   const sum = tokenSum(row)
   return [
-    padStartTo(row.took_ms === null ? '—' : took(row.took_ms).replace(/^took /u, ''), TOOK_WIDTH),
-    padStartTo(row.cost === null ? '—' : dollars(row.cost.usd), COST_WIDTH),
-    padStartTo(sum === undefined ? '—' : tokenCount(sum), TOKENS_WIDTH),
-    ` ${testsCell(row, marks, isShort)}`,
+    padStartTo(
+      row.took_ms === null ? '—' : took(row.took_ms).replace(/^took /u, ''),
+      TOOK_WIDTH - (isShort ? 1 : 0),
+    ),
+    padStartTo(row.cost === null ? '—' : dollars(row.cost.usd), COST_WIDTH - (isShort ? 1 : 0)),
+    padStartTo(sum === undefined ? '—' : tokenCount(sum), TOKENS_WIDTH - (isShort ? 1 : 0)),
+    ` ${padToWidth(testsCell(row, marks, isShort), isShort ? TESTS_SHORT_WIDTH : TESTS_WIDE_WIDTH)}`,
   ].join(' ')
 }
 
 function tableHead(width: number): HistoryLine {
   const left = `  ${padToWidth('time', 5)} ${padToWidth('project', PROJECT_WIDTH)} `
+  const isShort = width < HISTORY_WIDE_FROM
   const right = [
-    padStartTo('took', TOOK_WIDTH),
-    padStartTo('cost', COST_WIDTH),
-    padStartTo('tokens', TOKENS_WIDTH),
-    ` ${padToWidth('tests', TESTS_CELL.length)}`,
+    padStartTo('took', TOOK_WIDTH - (isShort ? 1 : 0)),
+    padStartTo('cost', COST_WIDTH - (isShort ? 1 : 0)),
+    padStartTo(isShort ? 'tok' : 'tokens', TOKENS_WIDTH - (isShort ? 1 : 0)),
+    ` ${padToWidth('tests', isShort ? TESTS_SHORT_WIDTH : TESTS_WIDE_WIDTH)}`,
   ].join(' ')
   const task = padToWidth('task', Math.max(width - displayWidth(left) - displayWidth(right) - 1, 1))
   return {

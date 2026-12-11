@@ -545,11 +545,11 @@ describe('history file', () => {
       }
       const head = lines.find((line) => line.key === 'columns')
       expect(head?.kind === 'text' ? head.text : '').toMatch(
-        /^ {2}time {2}project {3}task +took {4}cost tokens {2}tests {2}$/u,
+        /^ {2}time {2}project {3}task +took +cost +(tokens|tok) {2}tests +$/u,
       )
       const row = lines.find((line) => line.kind === 'row')
       expect(row?.kind === 'row' ? row.label : '').toMatch(
-        /^▸ 13:05 handily {3}Draw the history pane mocks +12m {3}\$0\.42 {3}1\.8M {2}tests —$/u,
+        /^▸ 13:05 handily {3}Draw the history pane mocks +12m +\$0\.42 +1\.8M {2}tests — +$/u,
       )
     }
   })
@@ -941,6 +941,10 @@ describe('history pane mock states', () => {
         .filter((text) => text.startsWith('▸'))
         .map((text) => text.slice(text.search(/ [✓■] /u) + 1).trimEnd()),
     ).toEqual(['✓ 42/42', '■ 2 failed'])
+    const marks80 = at80
+      .filter((text) => text.startsWith('▸'))
+      .map((text) => text.search(/ [✓■] /u))
+    expect(new Set(marks80).size).toBe(1)
     expect(at80.at(-1)).toBe('keys · Enter: open · Esc: leave')
     const at120 = textsOf(historyLines(readOf([DRAWN, failed]), PANE_NOW, 116))
     expect(
@@ -948,6 +952,10 @@ describe('history pane mock states', () => {
         .filter((text) => text.startsWith('▸'))
         .map((text) => text.slice(text.search(/ [✓■] /u) + 1).trimEnd()),
     ).toEqual(['✓ 42 passed', '■ 2 failed'])
+    const marks120 = at120
+      .filter((text) => text.startsWith('▸'))
+      .map((text) => text.search(/ [✓■] /u))
+    expect(new Set(marks120).size).toBe(1)
     expect(at120.at(-1)).toBe('keys · Enter: open · Esc: leave · /board: this session')
   })
 
