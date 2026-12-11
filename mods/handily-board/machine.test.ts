@@ -180,6 +180,11 @@ function needing(agoMs: number, fields: Fields = {}): Fields {
 
 const BOARDS = '/home/person/.local/state/handily-board/boards'
 
+function expectBoardsOnly(seen: World): void {
+  expect(seen.lists.filter((path) => path === BOARDS).length).toBeLessThanOrEqual(1)
+  expect(seen.reads.filter((path) => !path.startsWith(`${BOARDS}/`))).toEqual([])
+}
+
 function storeLists(seen: World): string[] {
   return seen.lists.filter((path) => path !== BOARDS)
 }
@@ -495,6 +500,7 @@ describe(NO_SETTING_CRITERION, () => {
       ])
       expect(storeLists(seen)).toEqual([])
       expect(seen.reads).toEqual([])
+      expectBoardsOnly(seen)
     })
   }
 
@@ -502,7 +508,7 @@ describe(NO_SETTING_CRITERION, () => {
     'a relative store path is named as not usable and nothing is read',
     { options: { store: 'work/.orch' } },
     async ($, on) => {
-      const seen = world(on)
+      const seen = world(on, { files: [...FULL_STORE, boardFile('resting-board', {})] })
       await showMachine($, seen)
       expect(await screenAt($, 'terminal', 'inline', 76)).toEqual([
         'Sessions',
@@ -511,6 +517,7 @@ describe(NO_SETTING_CRITERION, () => {
         'Set it to the absolute path of the folder that holds sessions/ and asks/.',
       ])
       expect(storeLists(seen)).toEqual([])
+      expectBoardsOnly(seen)
     },
   )
 
@@ -555,7 +562,10 @@ describe(NO_SETTING_CRITERION, () => {
     'a session with only the desktop surface says the store is read only in a terminal session and reads nothing',
     WITH_STORE,
     async ($, on) => {
-      const seen = world(on, { surfaces: ['desktop'] })
+      const seen = world(on, {
+        surfaces: ['desktop'],
+        files: [...FULL_STORE, boardFile('resting-board', {})],
+      })
       await showMachine($, seen)
       expect(await screenAt($, 'desktop', 'dock', 41)).toEqual([
         'Sessions',
@@ -563,6 +573,7 @@ describe(NO_SETTING_CRITERION, () => {
         'session.',
       ])
       expect(storeLists(seen)).toEqual([])
+      expectBoardsOnly(seen)
     },
   )
 })
@@ -1575,6 +1586,7 @@ describe('When steerly reports a session that waits for the person, the this mac
           }),
           needing(MINUTE, { state: 'idle', id: 'idle-1', name: 'resting' }),
         ]),
+        files: [...FULL_STORE, boardFile('resting-board', {})],
       })
       await showMachine($, seen)
       expect(await screenAt($, surface, 'dock', 41)).toEqual([
@@ -1588,6 +1600,7 @@ describe('When steerly reports a session that waits for the person, the this mac
       ])
       expect(seen.runs).toEqual([NEEDS_ARGV])
       expect(storeLists(seen)).toEqual([])
+      expectBoardsOnly(seen)
     })
   }
 
