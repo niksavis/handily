@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.70.1 - 2026-12-11
+
+The Fix block shows at most 6 failures, so the Usage block stays in the pane.
+
+### Fixed
+
+- **The Fix block shows at most 6 failures.** Failed ones come first, then those that passed
+  again, newest first, and one button holds the rest with its counts. Before, a machine with
+  many recent results filled the this machine tab and pushed the Usage block out of the pane. A
+  blocked session always shows. (handily-p2ty6j)
+
 ## handily-board 0.70.0 - 2026-12-11
 
 The Usage block shows the verdict of the 5-hour window and folds its rows when the tab is too tall.
