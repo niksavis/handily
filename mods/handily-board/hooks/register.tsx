@@ -404,9 +404,14 @@ import {
   type SnapshotHost,
   type SnapshotKeep,
   type SnapshotVariable,
+  folderRule,
   noteSnapshot,
+  snapshotEnv,
   snapshotKeep,
+  snapshotPath,
+  storedWindows,
 } from './usage-snapshot'
+import { USAGE_READ_EVERY_MS, type UsageRead, usageText } from './usage-view'
 
 const NEW_SESSION_REASONS: ReadonlySet<SessionEndReason> = new Set<SessionEndReason>([
   'clear',
@@ -2260,6 +2265,40 @@ function snapshotHost($: EngineInterface): SnapshotHost {
   }
 }
 
+const usageView: { at: number | undefined; isReading: boolean; read: UsageRead } = {
+  at: undefined,
+  isReading: false,
+  read: undefined,
+}
+
+async function readUsageFile($: EngineInterface): Promise<UsageRead> {
+  const host = snapshotHost($)
+  const rule = folderRule(await snapshotEnv(host))
+  if ('refusal' in rule) return undefined
+  try {
+    return { windows: storedWindows(await host.read(snapshotPath(rule.folder))) }
+  } catch {
+    return undefined
+  }
+}
+
+async function refreshUsage($: EngineInterface, now: number): Promise<void> {
+  const { at, isReading } = usageView
+  if (isReading || (at !== undefined && now - at < USAGE_READ_EVERY_MS)) return
+  usageView.isReading = true
+  usageView.at = now
+  try {
+    const read = await readUsageFile($)
+    const isChanged = JSON.stringify(read) !== JSON.stringify(usageView.read)
+    usageView.read = read
+    if (isChanged) $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`handily-board: the usage snapshot was not read: ${String(error)}`, { to: 'debug' })
+  } finally {
+    usageView.isReading = false
+  }
+}
+
 async function mergeSnapshot(
   $: EngineInterface,
   keep: SnapshotKeep,
@@ -3088,6 +3127,8 @@ export const register: Register = (on, options) => {
     await keepGlyphSetting($)
     await keepPaletteSetting($)
     noteStartup(background, await $.clock.now())
+    usageView.at = undefined
+    usageView.read = undefined
     if (mode === 'always') await openUnasked(uiOf($, uiKeeps))
     await $.state.set({ plugin: 'handily-board', key: 'ready' }, { root: $.plugin.root })
     const started = await next(e)
@@ -4023,6 +4064,8 @@ export const register: Register = (on, options) => {
       .map((board) => ({ name: board.name, failures: shownFailures(board.failures, now) }))
       .filter((other) => other.failures.length > 0)
     const own = shownFailures(fixes.current, now)
-    return drawMachine(elements, view, now, needs, own, waits, others, forYou)
+    void refreshUsage($, now)
+    const usage = usageText(usageView.read, now)
+    return drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
   })
 }

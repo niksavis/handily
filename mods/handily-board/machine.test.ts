@@ -179,10 +179,13 @@ function needing(agoMs: number, fields: Fields = {}): Fields {
 }
 
 const BOARDS = '/home/person/.local/state/handily-board/boards'
+const SNAPSHOT = '/home/person/.local/state/basicly/usage-snapshots/handily-board.json'
 
 function expectBoardsOnly(seen: World): void {
   expect(seen.lists.filter((path) => path === BOARDS).length).toBeLessThanOrEqual(1)
-  expect(seen.reads.filter((path) => !path.startsWith(`${BOARDS}/`))).toEqual([])
+  expect(seen.reads.filter((path) => !path.startsWith(`${BOARDS}/`) && path !== SNAPSHOT)).toEqual(
+    [],
+  )
 }
 
 function storeLists(seen: World): string[] {
@@ -499,7 +502,7 @@ describe(NO_SETTING_CRITERION, () => {
         'asks/.',
       ])
       expect(storeLists(seen)).toEqual([])
-      expect(seen.reads).toEqual([])
+      expect(seen.reads.filter((path) => path !== SNAPSHOT)).toEqual([])
       expectBoardsOnly(seen)
     })
   }
@@ -1845,5 +1848,127 @@ describe('When claude agents, read whole, does not list a working claude store s
         ])
       },
     )
+  }
+})
+
+const NOW_S = NOW / SECOND
+const HOUR_S = 3600
+
+function snapshotFile(
+  fiveHour: Record<string, unknown>,
+  sevenDay: Record<string, unknown>,
+): [string, { text: string; mtimeMs: number }] {
+  const text = JSON.stringify({
+    format: 'basicly.usage-snapshot',
+    version: 1,
+    writer: 'handily-board',
+    written_at: NOW_S,
+    windows: { five_hour: fiveHour, seven_day: sevenDay },
+  })
+  return [SNAPSHOT, { text, mtimeMs: NOW }]
+}
+
+const WEEK = {
+  used_percentage: 31,
+  resets_at: NOW_S + 3 * 24 * HOUR_S + 600,
+  read_at: NOW_S - 60,
+  readings: [[NOW_S - 60, 31]],
+}
+
+function usageLines(lines: readonly string[]): string[] {
+  const at = lines.findIndex((line) => line.startsWith('Usage'))
+  return at < 0 ? [] : lines.slice(at, at + 3)
+}
+
+describe('When the usage snapshot file holds readings of the last 30 minutes, the Usage block shows the 5h and 7d used percent, burn and projection with the reading age', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a fresh reading shows both windows with burn and the projection at reset, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            snapshotFile(
+              {
+                used_percentage: 62,
+                resets_at: NOW_S + 2 * HOUR_S + 600,
+                read_at: NOW_S - 60,
+                readings: [
+                  [NOW_S - 30 * 60, 56],
+                  [NOW_S - 60, 62],
+                ],
+              },
+              WEEK,
+            ),
+          ],
+        })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  reading 1m old',
+          '5h 62% · +12%/h · ~89% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+      },
+    )
+
+    test(
+      `a window that fills before its reset shows the time to full, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            snapshotFile(
+              {
+                used_percentage: 80,
+                resets_at: NOW_S + 2 * HOUR_S + 600,
+                read_at: NOW_S - 60,
+                readings: [
+                  [NOW_S - 30 * 60 - 60, 68],
+                  [NOW_S - 60, 80],
+                ],
+              },
+              WEEK,
+            ),
+          ],
+        })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  reading 1m old',
+          '5h 80% · +24%/h · full ~50m',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+        ])
+      },
+    )
+
+    test(
+      `a reading over 30 minutes old shows its age, no projection and the last numbers, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const old = NOW_S - 31 * 60
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            snapshotFile(
+              {
+                used_percentage: 62,
+                resets_at: NOW_S + 2 * HOUR_S,
+                read_at: old,
+                readings: [[old, 62]],
+              },
+              { ...WEEK, read_at: old, readings: [[old, 31]] },
+            ),
+          ],
+        })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  reading 31m old · no verdict',
+          '5h 62% · 7d 31%',
+        ])
+      },
+    )
+
+    test(`no snapshot file draws no Usage block, on ${surface}`, WITH_STORE, async ($, on) => {
+      const seen = world(on)
+      expect(usageLines(await liveScreen($, seen, surface))).toEqual([])
+    })
   }
 })

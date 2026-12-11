@@ -27,6 +27,7 @@ import {
   SESSION_FILES_AT_MOST,
 } from './store'
 import { escaped } from './tasks'
+import type { UsageText } from './usage-view'
 import { displayWidth, fitted, padToWidth } from './width'
 
 export type MachineElements = {
@@ -1192,6 +1193,7 @@ export function drawMachine(
   waits: readonly RenderElement[] = [],
   others: readonly OtherFailures[] = [],
   forYou: readonly RenderElement[] = [],
+  usage?: UsageText,
 ): RenderElement {
   const layout = layoutOf(elements, view)
   return elements.Box({
@@ -1211,6 +1213,26 @@ export function drawMachine(
               layout.columns,
             ),
           ]),
+      ...(usage === undefined ? [] : usageBlock(elements, usage, layout.columns)),
     ],
   })
+}
+
+function usageBlock(elements: MachineElements, usage: UsageText, columns: number): RenderElement[] {
+  return [
+    rule(elements, 'usage-rule', columns),
+    lineOf(
+      elements,
+      'usage',
+      [
+        { text: 'Usage', bold: true },
+        { text: '  ' },
+        { text: usage.head, dimColor: !usage.isFresh },
+      ],
+      columns,
+    ),
+    ...usage.rows.map((row, index) =>
+      lineOf(elements, `usage:${String(index)}`, [{ text: row }], columns),
+    ),
+  ]
 }

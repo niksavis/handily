@@ -1179,7 +1179,7 @@ Session  ▶ working · ctx ▰▰▰▰▰▰▱▱▱▱ 62% · 124k/200k · $
   when `XDG_STATE_HOME` is an absolute path, else `~/.local/state/basicly/usage-snapshots`. On
   Windows it is `LOCALAPPDATA/basicly/usage-snapshots`. The board reads no other file of
   basicly and needs no basicly. A write that fails logs one line in the transcript, and the
-  board draws on.
+  board draws on. The `this machine` tab draws the same file in its [Usage](#usage) block.
 - At 80 and 95 percent of a limit, one session of this machine shows a toast, such as
   `◆ 5h limit at 80%` and `full ~50m at this pace · resets in 2h`, once for each level in each
   cycle of the limit. The sessions share the store key `limit-warned:<kind>`. Known limit: two
@@ -2089,6 +2089,27 @@ A store session of vendor `claude` that reads `working` shows `? unsure` when tw
 is right. A read counts as whole when it does not fail, its output is not cut, and it lists at most
 200 sessions; any other read starts the count again. This session and the sessions of other
 vendors never show `unsure`.
+
+### Usage
+
+The tab ends with a Usage block when the usage snapshot file holds a reading. Every board merges
+its own 5-hour and 7-day readings into that one file, so an idle session still shows the readings
+of the sessions that work. The tab reads the file at most every 15 seconds while it draws. A
+capture from the tests, docked at 41 columns:
+
+```text
+Usage  reading 1m old
+5h 62% · +12%/h · ~89% at reset 2h
+7d 31% · +0.3%/h · ~54% at reset 3d
+```
+
+- The head gives the age of the newest reading.
+- Each row gives the used percent, the burn per hour and the projection at the reset. The burn is
+  the rise over the last 60 minutes when the readings span 15 minutes, else the window average.
+- A window that fills before its reset shows the time to full instead, such as `full ~50m`.
+- A newest reading over 30 minutes old shows `reading 31m old · no verdict` in dim and only the
+  used percents, such as `5h 62% · 7d 31%`.
+- With no file, or a file with no valid window, the tab draws no Usage block.
 
 ### States
 
