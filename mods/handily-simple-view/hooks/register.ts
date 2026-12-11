@@ -151,6 +151,10 @@ function logFailure($: EngineInterface, what: string, error: unknown): void {
   $.ui.log(`simple-view: ${what}: ${String(error)}`)
 }
 
+function logMiss($: EngineInterface, id: string, why = 'other calls kept the count'): void {
+  $.ui.log(`simple-view: /simple show misses ${id}; ${why}`, { to: 'debug' })
+}
+
 function isMode(word: string): word is SimpleViewMode {
   return word === 'on' || word === 'off'
 }
@@ -256,6 +260,7 @@ type CallMemory = {
   unheard: Map<string, Unheard>
   viewer: ViewerSite
   widest: Widest | null
+  counting: Promise<void>
 }
 
 function newMemory(): CallMemory {
@@ -266,6 +271,7 @@ function newMemory(): CallMemory {
     unheard: new Map(),
     viewer: newViewerSite(),
     widest: null,
+    counting: Promise.resolve(),
   }
 }
 
@@ -298,6 +304,16 @@ async function remember(
   memory: CallMemory,
   facts: Omit<CallFacts, 'seq' | 'generation'>,
 ): Promise<void> {
+  const turn = memory.counting.then(() => keepCount($, memory, facts))
+  memory.counting = turn
+  await turn
+}
+
+async function keepCount(
+  $: EngineInterface,
+  memory: CallMemory,
+  facts: Omit<CallFacts, 'seq' | 'generation'>,
+): Promise<void> {
   try {
     for (let attempt = 0; attempt < COUNT_TRIES; attempt += 1) {
       const generation = await generationOf($)
@@ -311,9 +327,9 @@ async function remember(
       )
       return
     }
-    $.ui.log(`simple-view: /simple show misses ${facts.tool_use_id}; other calls kept the count`)
+    logMiss($, facts.tool_use_id)
   } catch (error) {
-    logFailure($, `/simple show misses ${facts.tool_use_id}`, error)
+    logMiss($, facts.tool_use_id, String(error))
   }
 }
 
@@ -414,11 +430,11 @@ function noteUnheard(
   try {
     $.clock.after(0, () => {
       keepUnheard($, memory, props).catch((error: unknown) => {
-        logFailure($, `/simple show misses ${props.tool_use_id}`, error)
+        logMiss($, props.tool_use_id, String(error))
       })
     })
   } catch (error) {
-    logFailure($, `/simple show misses ${props.tool_use_id}`, error)
+    logMiss($, props.tool_use_id, String(error))
   }
 }
 

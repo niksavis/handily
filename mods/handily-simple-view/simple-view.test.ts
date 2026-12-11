@@ -92,6 +92,7 @@ type World = {
   clock: MockClock
   ids: string[]
   logs: string[]
+  shown: string[]
   transcript: string[]
   answer: (input: Record<string, unknown>) => Answer
   delayMs: number
@@ -179,6 +180,7 @@ function engineBeneath(on: On): World {
     clock: mock.clock(on, { now: 1_000_000 }),
     ids: [],
     logs: [],
+    shown: [],
     transcript: [],
     answer: () => answered('one\ntwo\n'),
     delayMs: 0,
@@ -267,6 +269,7 @@ function engineBeneath(on: On): World {
   })
   on('ui.log', (_$, e) => {
     world.logs.push(e.text)
+    if (e.to !== 'debug') world.shown.push(e.text)
     if (e.to === 'transcript') world.transcript.push(e.text)
     return { value: undefined }
   })
@@ -4878,6 +4881,18 @@ describe('/simple show', () => {
     expect(world.logs.some((line) => line.startsWith('simple-view: /simple show misses'))).toBe(
       true,
     )
+    expect(world.shown.filter((line) => line.includes('/simple show misses'))).toEqual([])
+  })
+
+  viewTest('counts every call of 8 calls that run at the same time', async (world, $) => {
+    const pending = Array.from({ length: 8 }, (_, index) =>
+      $.tool.call({ tool: 'Bash', command: `echo ${String(index)}` }),
+    )
+    await world.clock.settle()
+    await Promise.all(pending)
+    const range = '/simple show takes a call number from 1 to 8, where 1 is the last tool call.'
+    expect(await commandText($, 'show')).toBe(range)
+    expect(world.logs.filter((line) => line.includes('/simple show misses'))).toEqual([])
   })
 
   viewTest('prints the content of a new file as its diff', async (world, $) => {
