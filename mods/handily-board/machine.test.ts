@@ -178,6 +178,12 @@ function needing(agoMs: number, fields: Fields = {}): Fields {
   }
 }
 
+const BOARDS = '/home/person/.local/state/handily-board/boards'
+
+function storeLists(seen: World): string[] {
+  return seen.lists.filter((path) => path !== BOARDS)
+}
+
 function world(on: On, options: WorldOptions = {}): World {
   const state: World = {
     needs: options.needs ?? needsOf([]),
@@ -213,6 +219,7 @@ function world(on: On, options: WorldOptions = {}): World {
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: OWN_ID }))
   on('session.cwd', () => ({ value: ROOT }))
+  on('session.info', () => ({ value: { transcriptPath: '', platform: 'linux' } }))
   on('session.surfaces', () => ({ value: state.surfaces }))
   on('env.get', (_$, e) => ({ value: e.name === 'HOME' ? '/home/person' : undefined }))
   on('agent.list', () => ({ value: [] }))
@@ -486,7 +493,7 @@ describe(NO_SETTING_CRITERION, () => {
         'the folder that holds sessions/ and',
         'asks/.',
       ])
-      expect(seen.lists).toEqual([])
+      expect(storeLists(seen)).toEqual([])
       expect(seen.reads).toEqual([])
     })
   }
@@ -503,7 +510,7 @@ describe(NO_SETTING_CRITERION, () => {
         'path.',
         'Set it to the absolute path of the folder that holds sessions/ and asks/.',
       ])
-      expect(seen.lists).toEqual([])
+      expect(storeLists(seen)).toEqual([])
     },
   )
 
@@ -555,7 +562,7 @@ describe(NO_SETTING_CRITERION, () => {
         'The store is read only in a terminal',
         'session.',
       ])
-      expect(seen.lists).toEqual([])
+      expect(storeLists(seen)).toEqual([])
     },
   )
 })
@@ -1580,7 +1587,7 @@ describe('When steerly reports a session that waits for the person, the this mac
         '  codex',
       ])
       expect(seen.runs).toEqual([NEEDS_ARGV])
-      expect(seen.lists).toEqual([])
+      expect(storeLists(seen)).toEqual([])
     })
   }
 
@@ -1678,8 +1685,6 @@ describe('When the steerly output has a wrong version, a wrong type or a control
   })
 })
 
-const BOARDS = '/home/person/.local/state/handily-board/boards'
-
 function boardFile(id: string, fields: Fields): [string, FakeFile] {
   const body = {
     format: 'handily.board',
@@ -1725,7 +1730,71 @@ describe('When the store, claude agents and the shared board files list one sess
           ]),
         })
         const lines = await liveScreen($, seen, surface)
-        expect(lines).toEqual(['PROBE'])
+        expect(lines.slice(lines.findIndex((line) => line.startsWith('Sessions')))).toEqual([
+          'Sessions  7 · 1 needs you · 1 dead · 14s',
+          '◆ api-login  needs you                 2m',
+          '  api · claude',
+          '  waits on: owner go for the 0.24.0 rele…',
+          '─────────────────────────────────────────',
+          '■ old-lane  dead                      25m',
+          '  handily · claude · process gone',
+          '  ▸ runs npm run check · 25m old',
+          '─────────────────────────────────────────',
+          '◷ docs-pass  waiting                  14s',
+          '  docs · claude',
+          '  on: gh run watch 18842',
+          '  ▸ reviewed the README · 40m old',
+          '─────────────────────────────────────────',
+          '▶ dev  this  working                   1m',
+          '  development · claude',
+          '  ▸ builds the work overview',
+          '  next: rehearsal 7c after 16:20',
+          '─────────────────────────────────────────',
+          '▶ lane-b  working                      4m',
+          '  handily · codex',
+          '  ▸ writes the store reader',
+          '─────────────────────────────────────────',
+          '○ f00dfeed  idle                        ?',
+          '  claude',
+          '─────────────────────────────────────────',
+          '? scout  stale                         3h',
+          '  app · claude · last write 3h ago',
+        ])
+      },
+    )
+  }
+
+  for (const surface of SURFACES) {
+    test(
+      `waiting and idle rows fold into the button and needs you, dead and this session stay, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...foldStore(),
+            boardFile('w01', { state: 'waiting', waits_on: 'gh run watch 18842' }),
+            boardFile('w02', { state: 'waiting', waits_on: 'npm test' }),
+          ],
+          agents: agentsOf([
+            { sessionId: 'idle-one', name: 'idle-one', status: 'idle' },
+            { sessionId: 'idle-two', name: 'idle-two', status: 'idle' },
+          ]),
+        })
+        const lines = await liveScreen($, seen, surface)
+        expect(lines.filter((line) => /^[▶○?◆■◷] /.test(line))).toEqual([
+          '◆ decide  handily-s3yqhr               6m',
+          '◆ api-login  needs you                 2m',
+          '◆ lane-c7  needs you                   9m',
+          '■ old-lane  dead                      25m',
+          '■ lane-a3  dead                        1h',
+          '◷ w1  waiting                         14s',
+          '▶ dev  this  working                   1m',
+        ])
+        const ui = await mountTab($, surface, 'inline', 120)
+        expect(drawnOf(await ui.find({ key: 'machine:more' }))?.text).toBe(
+          '[ +59 more · 1 waiting · 2 working · 9 quiet · 2 idle · 45 stale ]',
+        )
+        await ui.unmount()
       },
     )
   }

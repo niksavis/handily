@@ -1894,8 +1894,10 @@ and the band draws even with no open task. Captures from the tests, at a band bo
 The tab reads the session store: a folder that another tool writes, with one JSON file for each
 session and one for each open owner ask. The tab lists the open asks first and then every
 session with its state. The board reads the store and never writes it. The tab also shows the
-sessions that wait for you from [steerly](#sessions-from-steerly), when it is installed. A
-capture from the tests, docked at 41 columns:
+sessions that wait for you from [steerly](#sessions-from-steerly), when it is installed, and
+the sessions that `claude agents` and the shared board files list (see
+[Sessions from claude agents and the board files](#sessions-from-claude-agents-and-the-board-files)).
+A capture from the tests, docked at 41 columns:
 
 ```text
 Sessions  6 · 2 need you · 1 dead · 12s
@@ -1947,7 +1949,8 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
 - The header counts the sessions, the asks and sessions that need you, the dead sessions, and
   the age of the read. Below 36 columns, or when it does not fit, the age drops first.
 - Asks come first: `decide`, then `old ask`, `approved` and `withdrawn`. Sessions follow by
-  state: `needs you`, `may wait`, `dead`, `working`, `quiet` and `stale`. This session goes first
+  state: `needs you`, `may wait`, `dead`, `waiting`, `working`, `quiet`, `idle` and `stale`. This
+  session goes first
   in its group and has the badge `this`.
 - The first line of a card is the mark, the name, the state word and the age. These four are never
   cut. When they do not fit on one line, the state and the age go on a second line.
@@ -1955,7 +1958,8 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
   session id as the name.
 - The second line is the project, the vendor and a note: `process gone` for a dead session,
   `last write 3h ago` for a stale one, or `clock ahead`.
-- A session that needs you has a `waits on:` line. The `▸` line is the now text of the session.
+- A session that needs you has a `waits on:` line. A session that waits for a command, such as a CI
+  run, has an `on:` line with what it waits for. The `▸` line is the now text of the session.
   A now text older than 15 minutes shows its own age, such as `· 25m old`. The `next:` line
   is the next text. Below 30 columns, the `next:` line drops.
 - The line under the facts is the item of the session: the `item` of its store file, such as
@@ -1971,14 +1975,15 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
   tab draws the cards.
 - The board escapes each control and bidi character in a text from a file.
 
-| Mark | Word                           | Colour     |
-| ---- | ------------------------------ | ---------- |
-| `◆`  | `decide`, `needs you`          | `warning`  |
-| `■`  | `dead`, a file not read        | `error`    |
-| `▶`  | `working`                      | `claude`   |
-| `○`  | `quiet`, `withdrawn`           | `subtle`   |
-| `?`  | `stale`, `old ask`, `may wait` | `inactive` |
-| `✓`  | `approved`                     | `success`  |
+| Mark | Word                           | Colour       |
+| ---- | ------------------------------ | ------------ |
+| `◆`  | `decide`, `needs you`          | `warning`    |
+| `■`  | `dead`, a file not read        | `error`      |
+| `◷`  | `waiting`                      | `suggestion` |
+| `▶`  | `working`                      | `claude`     |
+| `○`  | `quiet`, `idle`, `withdrawn`   | `subtle`     |
+| `?`  | `stale`, `old ask`, `may wait` | `inactive`   |
+| `✓`  | `approved`                     | `success`    |
 
 ### Asks
 
@@ -2001,7 +2006,8 @@ In every other session, the options show read only with `answer in the Orchestra
 
 With more than 12 rows, the tab folds. The fold keeps every ask, every session that needs you,
 every dead session and this session, and fills up to 6 rows with the rest. One button,
-`+58 · 4 working · 9 quiet · 45 stale`, counts what it hides. Pressed, it shows every row and
+`+58 · 4 working · 9 quiet · 45 stale`, counts what it hides by state: `may wait`, `waiting`,
+`working`, `quiet`, `idle` and `stale`. Pressed, it shows every row and
 becomes `hide 58`. The fold never hides an ask, a session that needs you or a dead session.
 
 ### Where the data comes from
@@ -2055,6 +2061,23 @@ Sessions  2 · 1 needs you · 0s
   `steerly is not installed.`, `steerly is too old for this board.` or
   `steerly gave no list of sessions.` A tool that steerly could not read shows after `steerly:`.
 - The tab runs steerly from your `PATH`, in your home folder, and only in a terminal session.
+
+### Sessions from claude agents and the board files
+
+The tab also reads two other sources and joins them with the store by session id:
+
+- `claude agents --json`, every 15 seconds in a terminal session. A session that waits for you
+  shows `needs you` with its question, a busy one `working`, an idle one `idle`, and one with an
+  unknown state `may wait`.
+- The shared board files that each board writes, read every 5 seconds (see
+  [Tasks for you in other sessions](#tasks-for-you-in-other-sessions)). A board that says it
+  waits shows `waiting` and an `on:` line, such as `on: gh run watch 18842`. A board with a
+  task in progress shows `working`, and one that says it is idle shows `idle`.
+
+A session that two or three sources list shows one row, with the name of the store when the store
+has it. The row takes the strongest state in this order: `dead`, `needs you`, `waiting`,
+`working`, `may wait`, `quiet`, `idle`, `stale`. A session that only `claude agents` lists
+and that has no name shows the first 8 characters of its id, and `?` as its age.
 
 ### States
 
