@@ -27,9 +27,11 @@
    A symlink, and a `__pycache__` file that is not bytecode of a source beside it, also stop it.
    Rebuildable content is deleted with no copy: bytecode, recognized `.pytest_cache`, `.ruff_cache` and `.import_linter_cache` content, and the bundled Lefthook files in `build/` and `.basicly/bin` whose bytes match the pinned hashes.
    Cleanup copies every file in `.basicly/usage`, each unrecognized file in those folders and any other git-ignored file (`*.basicly-bak` backups, local config) to `.git/basicly-preserved/<lane>-<id>/` with a manifest. It checks each copy by size and hash, then removes the worktree. Dependency directories keep their own rules.
-   Cleanup refuses to copy more when `.git/basicly-preserved` holds over 500 MB. Inspect that folder and remove the archives you no longer need.
+   Cleanup refuses to copy more when `.git/basicly-preserved` holds over 500 MB. Each archive is registered, and `basicly worktree prune-merged` removes it 7 days after its lane merged. Archives made before the registry existed are not registered: inspect them and remove the ones you no longer need.
+   For temporary files of a record, run `basicly worktree scratch RECORD` and use the folder it prints. The cleanup removes that folder once the ledger shows the record closed, so no agent deletes it.
    Cleanup deletes `origin/harness/<name>` when the base holds every path it changed. It keeps a branch whose head is still the commit the lane started from.
    It can reclaim a worktree whose directory is gone.
+5. **Sweep.** `basicly worktree prune --dry-run` lists every harness branch with its owner record and its class. Without `--dry-run` it removes the finished lanes this session made. It bundles unmerged work to `<repo>.worktrees/.bundles` first and names the bundle on the record. A bundle holds only the commits that origin's default branch lacks, so a restore needs a clone that holds the base commit the record names. The command exits 1 when an action did not complete. Another session's lane, or a branch made before lane metadata existed, waits for `--approve BRANCH`. Closing a record runs the same sweep for that record's own lanes, so close it from the main checkout after the merge. With gh present, that close makes one GitHub call per branch to find a squash merge.
 
 ## Hooks
 

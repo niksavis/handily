@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,7 @@ snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_template = _load("vault_template.py", "basicly_tracker_kit_vault_template")
+ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
 
 LEDGER_KIND = "ledger"
 LEDGER_FIELD = "ledger"
@@ -117,6 +119,14 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
     return found
 
 
+def _since(holder: Sequence[object] | None) -> str:
+    at = holder[3] if holder is not None and len(holder) > 3 else None
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return ""
+    whole = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(at))
+    return f"{whole}.{round((at % 1) * 1_000_000) % 1_000_000:06d}Z"
+
+
 def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> list[Any]:
 
     seqs: dict[str, int] = {}
@@ -141,15 +151,17 @@ def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> li
         desired = holder_name(holder)
         current = states[record].fields.get(events.HOLDER_FIELD, "")
         if holder or current:
+            since = _since(holder)
             payload = {"name": events.HOLDER_FIELD, "value": desired}
+            if since:
+                payload[events.IMPORT_MARK_KEY] = HOLDER_ACTOR
             generation = events.available_generation(record, events.KIND_FIELD, payload, taken)
             made = events.event_id_for(record, events.KIND_FIELD, payload, generation=generation)
             taken.add(made)
+            stamp = since or stamps[record]
             shown.append(
                 placed(
-                    events.Event(
-                        made, record, 0, events.KIND_FIELD, HOLDER_ACTOR, stamps[record], payload
-                    )
+                    events.Event(made, record, 0, events.KIND_FIELD, HOLDER_ACTOR, stamp, payload)
                 )
             )
     return shown
@@ -159,7 +171,7 @@ TEMPLATE_CACHE = "template-cache.json"
 
 
 def _carried_template(clone: Any, prefix: str) -> Any:
-    digest = hashlib.sha256(prefix.encode("utf-8") + b"\0")
+    digest = hashlib.sha256(f"{ready_store.code_key()}\0{prefix}\0".encode())
     path = clone.folder / vault_clone.EVENTS_NAME
     if path.is_file():
         with path.open("rb") as stream:
@@ -199,7 +211,7 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
     vault_clone.private(folder)
     valid = vault_clone.valid_events(clone)
     held = {
-        name: (*state.holder, state.name)
+        name: (*state.holder, state.name, state.since)
         for name, state in vault_fold.fold(valid).records.items()
         if state.holder is not None
     }
@@ -269,7 +281,7 @@ def _key(clone: Any, template: Mapping[str, object]) -> str:
     covers = clone.folder / vault_clone.COVERS_NAME
     head = covers.read_text(encoding="utf-8").strip() if covers.is_file() else ""
     shape = json.dumps(template, sort_keys=True)
-    return f"{VIEW_FORMAT} {head} {shape}\n" if head else ""
+    return f"{VIEW_FORMAT} {ready_store.code_key()} {head} {shape}\n" if head else ""
 
 
 def present(

@@ -143,7 +143,10 @@
       "Read(~/.copilot/config.json)",
       "Read(~/.config/gh/hosts.yml)",
       "Read(~/.claude/.credentials.json)",
-      "Read(~/.codex/auth.json)"
+      "Read(~/.codex/auth.json)",
+      "Bash(git * clean *-f*)",
+      "Bash(git clean -*f*)",
+      "Bash(git * clean -*f*)"
     ]
   },
   "subagentPromptCacheTtl": "1h",

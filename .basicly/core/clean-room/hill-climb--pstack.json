@@ -1,0 +1,64 @@
+{
+  "threshold": {
+    "max_run_words": 12,
+    "shingle_words": 8,
+    "max_share": 0.02,
+    "python_imports_ignored": true
+  },
+  "passed": true,
+  "target_sha256": "24e3dc4a2505e46951634140a696ac7f60fc447159fbab5f6d37cb6568b826dc",
+  "files": [
+    {
+      "file": ".basicly/core/skills/hill-climb/assets/properties.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/hill-climb/evals.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/hill-climb/references/measurements.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/hill-climb/references/metric-climb.md",
+      "longest_run": 8,
+      "share": 0.0035,
+      "runs": [],
+      "over": false,
+      "run_words": [
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "file": ".basicly/core/skills/hill-climb/references/rounds.md",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    },
+    {
+      "file": ".basicly/core/skills/hill-climb/skill.yaml",
+      "longest_run": 0,
+      "share": 0,
+      "runs": [],
+      "over": false,
+      "run_words": []
+    }
+  ]
+}

@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 import runner
 from orch_state import relay_guard, store
+from orch_state.overseer import HANDOVER
 
 from orch_guard import shell
 from orch_guard.places import WRITE_TOOLS, housed, is_repository, repository
@@ -42,6 +43,7 @@ OTHER_TOOLS = frozenset({
 LANE_PREFIX = "overseer-"
 LANES = ".worktrees"
 LANE_NAME = re.compile(r"overseer-[a-z0-9][a-z0-9-]*")
+RECORD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 STATE_FILES = ("memory.md", "state.json")
 PART = r"(?!\.)[^/]+"
 GUIDE = re.compile(
@@ -248,7 +250,8 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
     if home is None:
         return (
             f"overseer guard: {path} is outside your lane. Make a lane with "
-            f"`basicly worktree create {LANE_PREFIX}NAME` and write there, or file a record."
+            f"`basicly worktree create {LANE_PREFIX}NAME --record RECORD` and write there, "
+            "or file a record."
         )
     name = path.relative_to(home.resolve()).as_posix()
     if not allowed_path(name):
@@ -313,14 +316,34 @@ def _orch(args: list[str], here: Path) -> bool:
         return not any(arg.startswith("--se") for arg in args)
     if args[:1] == ["report"] or args[:2] == ["pace", "note"]:
         return _writes_here(args, here)
-    return args in ORCH_READS or (args[:1] == ["overseer"] and set(args[1:]) <= ORCH_SEAT)
+    return args in ORCH_READS or _seat(args)
+
+
+def _seat(args: list[str]) -> bool:
+    if args[:1] != ["overseer"] or args[1:2] == [] or args[1] not in ORCH_SEAT:
+        return False
+    rest = args[2:]
+    if rest in ([], ["--help"]):
+        return True
+    if args[1] != "release":
+        return False
+    if len(rest) == 2 and rest[0] == "--handover":
+        given = rest[1]
+    elif len(rest) == 1 and rest[0].startswith("--handover="):
+        given = rest[0].partition("=")[2]
+    else:
+        return False
+    return HANDOVER.fullmatch(given) is not None
 
 
 def _basicly(args: list[str], here: Path) -> bool:
     if args[:1] == ["tracker"]:
         return args[1:2] != [] and args[1] in TRACKER_READS
+    if args[:1] == ["worktree"] and len(args) == 5 and args[1:2] == ["create"]:
+        named = args[3] == "--record" and RECORD_ID.fullmatch(args[4]) is not None
+        return named and LANE_NAME.fullmatch(args[2]) is not None
     if args[:1] == ["worktree"] and len(args) == 3:
-        return args[1] in {"create", "cleanup"} and LANE_NAME.fullmatch(args[2]) is not None
+        return args[1] == "cleanup" and LANE_NAME.fullmatch(args[2]) is not None
     return lane(here) is not None and (args == STAGED or (len(args) == 1 and args[0] in CHECKS))
 
 
