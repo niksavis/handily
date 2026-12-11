@@ -29,8 +29,15 @@ Each mod commits its engine type snapshot in `mods/<name>/.claude-plugin/types/`
 types` loads each mod once, headless and without login, to lay the types again. A headless run
 lays no types. So after a Claude Code upgrade, the command fails for each mod whose
 `claude-code/index.d.ts` header names a version other than `claude --version`. It prints the
-`claude --plugin-dir` command that lays the types in an interactive session. `npm run check`
-refuses a snapshot file that git does not track.
+`claude --plugin-dir` command that lays the types in an interactive session. `npm run typecheck`
+and `npm run lint` do not fail on such a header. They check against the committed snapshot and
+print one `WARN` line per mod with both versions and the same command.
+
+A new mod has no snapshot. Lay its types once in an interactive session from the repository
+root, with the mod and each mod it depends on, for example
+`claude --plugin-dir mods/handily-board --plugin-dir mods/handily-workitems`. Then commit the
+files under `.claude-plugin/types/`. `npm run check` refuses a snapshot file that git does not
+track.
 
 On WSL, use a Linux `node` on `PATH`. A Windows Node.js install does not work for the hooks.
 

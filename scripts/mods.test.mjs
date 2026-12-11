@@ -229,7 +229,7 @@ const outdatedTypecheckRepo = makeRepoWithUnlaidContract({
 })
 const outdatedTypecheckResult = runMods(outdatedTypecheckRepo, 'typecheck', refusingClaude)
 
-test('typecheck neither runs claude nor fails when a laid header names another version', () => {
+test('typecheck neither lays the types again nor fails when a laid header names another version', () => {
   assert.equal(
     outdatedTypecheckResult.status,
     0,
@@ -240,6 +240,34 @@ test('typecheck neither runs claude nor fails when a laid header names another v
     engineHeader(staleVersion),
   )
 })
+
+const warnedRepo = makeRepoWithUnlaidContract({
+  listsDependency: true,
+  engineVersion: staleVersion,
+})
+writeFileSync(join(warnedRepo.root, 'eslint.config.mjs'), 'export default []\n')
+const warnedTypecheck = runMods(warnedRepo, 'typecheck', headlessClaude)
+const warnedLint = runMods(warnedRepo, 'lint', headlessClaude)
+
+function staleTypesWarnings(name, command) {
+  return `WARN ${name}: the header of mods/${name}/.claude-plugin/types/claude-code/index.d.ts names Claude Code ${staleVersion}, and the installed Claude Code is ${installedVersion}; the check runs against these laid types; lay them again in an interactive session: ${command}`
+}
+
+const staleTypesLines = [
+  staleTypesWarnings('base', 'claude --plugin-dir mods/base'),
+  staleTypesWarnings('dependent', 'claude --plugin-dir mods/dependent --plugin-dir mods/base'),
+]
+
+for (const [task, result] of [
+  ['typecheck', warnedTypecheck],
+  ['lint', warnedLint],
+]) {
+  test(`${task} warns once per mod and passes when a laid header names another version than the installed one`, () => {
+    const warnings = result.stdout.split('\n').filter((line) => line.startsWith('WARN '))
+    assert.deepEqual(warnings, staleTypesLines, result.stdout + result.stderr)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+  })
+}
 
 const unlistedRepo = makeRepoWithUnlaidContract({ listsDependency: false })
 const unlistedResult = runMods(unlistedRepo, 'types', headlessClaude)

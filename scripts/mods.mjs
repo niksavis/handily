@@ -182,7 +182,7 @@ function versionReadProblem(result, printed) {
   return undefined
 }
 
-function readInstalledVersion() {
+function askInstalledVersion() {
   const result = spawnSync('claude', ['--version'], {
     cwd: root,
     encoding: 'utf8',
@@ -190,7 +190,11 @@ function readInstalledVersion() {
     timeout: versionTimeoutMs,
   })
   const printed = firstLine(result.stdout ?? '').split(' ')[0]
-  const problem = versionReadProblem(result, printed)
+  return { printed, problem: versionReadProblem(result, printed) }
+}
+
+function readInstalledVersion() {
+  const { printed, problem } = askInstalledVersion()
   if (problem === undefined) return printed
   fail(
     `claude --version: cannot read the installed Claude Code version (${problem}); is the claude CLI on PATH?`,
@@ -250,13 +254,35 @@ function needsTypes(mod, dependencies) {
   return unlistedDependencies(mod, dependencies).length > 0
 }
 
+let peekedVersion
+
+function peekInstalledVersion() {
+  if (peekedVersion !== undefined) return peekedVersion.value
+  const { printed, problem } = askInstalledVersion()
+  peekedVersion = { value: problem === undefined ? printed : undefined }
+  return peekedVersion.value
+}
+
+function warnStaleTypes(mod, dependencies) {
+  const laidVersion = laidEngineVersion(mod)
+  if (laidVersion === undefined) return
+  const installedVersion = peekInstalledVersion()
+  if (installedVersion === undefined || installedVersion === laidVersion) return
+  console.log(
+    `WARN ${mod.name}: the header of ${posixPath(relative(root, engineTypesPath(mod)))} names Claude Code ${laidVersion}, and the installed Claude Code is ${installedVersion}; the check runs against these laid types; lay them again in an interactive session: ${layCommand(mod, dependencies)}`,
+  )
+}
+
 function layTypes(mods, { force, installedVersion, targets = mods }) {
   const configDir = mkdtempSync(join(tmpdir(), 'handily-types-'))
   try {
     for (const mod of targets) {
       const dependencies = dependenciesOf(mod, mods)
       layContracts(mod, dependencies)
-      if (!force && !needsTypes(mod, dependencies)) continue
+      if (!force && !needsTypes(mod, dependencies)) {
+        warnStaleTypes(mod, dependencies)
+        continue
+      }
       const pluginDirs = [mod, ...dependencies].flatMap((loaded) => ['--plugin-dir', loaded.dir])
       const result = spawnSync('claude', [...pluginDirs, '-p', 'ok'], {
         cwd: root,
