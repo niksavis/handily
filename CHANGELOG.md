@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.72.0 - 2026-12-11
+
+The board file has its own folder, a published format and a tool that reads it.
+
+### Changed
+
+- **The board file moved and has a published format.** Each board now writes its board file to
+  `handily/boards` in the state folder, not `handily-board/boards`. The file names its `writer`,
+  `vendor`, `heartbeat_s` and `ended_at`. The README of handily-board lists each field and the
+  liveness rule: live, stale or ended. The new tool `board_read` returns the own board from memory,
+  or every board file with its liveness, and names each refused file. An older board reads no file
+  of this version, so update every session. (handily-zepp39)
+
 ## handily-simple-view 0.16.2 - 2026-12-11
 
 simple-view counts every tool call that runs at the same time and keeps its miss note out of the transcript.
