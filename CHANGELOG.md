@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.68.0 - 2026-12-11
+
+A working Claude session that claude agents no longer lists shows unsure.
+
+### Added
+
+- **A working Claude session that `claude agents` no longer lists shows `? unsure`.** When two
+  whole reads of `claude agents` in a row miss a store session of vendor `claude` that reads
+  `working`, the Sessions block shows it as `unsure` with the line
+  `store: working · not in claude agents`. The fold never hides it. (handily-sfuaem.86008)
+
 ## handily-board 0.67.0 - 2026-12-11
 
 The Sessions block shows one row per session from the store, claude agents and the shared board files.
