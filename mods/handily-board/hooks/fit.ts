@@ -5,11 +5,20 @@ import { LOG_ROWS_AT_MOST } from './log'
 import type { PaneElements } from './pane'
 import { fitted } from './width'
 
-export type PaneFit = { logRows: number; itemsShown: number }
+export type PaneFit = {
+  logRows: number
+  itemsShown: number
+  forYouShown: number
+}
 
 const LOG_ROWS_AT_LEAST = 1
 const ITEMS_AT_LEAST = 1
-const WHOLE: PaneFit = { logRows: LOG_ROWS_AT_MOST, itemsShown: OPEN_ITEMS_SHOWN }
+const FOR_YOU_SHOWN = 3
+const WHOLE: PaneFit = {
+  logRows: LOG_ROWS_AT_MOST,
+  itemsShown: OPEN_ITEMS_SHOWN,
+  forYouShown: FOR_YOU_SHOWN,
+}
 
 function numberProp(props: Record<string, unknown>, name: string): number {
   const value = props[name]
@@ -69,14 +78,20 @@ export function treeRows(element: RenderElement, columns: number): number {
 
 function fitSteps(): PaneFit[] {
   const logs = Array.from({ length: LOG_ROWS_AT_MOST - LOG_ROWS_AT_LEAST }, (_, index) => ({
+    ...WHOLE,
     logRows: LOG_ROWS_AT_MOST - 1 - index,
-    itemsShown: OPEN_ITEMS_SHOWN,
   }))
+  const least = { ...WHOLE, logRows: LOG_ROWS_AT_LEAST }
   const items = Array.from({ length: OPEN_ITEMS_SHOWN - ITEMS_AT_LEAST }, (_, index) => ({
-    logRows: LOG_ROWS_AT_LEAST,
+    ...least,
     itemsShown: OPEN_ITEMS_SHOWN - 1 - index,
   }))
-  return [WHOLE, ...logs, ...items]
+  const fewest = { ...least, itemsShown: ITEMS_AT_LEAST }
+  const forYou = Array.from({ length: FOR_YOU_SHOWN - 1 }, (_, index) => ({
+    ...fewest,
+    forYouShown: FOR_YOU_SHOWN - 1 - index,
+  }))
+  return [WHOLE, ...logs, ...items, ...forYou]
 }
 
 export function overText(count: number): string {

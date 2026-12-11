@@ -81,6 +81,8 @@ export type ForYouView = {
   layout: RowLayout
   press: ForYouPress
   fields: Set<number>
+  shownAtMost?: number
+  otherOpen?: number
 }
 
 type TextStyle = Omit<TextProps, 'children'>
@@ -145,8 +147,16 @@ function headParts(
   return parts
 }
 
-function drawHead(elements: PaneElements, asked: readonly BoardTask[]): RenderElement {
+function drawHead(
+  elements: PaneElements,
+  asked: readonly BoardTask[],
+  otherOpen: number,
+): RenderElement {
   const { Box, Text } = elements
+  const other =
+    otherOpen > 0
+      ? [Text({ dimColor: true, children: ` · ${String(otherOpen)} in other sessions` })]
+      : []
   return Box({
     key: 'for-you-head',
     flexDirection: 'row',
@@ -156,6 +166,7 @@ function drawHead(elements: PaneElements, asked: readonly BoardTask[]): RenderEl
       ...headParts(asked, elements.signals).map((part) =>
         Text({ ...part.style, children: part.text }),
       ),
+      ...other,
     ],
   })
 }
@@ -303,8 +314,12 @@ function recommendedHotkeys(
   )
 }
 
-function shownOpenTasks(open: readonly BoardTask[], layout: RowLayout): readonly BoardTask[] {
-  return layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, OPEN_SHOWN)
+function shownOpenTasks(
+  open: readonly BoardTask[],
+  layout: RowLayout,
+  atMost: number,
+): readonly BoardTask[] {
+  return layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, atMost)
 }
 
 export function freeHotkeys({
@@ -316,7 +331,7 @@ export function freeHotkeys({
     .filter(isForPerson)
     .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
-  const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout)
+  const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout, OPEN_SHOWN)
   const taken = keyed.filter(
     (task) =>
       shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),
@@ -1163,21 +1178,22 @@ export function drawForYou(elements: PaneElements, view: ForYouView): RenderElem
   const sent = asked.filter(
     (task) => task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task),
   )
-  const shownOpen = shownOpenTasks(open, view.layout)
+  const atMost = view.shownAtMost ?? OPEN_SHOWN
+  const shownOpen = shownOpenTasks(open, view.layout, atMost)
   const isAllOpenShown = shownOpen.length === open.length
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shownOpen, view)
   const draw = (task: BoardTask) => drawTask(elements, task, idWidth, view, hotkeys.get(task.id))
   const sentCount = String(sent.length)
   return [
-    drawHead(elements, asked),
+    drawHead(elements, asked, view.otherOpen ?? 0),
     ...shownOpen.map(draw),
-    open.length > OPEN_SHOWN
+    open.length > atMost
       ? Button({
           key: 'for-more',
           label: isAllOpenShown
-            ? `first ${String(OPEN_SHOWN)} for you`
-            : `+${String(open.length - OPEN_SHOWN)} more for you`,
+            ? `first ${String(atMost)} for you`
+            : `+${String(open.length - atMost)} more for you`,
           onPress: () => {
             view.layout.toggle(FOR_YOU_GROUP)
           },

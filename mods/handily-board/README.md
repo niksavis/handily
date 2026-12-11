@@ -433,9 +433,12 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   order: done tasks, ended agents, older Log rows, then open tracker items. Done tasks and ended
   agents stay folded unless you opened them. The Log shows fewer rows, down to the newest one,
   and `+N earlier` holds the rest. With no tasks, the tracker list shows fewer items, down to
-  one, and `all N open` holds the rest. A fold that you opened stays open. Rows that need you
-  never fold: the tasks for you, a waiting agent and a permission ask. The tasks of the list do
-  not fold either.
+  one, and `all N open` holds the rest. Then `For you` shows fewer of your open tasks, down to
+  one, and `+N more for you` holds the rest, so that `For you in other sessions` below it stays
+  in view. A fold that you opened stays open. These rows never fold: a task for you from another
+  session, a waiting agent and a permission ask. The tasks of the list do not fold either.
+- The head of `For you` also counts the open tasks for you of other sessions, such as
+  `For you  ◆ 7 open · 1 in other sessions`. So a short pane always shows that they exist.
 - When the smallest board is still taller than the pane, the first row is dim and says how
   many rows do not fit, such as `3 rows do not fit`. Tab or down moves the view to them. The
   board counts the rows of its own drawing. Tests cover this; no live check has confirmed it
@@ -920,6 +923,7 @@ For you in other sessions  ◆ 1 open
 
 That task names a release, so it has no button.
 
+- The newest task comes first, by the time that its session asked it.
 - You answer a task here with its button or its answer field. The answer goes to the session that
   asked, and that session's board records it. The row then shows `sent, steerly takes it now` until
   the other session has it.

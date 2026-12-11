@@ -258,6 +258,10 @@ export function drawWaiting(
   })
 }
 
+export function otherOpenCount(pane: SharedPane): number {
+  return pane.boards.reduce((sum, board) => sum + board.tasks.length, 0)
+}
+
 export function drawShared(
   elements: PaneElements,
   pane: SharedPane,
@@ -265,7 +269,9 @@ export function drawShared(
   free: readonly string[],
 ): RenderElement[] {
   const { Box, Text } = elements
-  const rows = pane.boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
+  const rows = pane.boards
+    .flatMap((board) => board.tasks.map((task) => ({ board, task })))
+    .sort((a, b) => (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0))
   const note =
     pane.waiting.note === null ? [] : [Text({ dimColor: true, children: pane.waiting.note })]
   const count = rows.length + pane.waiting.sessions.length
@@ -273,7 +279,7 @@ export function drawShared(
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
   if (count === 0) return note
   const { mark, color } = elements.signals.waitsForYou
-  const hidden = rows.length - ROWS_AT_MOST
+  const hidden = rows.length - shown.length
   return [
     Box({
       key: 'shared-head',

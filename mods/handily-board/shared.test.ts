@@ -4,6 +4,10 @@ import {
   MACHINE,
   OWN_SESSION_ID,
   PANE,
+  PLUGIN,
+  drawnOf,
+  paneProps,
+  screenOf,
   board,
   TEST_BOARDS_DIR,
   TOOL_ADD,
@@ -572,6 +576,97 @@ describe('When a background session asks a question, its options show as a task 
       expect([front.deny, approval.deny]).toEqual([undefined, undefined])
       const own = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
       expect(own?.tasks ?? []).toEqual([])
+    },
+  )
+})
+
+const GOAL_LENGTHS = [200, 130, 103, 101, 96, 96, 127]
+const GOAL_WORDS =
+  'release the next version with the merged pull requests, every required workflow green on the tagged commit, then the next change shown to the person before it lands on the main branch of the project'
+
+function goalTitle(at: number, length: number): string {
+  return `Goal 2026-12-11 project-${String(at + 1)} [0123456789ab]: ${GOAL_WORDS}`.slice(0, length)
+}
+
+async function shortPane(
+  $: Parameters<typeof mountTab>[0],
+  seen: World,
+  bodyRows: number,
+): Promise<string[]> {
+  const mountAt = () =>
+    $.ui.mount({
+      plugin: PLUGIN,
+      surface: 'terminal',
+      component: 'Pane',
+      requestId: PANE,
+      props: { ...paneProps('dock', 60), scroll: { offset: 0, bodyRows } },
+    })
+  const first = await mountAt()
+  await seen.clock.settle()
+  await seen.clock.advance(1_000)
+  await seen.clock.settle()
+  await first.unmount()
+  const ui = await mountAt()
+  const root = drawnOf(await ui.find({ type: 'Box' }))
+  await ui.unmount()
+  if (root === null) throw new Error('the pane drew no Box')
+  return screenOf(root, 60).map((line) => line.trimEnd())
+}
+
+describe('When this board has 7 open decide tasks and the pane is short, a task for the person from another session still shows', () => {
+  for (const bodyRows of [32, 40]) {
+    test(
+      `7 own decide tasks and 1 task of another session at ${String(bodyRows)} rows show the other task and its count`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        await start($)
+        for (const [at, length] of GOAL_LENGTHS.entries()) {
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title: goalTitle(at, length),
+            options: ['go (confirm)', 'change it'],
+            recommended: 1,
+          })
+        }
+        putOther(seen, otherFile(seen.clock.now()))
+        const shown = (await shortPane($, seen, bodyRows)).slice(0, bodyRows)
+        expect(shown.filter((line) => line.startsWith('For you'))).toEqual([
+          'For you  ◆ 7 open · 1 in other sessions',
+          'For you in other sessions  ◆ 1 open',
+        ])
+        expect(shown.some((line) => line.includes('Release steerly 0.2.0?'))).toBe(true)
+      },
+    )
+  }
+})
+
+describe('When other sessions have several open tasks for the person, the newest shows first', () => {
+  test(
+    'a task asked 1 minute ago comes before a task asked 9 minutes ago',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      putOther(
+        seen,
+        JSON.stringify({
+          format: 'handily.board',
+          v: 1,
+          session: OTHER_ID,
+          name: 'steerly',
+          updated_at: now,
+          for_person: [
+            { id: 3, kind: 'do', title: 'Older task', options: [], asked_at: now - 540_000 },
+            { id: 4, kind: 'do', title: 'Newer task', options: [], asked_at: now - 60_000 },
+          ],
+        }),
+      )
+      const lines = await pane($, seen)
+      const titles = lines.filter((line) => line.includes(' task') && /Older|Newer/u.test(line))
+      expect(titles).toEqual(['  Newer task', '  Older task'])
     },
   )
 })

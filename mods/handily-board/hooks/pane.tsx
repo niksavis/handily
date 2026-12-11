@@ -62,7 +62,7 @@ import {
 import { drawForYou, freeHotkeys } from './for-you-view'
 import type { RemoteVerb } from './remote'
 import type { SharedTask } from './shared'
-import { type SharedPane, drawRunning, drawShared } from './shared-view'
+import { type SharedPane, drawRunning, drawShared, otherOpenCount } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1214,7 +1214,7 @@ export async function drawPane(
   const layout = rowLayout(host, await host.expanded(), act, (key) => ui.focus(key))
   const chat = ui.chat()
   const fields = new Set<number>()
-  const forYou = drawForYou(elements, {
+  const forYouView = {
     list: all,
     now: work.now,
     notes: ui.notes(),
@@ -1225,8 +1225,8 @@ export async function drawPane(
     layout,
     press: forYouPress(host, ui, act, { chat, list: all }, work.now),
     fields,
-  })
-  for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)
+    otherOpen: otherOpenCount(shared),
+  }
   const free = freeHotkeys({ list: all, layout, now: work.now })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
@@ -1266,24 +1266,23 @@ export async function drawPane(
   const agents = drawAgents(elements, work.agents, layout, work.now, agentsOpener(ui))
   const footer = drawFooter(elements, host, act)
   const keyRow = drawKeyRow(elements)
-  return Box({
-    flexDirection: 'column',
-    children: fitTree(elements, (fit) => [
-      ...session,
-      ...plan,
-      ...forYou,
-      ...drawShared(elements, shared, work.now, free),
-      ...findings,
-      ...tasksOf(fit),
-      work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,
-      ...agents,
-      ...drawRunning(elements, shared, work.now),
-      ...drawLog(elements, { ...log, rowsAtMost: fit.logRows }),
-      Text({ children: ' ' }),
-      footer,
-      ...keyRow,
-    ]),
-  })
+  const children = fitTree(elements, (fit) => [
+    ...session,
+    ...plan,
+    ...drawForYou(elements, { ...forYouView, shownAtMost: fit.forYouShown }),
+    ...drawShared(elements, shared, work.now, free),
+    ...findings,
+    ...tasksOf(fit),
+    work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,
+    ...agents,
+    ...drawRunning(elements, shared, work.now),
+    ...drawLog(elements, { ...log, rowsAtMost: fit.logRows }),
+    Text({ children: ' ' }),
+    footer,
+    ...keyRow,
+  ])
+  for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)
+  return Box({ flexDirection: 'column', children })
 }
 
 function logFilter(work: PaneWork, shown: AgentsShown, layout: RowLayout): LogFilter | undefined {
