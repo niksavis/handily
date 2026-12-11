@@ -2124,25 +2124,72 @@ describe('When the newest reading of the usage snapshot file is under 30 minutes
 describe('When the this machine tab does not fit its pane, the Usage rows of the 5h and 7d windows fold into one expander', () => {
   for (const surface of SURFACES) {
     test(
-      `a short pane folds the two rows into one button, on ${surface}`,
+      `a short pane folds the two rows into one button that opens and hides them, on ${surface}`,
       WITH_STORE,
       async ($, on) => {
         const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
         await liveScreen($, seen, surface)
-        const lines = await screenAt($, surface, 'dock', 41, 12)
-        expect(usageLines(lines).slice(0, 2)).toEqual([
+        const roomy = await screenAt($, surface, 'dock', 41)
+        const short = roomy.length - 1
+        const lines = await screenAt($, surface, 'dock', 41, short)
+        expect(lines).toHaveLength(short)
+        expect(lines.slice(0, -2)).toEqual(roomy.slice(0, -3))
+        expect(lines.slice(lines.findIndex((line) => line.startsWith('Usage')))).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '[ 5h 70% · 7d 31% ]',
         ])
-        const ui = await mountTab($, surface, 'dock', 41, 12)
+        const ui = await mountTab($, surface, 'dock', 41, short)
         await ui.press({ key: 'usage:more' })
         await ui.unmount()
         await seen.clock.settle()
-        expect(usageLines(await screenAt($, surface, 'dock', 41, 12))).toEqual([
+        const open = await screenAt($, surface, 'dock', 41, short)
+        expect(open.slice(open.findIndex((line) => line.startsWith('Usage')))).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+          '[ hide ]',
+        ])
+        const again = await mountTab($, surface, 'dock', 41, short)
+        await again.press({ key: 'usage:more' })
+        await again.unmount()
+        await seen.clock.settle()
+        const shut = await screenAt($, surface, 'dock', 41, short)
+        expect(shut.slice(shut.findIndex((line) => line.startsWith('Usage')))).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '[ 5h 70% · 7d 31% ]',
+        ])
+      },
+    )
+
+    test(
+      `a pane with room keeps both rows and draws no fold button, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        await liveScreen($, seen, surface)
+        const ui = await mountTab($, surface, 'dock', 41)
+        const lines = await screen(ui, 41)
+        expect(await ui.find({ key: 'usage:more' })).toBeUndefined()
+        await ui.unmount()
+        expect(lines.slice(lines.findIndex((line) => line.startsWith('Usage')))).toEqual([
           'Usage  ✓ 5h on track · reading 1m old',
           '5h 70% · +12%/h · ~97% at reset 2h',
           '7d 31% · +0.3%/h · ~54% at reset 3d',
         ])
+      },
+    )
+
+    test(
+      `a tab that is still too tall after the fold says how many rows do not fit, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ON_TRACK, WEEK)] })
+        await liveScreen($, seen, surface)
+        const roomy = await screenAt($, surface, 'dock', 41)
+        const folded = await screenAt($, surface, 'dock', 41, roomy.length - 1)
+        const tiny = await screenAt($, surface, 'dock', 41, 5)
+        expect(tiny[0]).toBe(`${String(folded.length + 1 - 5)} rows do not fit`)
+        expect(tiny.slice(1)).toEqual(folded)
       },
     )
 

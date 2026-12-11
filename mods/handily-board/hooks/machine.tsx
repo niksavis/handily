@@ -27,7 +27,7 @@ import {
   SESSION_FILES_AT_MOST,
 } from './store'
 import { escaped } from './tasks'
-import { treeRows } from './fit'
+import { overText, treeRows } from './fit'
 import type { UsageMark, UsageText } from './usage-view'
 import { displayWidth, fitted, padToWidth } from './width'
 
@@ -1219,8 +1219,21 @@ export function drawMachine(
   const { bodyRows } = elements
   const rowsOf = (tree: readonly RenderElement[]) =>
     tree.reduce((sum, child) => sum + treeRows(child, elements.bodyColumns), 0)
-  const isOver = bodyRows !== undefined && rowsOf(whole) > bodyRows
-  return elements.Box({ flexDirection: 'column', children: isOver ? draw(true) : whole })
+  if (bodyRows === undefined || rowsOf(whole) <= bodyRows) {
+    return elements.Box({ flexDirection: 'column', children: whole })
+  }
+  const folded = draw(true)
+  const over = rowsOf(folded) + 1 - bodyRows
+  const note = elements.Box({
+    key: 'rows-over',
+    children: [
+      elements.Text({ dimColor: true, children: fitted(overText(over), elements.bodyColumns) }),
+    ],
+  })
+  return elements.Box({
+    flexDirection: 'column',
+    children: over > 1 ? [note, ...folded] : folded,
+  })
 }
 
 const USAGE_FOLD_KEY = 'usage:more'
@@ -1264,25 +1277,24 @@ function usageRows(
   columns: number,
   isFolded: boolean,
 ): RenderElement[] {
-  if (isFolded && usage.folded !== undefined && !elements.expanded.has(USAGE_FOLD_KEY)) {
-    return [
-      elements.Box({
-        key: `${USAGE_FOLD_KEY}:box`,
-        children: [
-          elements.Button({
-            key: USAGE_FOLD_KEY,
-            label: fitted(usage.folded, Math.max(columns - 4, 1)),
-            onPress: () => {
-              elements.toggle(USAGE_FOLD_KEY)
-            },
-          }),
-        ],
-      }),
-    ]
-  }
-  return usage.rows.map((row, index) =>
+  const rows = usage.rows.map((row, index) =>
     lineOf(elements, `usage:${String(index)}`, [{ text: row }], columns),
   )
+  if (!isFolded || usage.folded === undefined) return rows
+  const isOpen = elements.expanded.has(USAGE_FOLD_KEY)
+  const button = elements.Box({
+    key: `${USAGE_FOLD_KEY}:box`,
+    children: [
+      elements.Button({
+        key: USAGE_FOLD_KEY,
+        label: fitted(isOpen ? 'hide' : usage.folded, Math.max(columns - 4, 1)),
+        onPress: () => {
+          elements.toggle(USAGE_FOLD_KEY)
+        },
+      }),
+    ],
+  })
+  return isOpen ? [...rows, button] : [button]
 }
 
 function usageBlock(

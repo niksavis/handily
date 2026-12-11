@@ -2125,7 +2125,9 @@ The head gives the verdict of the 5-hour window and the age of the newest readin
 - With no file, or a file with no valid window, the block shows `○ no reading yet` and the line
   `limits show after the first reply`.
 - When the tab is taller than its pane, the two window rows fold into one button, such as
-  `[ 5h 70% · 7d 31% ]`. A press opens them.
+  `[ 5h 70% · 7d 31% ]`. A press opens them, and the `[ hide ]` button under them folds them
+  again. When the folded tab is still too tall, its first row says how many rows do not fit, such
+  as `28 rows do not fit`, and the pane scrolls.
 - An inline tab draws the block in one row when it fits, such as
   `Usage  ✓ 5h on track · 5h 70% +12%/h ~97% · 7d 31% +0.3%/h ~54% · 1m`.
 
