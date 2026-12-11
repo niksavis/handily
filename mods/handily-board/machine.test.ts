@@ -502,7 +502,7 @@ describe(NO_SETTING_CRITERION, () => {
         'asks/.',
       ])
       expect(storeLists(seen)).toEqual([])
-      expect(seen.reads.filter((path) => path !== SNAPSHOT)).toEqual([])
+      expect(seen.reads).toEqual([SNAPSHOT])
       expectBoardsOnly(seen)
     })
   }
@@ -1970,5 +1970,27 @@ describe('When the usage snapshot file holds readings of the last 30 minutes, th
       const seen = world(on)
       expect(usageLines(await liveScreen($, seen, surface))).toEqual([])
     })
+
+    test(
+      `the snapshot file is read at most once in 15 seconds while the tab draws, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on)
+        const snapshotReads = () => seen.reads.filter((path) => path === SNAPSHOT).length
+        await screenAt($, surface, 'dock', 41)
+        await seen.clock.settle()
+        expect(snapshotReads()).toBe(1)
+        await seen.clock.advance(10 * SECOND)
+        await seen.clock.settle()
+        await screenAt($, surface, 'dock', 41)
+        await seen.clock.settle()
+        expect(snapshotReads()).toBe(1)
+        await seen.clock.advance(6 * SECOND)
+        await seen.clock.settle()
+        await screenAt($, surface, 'dock', 41)
+        await seen.clock.settle()
+        expect(snapshotReads()).toBe(2)
+      },
+    )
   }
 })
