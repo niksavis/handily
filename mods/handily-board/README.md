@@ -1104,7 +1104,13 @@ folder, and a relative one is refused by name. Tasks for you and the lists of ag
   table line under a column head: time, project,
   task, took, cost, tokens and tests. Below 41 columns the day head drops the word tasks and a row
   drops its tokens; an opened row keeps them. The pane reads the files when it opens and every 60
-  seconds while it is shown.
+  seconds while it is shown. During the first read, and when the folder is refused or cannot be
+  read, the pane shows the rows of this session from memory. Each read problem takes its own line
+  with a mark: `■` for a file that was not read, `◆` for lines that do not read, older files past
+  the newest 200, and rows of this session that the write could not keep. An opened row names the
+  reason of each missing value, such as `cost —: this host keeps no cost`. From 76 columns the
+  tests column shows passed of total, such as `✓ 42/42`. From 116 columns it shows `✓ 42 passed`,
+  and the footer adds `/board: this session`.
 - Any local process can write to the folder, so a row is information, never evidence.
 
 ### Findings

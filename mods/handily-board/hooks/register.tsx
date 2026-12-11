@@ -66,6 +66,8 @@ import {
   historyKeep,
   historyRows,
   noteHistory,
+  withOwnRows,
+  type HistoryRow,
 } from './history'
 import {
   EMPTY_ACTIVITY,
@@ -875,6 +877,8 @@ type HistoryView = {
   open: Set<string>
   count: number
   isKeysShown: boolean
+  own: readonly HistoryRow[]
+  ownProblem: string | undefined
 }
 
 const boardKeys = { isShown: false }
@@ -886,6 +890,8 @@ const historyView: HistoryView = {
   open: new Set(),
   count: HISTORY_PANE_ROWS,
   isKeysShown: false,
+  own: [],
+  ownProblem: undefined,
 }
 
 async function refreshHistory($: EngineInterface): Promise<void> {
@@ -925,7 +931,10 @@ async function keepHistory($: EngineInterface, before: BoardList): Promise<void>
     const testRuns = await readTestRuns($)
     const host = historyHost($)
     const rows = historyRows(before, after, activity, await host.session(), now, testRuns)
-    await noteHistory(host, historyQueue, rows, now)
+    if (rows.length === 0) return
+    historyView.own = withOwnRows(historyView.own, rows)
+    historyView.ownProblem = await noteHistory(host, historyQueue, rows, now)
+    $.ui.invalidate('ui.render')
   } catch (error) {
     $.ui.log(`handily-board: the history file was not written: ${String(error)}`, { to: 'debug' })
   }
@@ -4039,7 +4048,7 @@ export const register: Register = (on, options) => {
     return drawHistory(elements, historyView.read, now, {
       ...historyView,
       isFocused: e.props.isFocused,
-      marks: { done: glyphs.done, blocked: glyphs.blocked },
+      marks: { done: glyphs.done, blocked: glyphs.blocked, warning: glyphs.waitsForYou },
     })
   })
 

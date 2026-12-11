@@ -269,20 +269,39 @@ async function writeHistory(
   await host.write(path, historyText(written, rows, now))
 }
 
+const ERROR_CODE = /\bE[A-Z]{2,}\b/u
+
+export function errorCode(error: unknown): string {
+  return (
+    ERROR_CODE.exec(error instanceof Error ? error.message : String(error))?.[0] ?? 'not readable'
+  )
+}
+
+export function withOwnRows(own: readonly HistoryRow[], rows: readonly HistoryRow[]): HistoryRow[] {
+  const keyOf = (row: HistoryRow) =>
+    `${row.sessionId}:${String(row.task.id)}:${row.started_at ?? row.at}`
+  const added = new Set(rows.map(keyOf))
+  return [...own.filter((row) => !added.has(keyOf(row))), ...rows].slice(-HISTORY_MAX_ROWS)
+}
+
 export async function noteHistory(
   host: HistoryHost,
   keep: HistoryKeep,
   rows: readonly HistoryRow[],
   now: number,
-): Promise<void> {
+): Promise<string | undefined> {
+  let problem: string | undefined
   const run = async () => {
     try {
       await writeHistory(host, rows, now)
+      problem = undefined
     } catch (error) {
       host.log(`handily-board: the history file was not written: ${String(error)}`)
+      problem = errorCode(error)
     }
   }
   const done = keep.queue.then(run, run)
   keep.queue = done
   await done
+  return problem
 }

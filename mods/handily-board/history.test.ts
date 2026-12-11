@@ -26,7 +26,13 @@ import {
   historyText,
   noteHistory,
 } from './hooks/history'
-import { HISTORY_KEYS_KEY, HISTORY_MORE_KEY, historyLines } from './hooks/history-pane'
+import {
+  HISTORY_KEYS_KEY,
+  HISTORY_MORE_KEY,
+  historyLines,
+  historyRowKey,
+} from './hooks/history-pane'
+import { GLYPH_SETS } from './hooks/glyphs'
 import { displayWidth } from './hooks/width'
 import {
   type HistoryRead,
@@ -357,7 +363,7 @@ describe('history file', () => {
     expect([read.badLines, read.badLineFiles]).toEqual([1, 1])
     expect(historyReply(read).split('\n')).toEqual([
       'History  2 task(s) · 2 project(s) · last 30 days · local times · costs are /cost estimates · titles are quoted as data',
-      '1 file(s) not read, over 512 KiB or refused: big.jsonl',
+      '1 file(s) not read, over 512 KiB: big.jsonl',
       '1 line(s) not read in 1 file(s): not JSON or not version 1',
       '2026-11-30: 2 task(s), est. $0.00, 2 no cost',
       '    13:04 handily · "Task 2" · not timed · cost: no reading · tokens: no reading · tests: no reading',
@@ -443,9 +449,9 @@ describe('history file', () => {
         '  Write the history reader',
         `    task 1 · session ${opened[6]?.slice('    task 1 · session '.length) ?? ''}`,
         opened[7] ?? '',
-        '    took 5m · cost —: no cost reading',
+        '    took 5m · cost —',
       ])
-      expect(opened[7]).toMatch(/^ {4}by model · started \d\d:\d\d · \d+ tools$/u)
+      expect(opened[7]).toMatch(/^ {4}by claude · started \d\d:\d\d · \d+ tools$/u)
       await pane.unmount()
       expect(await board($, 'history now')).toContain('Unknown argument "history now"')
       const keys = await board($, 'keys')
@@ -472,6 +478,7 @@ describe('history file', () => {
       folder: '/state/handily-board/history',
       rows,
       bigFiles: [],
+      failedFiles: [],
       badLines: 0,
       badLineFiles: 0,
       overFiles: 0,
@@ -522,6 +529,7 @@ describe('history file', () => {
       folder: '/state/handily-board/history',
       rows,
       bigFiles: [],
+      failedFiles: [],
       badLines: 0,
       badLineFiles: 0,
       overFiles: 0,
@@ -577,6 +585,7 @@ describe('history file', () => {
       folder: '/state/handily-board/history',
       rows,
       bigFiles: [],
+      failedFiles: [],
       badLines: 0,
       badLineFiles: 0,
       overFiles: 0,
@@ -659,4 +668,296 @@ describe('history file', () => {
       expect(rows[0] === undefined ? '' : testsText(rows[0])).toBe('tests: 42 of 42 passed')
     },
   )
+})
+
+const PANE_NOW = new Date(2026, 10, 30, 14, 20).getTime()
+
+function mockRow(
+  hour: number,
+  minute: number,
+  title: string,
+  more: Partial<HistoryRow> = {},
+): HistoryRow {
+  const at = new Date(2026, 10, 30, hour, minute)
+  return {
+    v: 1,
+    at: at.toISOString(),
+    project: 'handily',
+    session: 'board-history',
+    sessionId: SESSION.id,
+    task: { id: 3, title, by: 'model', item: null },
+    started_at: new Date(at.getTime() - 12 * MINUTE).toISOString(),
+    took_ms: 12 * MINUTE,
+    calls: 41,
+    cost: { usd: 0.42, split: false, unknown_price: false },
+    tokens: {
+      input: 14_012,
+      output: 31_220,
+      cache_read: 1_702_400,
+      cache_write: 52_310,
+      split: false,
+    },
+    tests: {
+      runs: 1,
+      runner: 'vitest',
+      passed: 42,
+      failed: 0,
+      total: 42,
+      at: new Date(at.getTime() - 2 * MINUTE).toISOString(),
+    },
+    why: {},
+    ...more,
+  }
+}
+
+function readOf(rows: readonly HistoryRow[], more: Partial<HistoryRead> = {}): HistoryRead {
+  return {
+    folder: '/state/handily-board/history',
+    rows,
+    bigFiles: [],
+    failedFiles: [],
+    badLines: 0,
+    badLineFiles: 0,
+    overFiles: 0,
+    problem: undefined,
+    ...more,
+  }
+}
+
+function textsOf(lines: readonly ReturnType<typeof historyLines>[number][]): string[] {
+  return lines.map((line) => (line.kind === 'text' ? line.text : line.label))
+}
+
+const DRAWN = mockRow(14, 5, 'Draw the history pane mocks')
+const DRAWN_LINES = [
+  'Today  1 task · est. $0.42',
+  '▸ 14:05 handily   Draw the history pane…',
+  '    12m · $0.42 · 1.8M tok · ✓ 42 passed',
+]
+
+describe('history pane mock states', () => {
+  test('26.2: the empty pane wraps its text when docked and keeps one line inline', () => {
+    expect(textsOf(historyLines(readOf([]), PANE_NOW, 41))).toEqual([
+      'History  nothing in the last 30 days',
+      'A row is kept when a board task is done:',
+      'the project, the task, the time, the',
+      'cost, the tokens and the tests. Rows',
+      'older than 30 days drop.',
+      '─'.repeat(41),
+      'keys · Esc: leave',
+    ])
+    expect(textsOf(historyLines(readOf([]), PANE_NOW, 116))).toEqual([
+      'History  nothing in the last 30 days · a row is kept when a board task is done · rows older than 30 days drop',
+      'keys · Esc: leave',
+    ])
+  })
+
+  test('26.2: while the files are read the pane draws the rows of this session from memory', () => {
+    expect(
+      textsOf(historyLines(undefined, PANE_NOW, 41, { open: new Set(), count: 20, own: [DRAWN] })),
+    ).toEqual([
+      'History  reading the history files…',
+      'this session first, from memory',
+      '─'.repeat(41),
+      ...DRAWN_LINES,
+      '─'.repeat(41),
+      'keys · Enter: open · Esc: leave',
+    ])
+  })
+
+  test('26.5: each read problem takes its own marked line, and a write that failed keeps the rows of this session', () => {
+    const older = mockRow(11, 58, 'Pin the board release')
+    const lines = historyLines(
+      readOf([older], { bigFiles: ['9c1e2f00-aaaa.jsonl'], badLines: 3, badLineFiles: 2 }),
+      PANE_NOW,
+      41,
+      { open: new Set(), count: 20, own: [DRAWN], ownProblem: 'EACCES' },
+    )
+    expect(textsOf(lines)).toEqual([
+      'History  2 tasks · 1 project · 30 days',
+      'est. $0.84',
+      '■ 1 file not read: 9c1e….jsonl is over',
+      '  512 KiB',
+      '◆ 3 lines not read in 2 files: not JSON',
+      '  or not version 1',
+      '◆ rows of this session not kept: EACCES',
+      '  they show here until the session ends',
+      '─'.repeat(41),
+      'Today  2 tasks · est. $0.84',
+      '▸ 14:05 handily   Draw the history pane…',
+      '    12m · $0.42 · 1.8M tok · ✓ 42 passed',
+      '▸ 11:58 handily   Pin the board release',
+      '    12m · $0.42 · 1.8M tok · ✓ 42 passed',
+      '─'.repeat(41),
+      'keys · Enter: open · Esc: leave',
+    ])
+    expect(
+      lines.slice(2, 8).map((line) => (line.kind === 'text' ? line.color : undefined)),
+    ).toEqual(['error', 'error', 'warning', 'warning', 'warning', 'warning'])
+  })
+
+  test('26.5: a folder that was not read or is refused replaces the head, and this session shows from memory', () => {
+    expect(
+      textsOf(
+        historyLines(readOf([], { problem: { kind: 'unread', code: 'EACCES' } }), PANE_NOW, 41, {
+          open: new Set(),
+          count: 20,
+          own: [DRAWN],
+        }),
+      ),
+    ).toEqual([
+      'History  ■ the folder was not read',
+      '  EACCES: /state/handily-board/history',
+      '  this session shows from memory',
+      '─'.repeat(41),
+      ...DRAWN_LINES,
+      '─'.repeat(41),
+      'keys · Enter: open · Esc: leave',
+    ])
+    expect(
+      textsOf(
+        historyLines(
+          readOf([], {
+            folder: undefined,
+            problem: { kind: 'refused', reason: 'HANDILY_HISTORY_DIR is not an absolute path' },
+          }),
+          PANE_NOW,
+          41,
+          { open: new Set(), count: 20, own: [DRAWN] },
+        ),
+      ),
+    ).toEqual([
+      'History  ◆ the folder is refused:',
+      '  HANDILY_HISTORY_DIR is not an absolute',
+      '  path. Nothing is kept or read. Set an',
+      '  absolute path, or unset it.',
+      '─'.repeat(41),
+      ...DRAWN_LINES,
+      '─'.repeat(41),
+      'keys · Enter: open · Esc: leave',
+    ])
+  })
+
+  test('26.9: the problem lines take the nerd marks', () => {
+    const nerd = GLYPH_SETS.nerd
+    const lines = textsOf(
+      historyLines(readOf([DRAWN], { bigFiles: ['9c1e2f00-aaaa.jsonl'] }), PANE_NOW, 41, {
+        open: new Set(),
+        count: 20,
+        ownProblem: 'EACCES',
+        marks: { done: nerd.done, blocked: nerd.blocked, warning: nerd.waitsForYou },
+      }),
+    )
+    expect(lines.slice(2, 6)).toEqual([
+      `${nerd.blocked} 1 file not read: 9c1e….jsonl is over`,
+      '  512 KiB',
+      `${nerd.waitsForYou} rows of this session not kept: EACCES`,
+      '  they show here until the session ends',
+    ])
+  })
+
+  test('26.4: an opened row names the reason of each missing value', () => {
+    const split = mockRow(14, 5, 'Draw the history pane mocks', {
+      cost: { usd: 0.42, split: true, unknown_price: false },
+    })
+    const never = mockRow(11, 58, 'Rename the band setting', {
+      session: 'handily',
+      task: { id: 7, title: 'Rename the band setting', by: 'person', item: null },
+      started_at: null,
+      took_ms: null,
+      calls: null,
+      cost: null,
+      tokens: null,
+      tests: null,
+      why: {
+        took_ms: 'never_started',
+        calls: 'never_started',
+        cost: 'never_started',
+        tokens: 'never_started',
+        tests: 'never_started',
+      },
+    })
+    const noCost = mockRow(10, 20, 'Bump the lint rules', {
+      project: 'api',
+      session: 'api',
+      task: { id: 2, title: 'Bump the lint rules', by: 'model', item: null },
+      took_ms: 6 * MINUTE,
+      cost: null,
+      tokens: {
+        input: 40_000,
+        output: 20_000,
+        cache_read: 170_000,
+        cache_write: 10_000,
+        split: false,
+      },
+      tests: null,
+      why: { cost: 'no_reader', tests: 'no_reader' },
+    })
+    const lines = textsOf(
+      historyLines(readOf([split, never, noCost]), PANE_NOW, 41, {
+        open: new Set([historyRowKey(split), historyRowKey(never), historyRowKey(noCost)]),
+        count: 20,
+      }),
+    )
+    expect(lines.slice(3)).toEqual([
+      'Today  3 tasks · est. $0.42 · 2 no cost',
+      '▾ 14:05 handily   Draw the history pane…',
+      '  Draw the history pane mocks',
+      '    task 3 · session board-history',
+      '    by claude · started 13:53 · 41 tools',
+      '    took 12m · est. $0.42',
+      '    part of the cost split with others',
+      '    tokens 1.8M: in 14k · out 31k',
+      '      cache read 1.7M · cache write 52k',
+      '    tests ✓ 42 of 42 passed',
+      '      vitest · the last run, 14:03',
+      '▾ 11:58 handily   Rename the band setting',
+      '  Rename the band setting',
+      '    task 7 · session handily · by you',
+      '    not timed · cost — · tok — · tests —',
+      '    all four: never in progress',
+      '▾ 10:20 api       Bump the lint rules',
+      '  Bump the lint rules',
+      '    task 2 · session api',
+      '    by claude · started 10:08 · 41 tools',
+      '    took 6m · cost —',
+      '    tokens 240k: in 40k · out 20k',
+      '      cache read 170k · cache write 10k',
+      '    cost —: this host keeps no cost',
+      '    tests —: handily-tests not read',
+      '─'.repeat(41),
+      'keys · Enter: open · Esc: leave',
+    ])
+  })
+
+  test('26.6 and 26.7: the inline tests cell shows passed of total below 116 columns, and the wide footer names /board', () => {
+    const failed = mockRow(13, 40, 'Fix the login redirect', {
+      project: 'api',
+      tests: { runs: 1, runner: 'vitest', passed: 55, failed: 2, total: 57 },
+    })
+    const at80 = textsOf(historyLines(readOf([DRAWN, failed]), PANE_NOW, 76))
+    expect(
+      at80
+        .filter((text) => text.startsWith('▸'))
+        .map((text) => text.slice(text.search(/ [✓■] /u) + 1).trimEnd()),
+    ).toEqual(['✓ 42/42', '■ 2 failed'])
+    expect(at80.at(-1)).toBe('keys · Enter: open · Esc: leave')
+    const at120 = textsOf(historyLines(readOf([DRAWN, failed]), PANE_NOW, 116))
+    expect(
+      at120
+        .filter((text) => text.startsWith('▸'))
+        .map((text) => text.slice(text.search(/ [✓■] /u) + 1).trimEnd()),
+    ).toEqual(['✓ 42 passed', '■ 2 failed'])
+    expect(at120.at(-1)).toBe('keys · Enter: open · Esc: leave · /board: this session')
+  })
+
+  test('the rows of this session that the files do not hold yet are drawn with the read rows', () => {
+    const older = mockRow(11, 58, 'Pin the board release')
+    const lines = historyLines(readOf([older]), PANE_NOW, 41, {
+      open: new Set(),
+      count: 20,
+      own: [DRAWN, older],
+    })
+    expect(lines.filter((line) => line.kind === 'row').length).toBe(2)
+  })
 })

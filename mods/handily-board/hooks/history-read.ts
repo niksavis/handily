@@ -1,6 +1,7 @@
 import type { FsEntry } from 'claude-code'
 import { stateEnvOf, stateFolder, type StateEnvHost } from './decisions'
 import {
+  errorCode,
   HISTORY_AGE_MS,
   HISTORY_MAX_BYTES,
   HISTORY_RULE,
@@ -21,14 +22,17 @@ export type HistoryReadHost = StateEnvHost<HistoryVariable> & {
   debug: (line: string) => void
 }
 
+export type HistoryProblem = { kind: 'refused'; reason: string } | { kind: 'unread'; code: string }
+
 export type HistoryRead = {
   folder: string | undefined
   rows: readonly HistoryRow[]
   bigFiles: readonly string[]
+  failedFiles: readonly string[]
   badLines: number
   badLineFiles: number
   overFiles: number
-  problem: string | undefined
+  problem: HistoryProblem | undefined
 }
 
 function isRow(value: unknown): value is HistoryRow {
@@ -69,11 +73,12 @@ function rowsOf(text: string, now: number): { rows: HistoryRow[]; bad: number } 
   return { rows, bad }
 }
 
-function emptyRead(folder: string | undefined, problem: string | undefined): HistoryRead {
+function emptyRead(folder: string | undefined, problem: HistoryProblem | undefined): HistoryRead {
   return {
     folder,
     rows: [],
     bigFiles: [],
+    failedFiles: [],
     badLines: 0,
     badLineFiles: 0,
     overFiles: 0,
@@ -84,7 +89,7 @@ function emptyRead(folder: string | undefined, problem: string | undefined): His
 export async function readHistory(host: HistoryReadHost, now: number): Promise<HistoryRead> {
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_HISTORY_DIR'), HISTORY_RULE)
   if ('refusal' in rule) {
-    return emptyRead(undefined, `the folder is refused: ${rule.refusal}. Nothing is kept or read.`)
+    return emptyRead(undefined, { kind: 'refused', reason: rule.refusal })
   }
   const { folder } = rule
   let entries: readonly FsEntry[]
@@ -93,7 +98,7 @@ export async function readHistory(host: HistoryReadHost, now: number): Promise<H
   } catch (error) {
     if (isGoneError(error)) return emptyRead(folder, undefined)
     host.debug(`handily-board: the history folder was not listed: ${String(error)}`)
-    return emptyRead(folder, 'the folder was not read')
+    return emptyRead(folder, { kind: 'unread', code: errorCode(error) })
   }
   const fresh = entries
     .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
@@ -101,6 +106,7 @@ export async function readHistory(host: HistoryReadHost, now: number): Promise<H
     .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
   const read: HistoryRow[] = []
   const bigFiles: string[] = []
+  const failedFiles: string[] = []
   let badLines = 0
   let badLineFiles = 0
   for (const entry of fresh.slice(0, HISTORY_MAX_FILES)) {
@@ -113,7 +119,7 @@ export async function readHistory(host: HistoryReadHost, now: number): Promise<H
       text = await host.read(`${folder}/${entry.name}`)
     } catch (error) {
       host.debug(`handily-board: the history file ${entry.name} was not read: ${String(error)}`)
-      bigFiles.push(entry.name)
+      failedFiles.push(entry.name)
       continue
     }
     const { rows, bad } = rowsOf(text, now)
@@ -126,6 +132,7 @@ export async function readHistory(host: HistoryReadHost, now: number): Promise<H
     folder,
     rows: read,
     bigFiles,
+    failedFiles,
     badLines,
     badLineFiles,
     overFiles: Math.max(fresh.length - HISTORY_MAX_FILES, 0),
@@ -217,12 +224,23 @@ function dayHead(day: string, rows: readonly HistoryRow[]): string {
   return `${day}: ${String(rows.length)} task(s), est. ${dollars(sum)}${noCost}`
 }
 
+export function folderProblemText(problem: HistoryProblem): string {
+  return problem.kind === 'refused'
+    ? `the folder is refused: ${problem.reason}. Nothing is kept or read.`
+    : `the folder was not read: ${problem.code}`
+}
+
 export function problemLines(read: HistoryRead): string[] {
   const lines: string[] = []
-  if (read.problem !== undefined) lines.push(read.problem)
+  if (read.problem !== undefined) lines.push(folderProblemText(read.problem))
   if (read.bigFiles.length > 0) {
     lines.push(
-      `${String(read.bigFiles.length)} file(s) not read, over 512 KiB or refused: ${read.bigFiles.join(', ')}`,
+      `${String(read.bigFiles.length)} file(s) not read, over 512 KiB: ${read.bigFiles.join(', ')}`,
+    )
+  }
+  if (read.failedFiles.length > 0) {
+    lines.push(
+      `${String(read.failedFiles.length)} file(s) not read, the read failed: ${read.failedFiles.join(', ')}`,
     )
   }
   if (read.badLines > 0) {
