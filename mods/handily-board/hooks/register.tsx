@@ -144,6 +144,7 @@ import { keepChangedPaletteSetting, keepPaletteSetting, shownPalette } from './p
 import {
   type RequestFacts,
   NO_REQUEST,
+  withCacheUse,
   withFirstToken,
   withMode,
   withRequestsCleared,
@@ -3216,6 +3217,7 @@ export const register: Register = (on, options) => {
         yield chunk
       }
       const result = await stream.result
+      noteRequest($, request, (facts) => withCacheUse(facts, sentAt, result.usage))
       await noteScriptSteps($, result.toolUses)
       await noteStepTokens($, result.usage)
       return result

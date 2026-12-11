@@ -1205,6 +1205,15 @@ The context and a limit at 80 percent or more, from the tests at 41 columns:
 - The model row counts the main-loop requests as `5 req` and shows the time to first token of
   the latest one as `ttft 1.2s`. Before the first request it shows `req —` and no ttft. A narrow
   row drops the ttft first. `/clear` and a resume set the count and the ttft back to `req —`.
+- When the prompt cache of the main loop has probably expired, a row such as
+  `cache likely cold 12m · next send writes ~301k` follows the model and receipt rows. The
+  board counts the cache lifetime from the start of the last main-loop request that wrote or
+  read the cache: one hour after a 1-hour write, five minutes after a 5-minute write. The token
+  count is the context that the next send sends again. The row says likely because a summary or
+  an agent that reads the same prompt can keep the cache warm without the board seeing it. A
+  session that wrote no cache, or whose writes name no lifetime, shows no row. The row shows
+  tokens and no price.
+
 - The model row shows the model of the latest main-loop request, from `TurnStepInput.model`,
   with no leading `claude-`. The effort comes from `TurnStepInput.effort` of that request. A
   model with no effort shows none. The permission mode comes from the latest classic

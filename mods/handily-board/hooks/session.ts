@@ -23,7 +23,7 @@ import { fullText, paceOf } from './pace'
 import type { PaletteSetting } from './palette'
 import type { PaneElements } from './pane'
 import { type Atom, type FlowAtom, type Part, fitAtoms, flowLines, spansWidth } from './parts'
-import { type RequestFacts, requestAtoms } from './request'
+import { type RequestFacts, cacheColdAtoms, requestAtoms } from './request'
 import { SIGNALS, type SignalLooks } from './signals'
 import { tokensText } from './tokens'
 import { type Vitals, addedCents, cents, dollars, hasReading, lastCents } from './vitals'
@@ -259,7 +259,19 @@ function restLines(view: SessionView, room: number, look: RestLook): SessionLine
         { key: 'session-request', parts: fitAtoms(request, room) },
         { key: 'session-receipt', parts: fitAtoms(receipt, room) },
       ]
-  return [...lines, ...gateLines(view, room, look)].filter((line) => line.parts.length > 0)
+  return [...lines, ...cacheLines(view, room), ...gateLines(view, room, look)].filter(
+    (line) => line.parts.length > 0,
+  )
+}
+
+function cacheLines(view: SessionView, room: number): SessionLine[] {
+  const atoms = cacheColdAtoms(view.request, view.now, view.vitals.tokens)
+  const lines = flowLines(
+    atoms.map((atom) => single(atom.parts)),
+    room,
+    room,
+  )
+  return keyed(lines, 'session-cache')
 }
 
 function gateLines(view: SessionView, room: number, look: RestLook): SessionLine[] {

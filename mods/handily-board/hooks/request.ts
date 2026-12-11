@@ -3,6 +3,7 @@ import { elapsedText } from './activity'
 import { groupedCount } from './checks'
 import type { Atom, Part } from './parts'
 import { escaped } from './tasks'
+import { tokensText } from './tokens'
 
 export type RequestFacts = {
   model: string | undefined
@@ -10,6 +11,8 @@ export type RequestFacts = {
   mode: string | undefined
   requests: number
   ttftMs: number | undefined
+  cacheAt?: number
+  cacheLifetimeMs?: number
 }
 
 export const NO_REQUEST: RequestFacts = {
@@ -52,7 +55,60 @@ export function withStep(
 }
 
 export function withRequestsCleared(facts: RequestFacts): RequestFacts {
-  return { ...facts, requests: NO_REQUEST.requests, ttftMs: NO_REQUEST.ttftMs }
+  return {
+    ...facts,
+    requests: NO_REQUEST.requests,
+    ttftMs: NO_REQUEST.ttftMs,
+    cacheAt: undefined,
+    cacheLifetimeMs: undefined,
+  }
+}
+
+export type CacheUse = {
+  cache_creation_input_tokens: number
+  cache_read_input_tokens: number
+  ephemeral_5m_input_tokens?: number
+  ephemeral_1h_input_tokens?: number
+}
+
+const FIVE_MINUTES_MS = 5 * 60_000
+const ONE_HOUR_MS = 60 * 60_000
+
+function writtenLifetimeMs(usage: CacheUse): number | undefined {
+  if ((usage.ephemeral_5m_input_tokens ?? 0) > 0) return FIVE_MINUTES_MS
+  if ((usage.ephemeral_1h_input_tokens ?? 0) > 0) return ONE_HOUR_MS
+  return undefined
+}
+
+export function withCacheUse(
+  facts: RequestFacts,
+  at: number,
+  usage: CacheUse | null,
+): RequestFacts {
+  if (usage === null) return facts
+  if (usage.cache_creation_input_tokens > 0) {
+    const lifetime = writtenLifetimeMs(usage)
+    if (lifetime === undefined) return { ...facts, cacheAt: undefined, cacheLifetimeMs: undefined }
+    return { ...facts, cacheAt: at, cacheLifetimeMs: lifetime }
+  }
+  if (usage.cache_read_input_tokens > 0 && facts.cacheLifetimeMs !== undefined) {
+    return { ...facts, cacheAt: at }
+  }
+  return facts
+}
+
+export function cacheColdAtoms(
+  facts: RequestFacts,
+  now: number,
+  tokens: number | undefined,
+): Atom[] {
+  const { cacheAt, cacheLifetimeMs } = facts
+  if (cacheAt === undefined || cacheLifetimeMs === undefined) return []
+  const coldMs = now - cacheAt - cacheLifetimeMs
+  if (coldMs <= 0) return []
+  const cold = { parts: [{ text: `cache likely cold ${elapsedText(coldMs)}` }] }
+  if (tokens === undefined) return [cold]
+  return [cold, { parts: [{ text: `next send writes ~${tokensText(tokens)}` }] }]
 }
 
 export function withFirstToken(facts: RequestFacts, ms: number): RequestFacts {
