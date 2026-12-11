@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { withLive } from './hooks/live'
-import type { ClaudeSession } from './hooks/running'
+import { type ClaudeSession, readClaudeWhole } from './hooks/running'
+import type { NeedsHost } from './hooks/steerly'
 import type { SharedBoard } from './hooks/shared'
 import type { DerivedState, SessionRow, StoreRow } from './hooks/store'
 
@@ -121,5 +122,67 @@ describe('withLive joins the store rows, claude agents and the shared board file
   test('a live row for this session is marked as own', () => {
     const rows = sessions(withLive([], [claude(OWN, 'working')], [], NOW, OWN))
     expect(rows.map((row) => row.isOwn)).toEqual([true])
+  })
+})
+
+function withVendor(row: SessionRow, vendor: SessionRow['session']['vendor']): SessionRow {
+  return { ...row, session: { ...row.session, vendor } }
+}
+
+function states(rows: readonly StoreRow[]): [string, DerivedState][] {
+  return sessions(rows).map((row) => [row.session.id, row.state])
+}
+
+describe('withLive marks a working claude store session unsure when two whole reads of claude agents miss it', () => {
+  test('two whole reads without the id give unsure, and one read or an id in either read keeps working', () => {
+    const rows = [storeRow('gone', 'working', 60_000), storeRow('seen', 'working', 60_000)]
+    expect(states(withLive(rows, [], [], NOW, OWN, [['other']]))).toEqual([
+      ['gone', 'working'],
+      ['seen', 'working'],
+    ])
+    expect(states(withLive(rows, [], [], NOW, OWN, [['other'], ['seen']]))).toEqual([
+      ['gone', 'unsure'],
+      ['seen', 'working'],
+    ])
+  })
+
+  test('a codex session, this session and a quiet session never turn unsure', () => {
+    const rows = [
+      withVendor(storeRow('codex-1', 'working', 60_000), 'codex'),
+      { ...storeRow(OWN, 'working', 60_000), isOwn: true },
+      storeRow('resting', 'quiet', 60_000),
+    ]
+    expect(states(withLive(rows, [], [], NOW, OWN, [[], []]))).toEqual([
+      [OWN, 'working'],
+      ['codex-1', 'working'],
+      ['resting', 'quiet'],
+    ])
+  })
+})
+
+function agentsHost(stdout: string, isStdoutTruncated: boolean): NeedsHost {
+  return {
+    run: () =>
+      Promise.resolve({
+        stdout,
+        stderr: '',
+        exitCode: 0,
+        isStdoutTruncated,
+        isStderrTruncated: false,
+      }),
+    home: () => Promise.resolve('/home/person'),
+    debug: () => undefined,
+  }
+}
+
+describe('readClaudeWhole says whether claude agents was read whole', () => {
+  test('a full list is whole, and a truncated output or a list over 200 entries is not', async () => {
+    const one = JSON.stringify([{ pid: 1, sessionId: 'a', status: 'busy' }])
+    const many = JSON.stringify(
+      Array.from({ length: 201 }, (_, index) => ({ pid: index, sessionId: `s${String(index)}` })),
+    )
+    expect((await readClaudeWhole(agentsHost(one, false)))?.isWhole).toBe(true)
+    expect((await readClaudeWhole(agentsHost(one, true)))?.isWhole).toBe(false)
+    expect((await readClaudeWhole(agentsHost(many, false)))?.isWhole).toBe(false)
   })
 })

@@ -173,7 +173,7 @@ import { lastSegment } from './names'
 import { openedKeys, shownNames, stepText } from './agent-rows'
 import { DEFAULT_PALETTE } from './palette'
 import { type FailureEntry, failureKind, shownFailures, withOutcome } from './failures'
-import { withLive } from './live'
+import { UNSURE_AFTER_READS, withLive } from './live'
 import { drawMachine, drawMachineGlance, openAskCards } from './machine'
 import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
 import { POLL_INTERVAL_MS, type StoreRow } from './store'
@@ -278,7 +278,7 @@ import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, focusHerdrTab, readPlaces } from './attach'
-import { type ClaudeSession, readClaude, runningSessions } from './running'
+import { type ClaudeSession, readClaude, readClaudeWhole, runningSessions } from './running'
 import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
 import {
   type Attachable,
@@ -965,6 +965,7 @@ type SharedView = {
     isReading: boolean
     read: WaitingRead
     opened: Map<string, Opened>
+    wholeReads: readonly (readonly string[])[]
   }
 }
 
@@ -982,6 +983,7 @@ const sharedView: SharedView = {
     isReading: false,
     read: { needs: undefined, claude: null, places: {}, isInHerdr: false, ownId: '' },
     opened: new Map(),
+    wholeReads: [],
   },
 }
 
@@ -1059,10 +1061,15 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
   const { run, home, surfaces, debug } = sessionsHost($)
   try {
     if (!(await surfaces()).includes('terminal')) return
-    const [needs, claude] = await Promise.all([
+    const [needs, claudeRead] = await Promise.all([
       readNeeds({ run, home, debug }),
-      readClaude({ run, home, debug }),
+      readClaudeWhole({ run, home, debug }),
     ])
+    const claude = claudeRead?.sessions ?? null
+    waits.wholeReads =
+      claudeRead?.isWhole === true
+        ? [...waits.wholeReads, claudeRead.sessions.map(({ id }) => id)].slice(-UNSURE_AFTER_READS)
+        : []
     const isInHerdr = (await $.env.get('HERDR_PANE_ID')) !== undefined
     const places = await readPlaces({ run, debug }, claude ?? [], isInHerdr)
     const read = { needs, claude, places, ownId: await $.session.id(), isInHerdr }
@@ -3944,7 +3951,7 @@ export const register: Register = (on, options) => {
     const claude = sharedView.waits.read.claude ?? []
     const ownId = await $.session.id()
     const join = (rows: readonly StoreRow[]) =>
-      withLive(rows, claude, sharedView.boards, now, ownId)
+      withLive(rows, claude, sharedView.boards, now, ownId, sharedView.waits.wholeReads)
     const view =
       read.view.kind === 'rows' ? { ...read.view, rows: join(read.view.rows) } : read.view
     const needs =

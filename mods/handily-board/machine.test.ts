@@ -1812,3 +1812,38 @@ describe('When the store, claude agents and the shared board files list one sess
     )
   }
 })
+
+describe('When claude agents, read whole, does not list a working claude store session on two reads in a row, the Sessions block shows it as unsure', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a working claude session missing from two whole reads shows unsure with both words, and codex and this session stay working, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, {
+          files: [
+            ...FULL_STORE,
+            sessionFile('api-9', 2 * MINUTE, { name: 'api-9', state: 'working', vendor: 'claude' }),
+          ],
+          agents: agentsOf([{ sessionId: 'f00dfeed-1234', name: 'f00dfeed-1234', status: 'idle' }]),
+        })
+        const once = await liveScreen($, seen, surface)
+        expect(once.filter((line) => line.includes('api-9'))).toEqual([
+          '▶ api-9  working                       2m',
+        ])
+        await seen.clock.advance(16 * SECOND)
+        await seen.clock.settle()
+        const twice = await liveScreen($, seen, surface)
+        const at = twice.findIndex((line) => line.includes('api-9'))
+        expect(twice.slice(at, at + 3)).toEqual([
+          '? api-9  unsure                        2m',
+          '  claude',
+          '  store: working · not in claude agents',
+        ])
+        expect(twice.filter((line) => /^. (lane-b|dev) /.test(line))).toEqual([
+          '▶ dev  this  working                   1m',
+          '▶ lane-b  working                      4m',
+        ])
+      },
+    )
+  }
+})

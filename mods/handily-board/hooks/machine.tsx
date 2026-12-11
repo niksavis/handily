@@ -77,6 +77,8 @@ const ERROR_COLOR: ThemeKey = 'error'
 const WARNING_COLOR: ThemeKey = 'warning'
 const OWN_COLOR: ThemeKey = 'suggestion'
 const STALE_LOOK: SignalLook = { mark: '?', color: 'inactive' }
+const UNSURE_LEAD = 'store: '
+const UNSURE_TEXT = 'working · not in claude agents'
 const RETRY_TEXT = `retry in ${elapsedText(POLL_INTERVAL_MS)}`
 const ANSWER_ELSEWHERE = 'answer in the Orchestrator window'
 const NOT_COUNTED = ' (open, not counted)'
@@ -92,6 +94,7 @@ const STATE_WORDS: Readonly<Record<DerivedState, string>> = {
   dead: 'dead',
   stale: 'stale',
   needsYou: 'needs you',
+  unsure: 'unsure',
   mayWait: 'may wait',
   waiting: 'waiting',
   working: 'working',
@@ -123,6 +126,8 @@ function stateLook(state: DerivedState, signals: SignalLooks): SignalLook {
       return STALE_LOOK
     case 'needsYou':
       return signals.waitsForYou
+    case 'unsure':
+      return STALE_LOOK
     case 'waiting':
       return waitingLook(signals)
     case 'working':
@@ -425,6 +430,7 @@ function lastParts(row: SessionRow, room: number, signals: SignalLooks): Part[] 
 }
 
 function waitsParts(row: SessionRow): Part[] {
+  if (row.state === 'unsure') return [{ text: UNSURE_LEAD, dimColor: true }, { text: UNSURE_TEXT }]
   const { waitingOn } = row.session
   if (waitingOn === null) return []
   if (row.state === 'waiting')
@@ -686,6 +692,7 @@ function sessionDetail(row: SessionRow): string {
     noteText(row),
     row.state === 'needsYou' && waitingOn !== null ? `waits on: ${escaped(waitingOn)}` : null,
     row.state === 'waiting' && waitingOn !== null ? `on: ${escaped(waitingOn)}` : null,
+    row.state === 'unsure' ? `${UNSURE_LEAD}${UNSURE_TEXT}` : null,
     nowText,
     vendor !== null && vendor !== 'claude' ? vendor : null,
   ]
@@ -779,7 +786,7 @@ function inlineLines(
 
 function isKept(row: StoreRow): boolean {
   if (row.kind === 'ask') return true
-  return row.isOwn || row.state === 'needsYou' || row.state === 'dead'
+  return row.isOwn || row.state === 'needsYou' || row.state === 'dead' || row.state === 'unsure'
 }
 
 type Folded = { shown: readonly StoreRow[]; hidden: readonly StoreRow[] }

@@ -6,6 +6,7 @@ import type { DerivedState, SessionRow, StoreRow } from './store'
 const STATE_ORDER: readonly DerivedState[] = [
   'dead',
   'needsYou',
+  'unsure',
   'waiting',
   'working',
   'mayWait',
@@ -15,6 +16,7 @@ const STATE_ORDER: readonly DerivedState[] = [
 ]
 
 const SHORT_ID = 8
+export const UNSURE_AFTER_READS = 2
 
 type Live = {
   id: string
@@ -115,14 +117,23 @@ function livesOf(
   return [...ofBoards, ...ofClaude]
 }
 
+function isUnsure(row: StoreRow, wholeReads: readonly (readonly string[])[]): row is SessionRow {
+  if (row.kind !== 'session' || row.isOwn || row.state !== 'working') return false
+  if (row.session.vendor !== 'claude' || wholeReads.length < UNSURE_AFTER_READS) return false
+  return wholeReads.every((ids) => !ids.includes(row.session.id))
+}
+
 export function withLive(
   rows: readonly StoreRow[],
   claude: readonly ClaudeSession[],
   boards: readonly SharedBoard[],
   now: number,
   ownId: string,
+  wholeReads: readonly (readonly string[])[] = [],
 ): StoreRow[] {
-  const joinedRows = [...rows]
+  const joinedRows = rows.map((row): StoreRow =>
+    isUnsure(row, wholeReads) ? { ...row, state: 'unsure' } : row,
+  )
   const at = new Map<string, number>()
   for (const [index, row] of joinedRows.entries()) {
     if (row.kind === 'session' && !at.has(row.session.id)) at.set(row.session.id, index)

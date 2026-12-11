@@ -1949,9 +1949,8 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
 - The header counts the sessions, the asks and sessions that need you, the dead sessions, and
   the age of the read. Below 36 columns, or when it does not fit, the age drops first.
 - Asks come first: `decide`, then `old ask`, `approved` and `withdrawn`. Sessions follow by
-  state: `needs you`, `may wait`, `dead`, `waiting`, `working`, `quiet`, `idle` and `stale`. This
-  session goes first
-  in its group and has the badge `this`.
+  state: `needs you`, `may wait`, `dead`, `unsure`, `waiting`, `working`, `quiet`, `idle` and
+  `stale`. This session goes first in its group and has the badge `this`.
 - The first line of a card is the mark, the name, the state word and the age. These four are never
   cut. When they do not fit on one line, the state and the age go on a second line.
 - A session file with no `name`, or a name of only spaces, shows the first 8 characters of its
@@ -1975,15 +1974,15 @@ Sessions  6 · 2 need you · 1 dead · read 12s ago
   tab draws the cards.
 - The board escapes each control and bidi character in a text from a file.
 
-| Mark | Word                           | Colour       |
-| ---- | ------------------------------ | ------------ |
-| `◆`  | `decide`, `needs you`          | `warning`    |
-| `■`  | `dead`, a file not read        | `error`      |
-| `◷`  | `waiting`                      | `suggestion` |
-| `▶`  | `working`                      | `claude`     |
-| `○`  | `quiet`, `idle`, `withdrawn`   | `subtle`     |
-| `?`  | `stale`, `old ask`, `may wait` | `inactive`   |
-| `✓`  | `approved`                     | `success`    |
+| Mark | Word                                     | Colour       |
+| ---- | ---------------------------------------- | ------------ |
+| `◆`  | `decide`, `needs you`                    | `warning`    |
+| `■`  | `dead`, a file not read                  | `error`      |
+| `◷`  | `waiting`                                | `suggestion` |
+| `▶`  | `working`                                | `claude`     |
+| `○`  | `quiet`, `idle`, `withdrawn`             | `subtle`     |
+| `?`  | `stale`, `unsure`, `old ask`, `may wait` | `inactive`   |
+| `✓`  | `approved`                               | `success`    |
 
 ### Asks
 
@@ -2005,10 +2004,11 @@ In every other session, the options show read only with `answer in the Orchestra
 ### The fold
 
 With more than 12 rows, the tab folds. The fold keeps every ask, every session that needs you,
-every dead session and this session, and fills up to 6 rows with the rest. One button,
-`+58 · 4 working · 9 quiet · 45 stale`, counts what it hides by state: `may wait`, `waiting`,
-`working`, `quiet`, `idle` and `stale`. Pressed, it shows every row and
-becomes `hide 58`. The fold never hides an ask, a session that needs you or a dead session.
+every dead session, every unsure session and this session, and fills up to 6 rows with the
+rest. One button, `+58 · 4 working · 9 quiet · 45 stale`, counts what it hides by state:
+`may wait`, `waiting`, `working`, `quiet`, `idle` and `stale`. Pressed, it shows every row
+and becomes `hide 58`. The fold never hides an ask, a session that needs you, a dead session or
+an unsure session.
 
 ### Where the data comes from
 
@@ -2075,9 +2075,16 @@ The tab also reads two other sources and joins them with the store by session id
   task in progress shows `working`, and one that says it is idle shows `idle`.
 
 A session that two or three sources list shows one row, with the name of the store when the store
-has it. The row takes the strongest state in this order: `dead`, `needs you`, `waiting`,
-`working`, `may wait`, `quiet`, `idle`, `stale`. A session that only `claude agents` lists
+has it. The row takes the strongest state in this order: `dead`, `needs you`, `unsure`,
+`waiting`, `working`, `may wait`, `quiet`, `idle`, `stale`. A session that only `claude agents` lists
 and that has no name shows the first 8 characters of its id, and `?` as its age.
+
+A store session of vendor `claude` that reads `working` shows `? unsure` when two whole reads of
+`claude agents` in a row do not list its id. Its card has the line
+`store: working · not in claude agents`, so both sources show and the board does not guess which
+is right. A read counts as whole when it does not fail, its output is not cut, and it lists at most
+200 sessions; any other read starts the count again. This session and the sessions of other
+vendors never show `unsure`.
 
 ### States
 

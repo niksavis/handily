@@ -60,18 +60,26 @@ function claudeSession(entry: unknown): ClaudeSession[] {
   ]
 }
 
-export async function readClaude(host: NeedsHost): Promise<readonly ClaudeSession[] | null> {
+export type ClaudeRead = { sessions: readonly ClaudeSession[]; isWhole: boolean }
+
+export async function readClaudeWhole(host: NeedsHost): Promise<ClaudeRead | null> {
   try {
     const cwd = (await host.home()) ?? '/'
-    const { stdout } = await host.run(AGENTS_ARGV, { cwd, timeoutMs: AGENTS_TIMEOUT_MS })
-    const entries: unknown = JSON.parse(stdout)
+    const result = await host.run(AGENTS_ARGV, { cwd, timeoutMs: AGENTS_TIMEOUT_MS })
+    const entries: unknown = JSON.parse(result.stdout)
     if (!Array.isArray(entries)) return null
     const listed: readonly unknown[] = entries.slice(0, NEEDS_SESSIONS_AT_MOST)
-    return listed.flatMap(claudeSession)
+    const isWhole =
+      result.exitCode === 0 && !result.isStdoutTruncated && entries.length <= NEEDS_SESSIONS_AT_MOST
+    return { sessions: listed.flatMap(claudeSession), isWhole }
   } catch (error) {
     host.debug(`handily-board: the running sessions were not read: ${String(error)}`)
     return null
   }
+}
+
+export async function readClaude(host: NeedsHost): Promise<readonly ClaudeSession[] | null> {
+  return (await readClaudeWhole(host))?.sessions ?? null
 }
 
 export function runningSessions(
