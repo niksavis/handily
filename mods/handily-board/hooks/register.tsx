@@ -3941,7 +3941,6 @@ export const register: Register = (on, options) => {
     const expanded = new Set(await host.expanded())
     const read = await readMachine(sessionsHost($), machine, storeOptions)
     const { now } = read
-    void refreshShared($, now)
     const claude = sharedView.waits.read.claude ?? []
     const ownId = await $.session.id()
     const join = (rows: readonly StoreRow[]) =>

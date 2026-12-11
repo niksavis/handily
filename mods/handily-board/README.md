@@ -2069,9 +2069,9 @@ The tab also reads two other sources and joins them with the store by session id
 - `claude agents --json`, every 15 seconds in a terminal session. A session that waits for you
   shows `needs you` with its question, a busy one `working`, an idle one `idle`, and one with an
   unknown state `may wait`.
-- The shared board files that each board writes, read every 5 seconds (see
-  [Tasks for you in other sessions](#tasks-for-you-in-other-sessions)). A board that says it
-  waits shows `waiting` and an `on:` line, such as `on: gh run watch 18842`. A board with a
+- The shared board files that each board writes, read at most every 5 seconds while the tab
+  draws (see [Tasks for you in other sessions](#tasks-for-you-in-other-sessions)). A board that
+  says it waits shows `waiting` and an `on:` line, such as `on: gh run watch 18842`. A board with a
   task in progress shows `working`, and one that says it is idle shows `idle`.
 
 A session that two or three sources list shows one row, with the name of the store when the store
