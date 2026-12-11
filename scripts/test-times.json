@@ -2,6 +2,7 @@
   "handily-board/agents.test.ts": 26689,
   "handily-board/background.test.ts": 16171,
   "handily-board/board-band.test.ts": 51275,
+  "handily-board/board-file.test.ts": 883,
   "handily-board/board-session.test.ts": 38589,
   "handily-board/board-waits.test.ts": 31291,
   "handily-board/board.test.ts": 54825,

@@ -941,11 +941,58 @@ That task names a release, so it has no button.
 - A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
   stopped with no end.
 - With no open task and no waiting session elsewhere, the block is not shown.
-- Each session writes its open tasks to its own file, `<session id>.json`, in
-  `$XDG_STATE_HOME/handily-board/boards/`, or `~/.local/state/handily-board/boards/`, or
-  `%LOCALAPPDATA%\handily-board\boards\` on Windows. `HANDILY_BOARDS_DIR` sets another absolute
-  folder. The file holds the titles and the options of the tasks. A session that never had an open
-  task for you or a task in progress writes no file.
+- Each session writes its open tasks to its own [board file](#the-board-file).
+
+### The board file
+
+Each board writes one JSON file for its session, `<session id>.json`, in
+`$XDG_STATE_HOME/handily/boards/`, or `~/.local/state/handily/boards/`, or
+`%LOCALAPPDATA%\handily\boards\` on Windows. `HANDILY_BOARDS_DIR` sets another absolute
+folder. Only the board of that session writes the file, and no board deletes one. Version 1 covers
+Claude Code sessions only. Another tool can read the files, and another writer can follow this
+format.
+
+- The board writes the file when its open tasks change, and every 60 seconds as a heartbeat.
+- After two idle hours with no open task, the heartbeat stops, and the file turns stale.
+- At session end, the last write sets `ended_at`.
+- A reader refuses a file with another `format`, `v` or `writer` and names the field.
+
+| Field         | Value                                                             |
+| ------------- | ----------------------------------------------------------------- |
+| `format`      | `"handily.board"`                                                 |
+| `v`           | `1`                                                               |
+| `writer`      | `"handily-board"`                                                 |
+| `vendor`      | `"claude"`                                                        |
+| `session`     | the session id, equal to the file name                            |
+| `name`        | the session title, or else its folder name                        |
+| `updated_at`  | the time of the write, in milliseconds since 1970                 |
+| `heartbeat_s` | `60`                                                              |
+| `ended_at`    | the time of the session end in milliseconds, or `null`            |
+| `doing`       | the title of the task in progress, or `null`                      |
+| `state`       | `"working"`, `"waiting"` or `"idle"`                              |
+| `waits_on`    | what the session waits on, or `null`                              |
+| `failures`    | recent failures: `kind`, `at` and `passed_at`                     |
+| `for_person`  | the open tasks for you: `id`, `kind`, `title`, `options` and more |
+
+A reader derives the liveness from the file alone:
+
+| Liveness | Rule                                                               |
+| -------- | ------------------------------------------------------------------ |
+| `ended`  | `ended_at` is set                                                  |
+| `live`   | `updated_at` is at most 180 seconds old or at most 5 minutes ahead |
+| `stale`  | every other file                                                   |
+
+The model reads the files with the tool `board_read`. With no input, it returns the own session
+from memory. With `session` set to `all`, it also returns every other board file, at most 200
+of at most 64 KiB each, with its liveness, and lists each refused file with the reason. A file that
+does not parse is read again twice, 100 ms apart, and then refused.
+
+This `jq` line prints the open tasks for you of every live session:
+
+```sh
+jq 'select(.ended_at == null and .updated_at > (now * 1000 - 180000)) | .for_person[]' \
+  ~/.local/state/handily/boards/*.json
+```
 
 ### Sessions that wait for you
 

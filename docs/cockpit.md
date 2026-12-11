@@ -74,7 +74,7 @@ Each fact in this document has a tag:
   | reading | one value of a usage window and its time |
   | burn | the rise of a window in percent per hour |
   | verdict | the pace word of a window: `on track`, `too fast`, `slow`, `no pace yet` (bx84cu decision 11) |
-  | shared board file | `<state>/handily-board/boards/<session id>.json`, written by `hooks/shared.ts` |
+  | shared board file | `<state>/handily/boards/<session id>.json`, written by `hooks/shared.ts` |
   | read age | the time since the cockpit's last read of its sources (`read 4s`) |
   | reading age | the time since the newest usage reading (`reading 1m old`) |
 

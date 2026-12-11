@@ -32,6 +32,7 @@ const SURFACES = ['terminal', 'desktop'] as const
 function otherFile(now: number, name = 'steerly', title = 'Release steerly 0.2.0?'): string {
   return JSON.stringify({
     format: 'handily.board',
+    writer: 'handily-board',
     v: 1,
     session: OTHER_ID,
     name,
@@ -113,6 +114,7 @@ describe('When 8 sessions have open tasks for the person, the board shows every 
           `${TEST_BOARDS_DIR}/${session}.json`,
           JSON.stringify({
             format: 'handily.board',
+            writer: 'handily-board',
             v: 1,
             session,
             name: session,
@@ -654,6 +656,7 @@ describe('When other sessions have several open tasks for the person, the newest
         seen,
         JSON.stringify({
           format: 'handily.board',
+          writer: 'handily-board',
           v: 1,
           session: OTHER_ID,
           name: 'steerly',

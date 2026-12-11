@@ -19,6 +19,7 @@ function putOther(seen: World, now: number, title: string, takesAnswer: boolean)
     `${TEST_BOARDS_DIR}/docs-id.json`,
     JSON.stringify({
       format: 'handily.board',
+      writer: 'handily-board',
       v: 1,
       session: 'docs-id',
       name: 'docs',

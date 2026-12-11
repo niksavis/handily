@@ -73,6 +73,7 @@ for (const surface of SURFACES) {
           `${TEST_BOARDS_DIR}/lane-b-id.json`,
           JSON.stringify({
             format: 'handily.board',
+            writer: 'handily-board',
             v: 1,
             session: 'lane-b-id',
             name: 'lane-b',
@@ -110,6 +111,7 @@ type Failure = { kind: string; at: number; passed_at: number | null }
 function failuresFile(name: string, now: number, failures: readonly Failure[]): string {
   return JSON.stringify({
     format: 'handily.board',
+    writer: 'handily-board',
     v: 1,
     session: `${name}-id`,
     name,
@@ -299,6 +301,7 @@ describe('When the Fix block of the this machine tab holds more than 6 failures,
             `${TEST_BOARDS_DIR}/${name}-id.json`,
             JSON.stringify({
               format: 'handily.board',
+              writer: 'handily-board',
               v: 1,
               session: `${name}-id`,
               name,

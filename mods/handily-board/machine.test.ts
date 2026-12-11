@@ -178,7 +178,7 @@ function needing(agoMs: number, fields: Fields = {}): Fields {
   }
 }
 
-const BOARDS = '/home/person/.local/state/handily-board/boards'
+const BOARDS = '/home/person/.local/state/handily/boards'
 const SNAPSHOT = '/home/person/.local/state/basicly/usage-snapshots/handily-board.json'
 
 function expectBoardsOnly(seen: World): void {
@@ -1793,6 +1793,7 @@ describe('When the steerly output has a wrong version, a wrong type or a control
 function boardFile(id: string, fields: Fields): [string, FakeFile] {
   const body = {
     format: 'handily.board',
+    writer: 'handily-board',
     v: 1,
     session: id,
     name: id,

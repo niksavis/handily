@@ -2491,7 +2491,7 @@ The Orchestrator accepted the design on 2026-12-04 in two deliveries. This is de
 Delivery 2, the answers, is below.
 
 - **File.** `hooks/shared.ts` writes `<session id>.json` in the folder of `HANDILY_BOARDS_DIR`, else
-  `handily-board/boards` of the state folder, by the folder rule of the decisions file. One session
+  `handily/boards` of the state folder, by the folder rule of the decisions file. One session
   writes one file. It is the board file of "The board file" cut to `for_person`, with times in
   milliseconds.
 - **When.** After each change of the list, and every 60 seconds while a task is open. The end of the

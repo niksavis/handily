@@ -197,6 +197,7 @@ describe('When the person answers a task of another session on the board, the an
           `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
           JSON.stringify({
             format: 'handily.board',
+            writer: 'handily-board',
             v: 1,
             session: OTHER_ID,
             name: 'steerly',
