@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.66.0 - 2026-12-10
+
+An open store ask shows once, in For you.
+
+### Changed
+
+- **board: an open store ask shows in For you, not in the Sessions rows.** The machine tab draws
+  each open ask once, in the For you block with its record id, question and answer buttons. The
+  Sessions block counts and lists only sessions. A closed ask stays dim in the Sessions rows.
+  (handily-sfuaem.21278)
+
 ## handily-board 0.65.0 - 2026-12-10
 
 The machine tab shows the failures and the open tasks of all sessions, and the usage snapshot takes
