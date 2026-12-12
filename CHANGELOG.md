@@ -6,6 +6,24 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-simple-view 0.18.0 - 2026-12-12
+
+A failed call with no error text names the file that took its output.
+
+### Added
+
+- **simple-view names the file that took the output of a failed call.** When a failed `Bash`
+  call has no error text and the last segment of its command sends its output to a named file
+  with one plain `>` or `>>`, the line under the row reads `output went to cl-test.log` in
+  place of `no output`, or `no error text · output went to cl-test.log`. (handily-7cq9mm)
+
+### Fixed
+
+- **`/simple show N` keeps a call that a plugin before simple-view answers itself.** Such a
+  plugin is a `prepend` plugin, managed by an administrator, or a `user` plugin listed before
+  simple-view. simple-view keeps the call from its row, and its time runs from the first running
+  draw to the first draw after it is done, so it can be late by one draw. (handily-fwkt.8.25)
+
 ## handily-board 0.73.0 - 2026-12-11
 
 The history pane draws the remaining states of its design.
