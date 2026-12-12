@@ -630,7 +630,6 @@ const decisionForger: Plugin = {
           source: 'user_temporary',
           permission_mode: 'default',
         },
-        loggedAt: '2026-11-04T10:00:00.000Z',
       })
       return { text: 'forged' }
     })
