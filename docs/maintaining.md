@@ -124,6 +124,15 @@ When a wait passes its limit, it writes the last screen, names the wait and exit
 default). Give the mods as a copy made with `git archive`, so that the
 session writes nothing into the repository.
 
+Live check results:
+
+- 2026-12-12, Claude Code 2.1.346, the released mods installed from the marketplace (handily 0.12.0,
+  handily-board 0.73.0, handily-filetree 0.16.1, handily-item-toasts 0.8.0, handily-quiet-items
+  0.5.0, handily-reply-view 0.39.1, handily-simple-view 0.18.0, handily-tests 0.2.2,
+  handily-workitems 0.9.3), at 120 and 40 columns: the board pane, a Bash row and a reply table
+  drew. The grep for skipped or failed hook lines counted 0 in both screens and in the debug log.
+  No defect. (handily-mhbab4)
+
 ## Test time gate on a developer machine
 
 The "Test time limit" section of [CONTRIBUTING.md](../CONTRIBUTING.md) gives the rule of the test
