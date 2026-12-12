@@ -14,6 +14,8 @@ import {
   waitsText,
 } from './agent-rows'
 import type { AgentRow } from './agents'
+import type { SharedBoard } from './shared'
+import type { NeedsSession } from './steerly'
 import {
   type Background,
   type BackgroundItem,
@@ -67,6 +69,11 @@ const PART_LEAD = ' · '
 const STEP_WORD = 'step'
 const PERSON_TITLE_FROM = 50
 const HEAD_KEY = 'band-head'
+const OWN_KEY = 'band-own'
+const ELSEWHERE_KEY = 'band-elsewhere'
+const ELSEWHERE_WORDS = 'for you in other sessions'
+const ELSEWHERE_SHORT = 'in other sessions'
+const WAITS_WORD = 'waits'
 const FOLD_KEY = 'band-agents-more'
 
 export function bandSetting(options: PluginOptions): BandSetting {
@@ -116,6 +123,28 @@ export function bandView(
   if (isOpen || forYou > 0) return { kind: 'tasks', list, forYou, forYouTask, activity, now }
   if (agents > 0) return { kind: 'agents', count: agents }
   return isWaitingNow ? { kind: 'waiting' } : undefined
+}
+
+export type Elsewhere = { count: number; oldest: { name: string; text: string } | null }
+
+export function elsewhereOf(
+  boards: readonly SharedBoard[],
+  waiting: readonly NeedsSession[],
+): Elsewhere | undefined {
+  const asked = boards.flatMap((one) =>
+    one.tasks.map((task) => ({ at: task.askedAt, name: one.name, text: task.title })),
+  )
+  const waits = waiting.map((one) => ({
+    at: one.since,
+    name: one.name,
+    text: `${WAITS_WORD}: ${one.text}`,
+  }))
+  const all = [...asked, ...waits]
+  if (all.length === 0) return undefined
+  const oldest = all.reduce((first, one) =>
+    (one.at ?? Number.POSITIVE_INFINITY) < (first.at ?? Number.POSITIVE_INFINITY) ? one : first,
+  )
+  return { count: all.length, oldest: { name: oldest.name, text: oldest.text } }
 }
 
 export function isTimed(view: BandView, agents: number, isWaitingNow = false): boolean {
@@ -780,17 +809,79 @@ function mixedFoldLabel(hidden: readonly AgentRow[], items: number, columns: num
   return kept.join(PART_LEAD)
 }
 
+function drawElsewhere(
+  elements: BandElements,
+  elsewhere: Elsewhere,
+  columns: number,
+  actions: BandActions,
+): RenderElement {
+  const { mark, color } = elements.signals.waitsForYou
+  const room = Math.max(columns - buttonWidth(BOARD_LABEL) - GAP, 0)
+  const count = String(elsewhere.count)
+  const full = `${mark} ${count} ${ELSEWHERE_WORDS}`
+  const short = `${mark} ${count} ${ELSEWHERE_SHORT}`
+  const head: Part = { text: displayWidth(full) <= room ? full : short, color }
+  const { oldest } = elsewhere
+  const named: Part[] =
+    oldest === null || columns < PERSON_TITLE_FROM
+      ? []
+      : [
+          { text: PART_LEAD, dimColor: true },
+          { text: `${escaped(oldest.name)}: ${escaped(oldest.text)}` },
+        ]
+  const left = fittedDetail([head, ...named], room)
+  const button = elements.Button({
+    key: `${ELSEWHERE_KEY}-board`,
+    label: BOARD_LABEL,
+    onPress: actions.open,
+  })
+  return draw(elements, left, [], button, ELSEWHERE_KEY)
+}
+
 export function drawBand(
   elements: BandElements,
-  view: BandView,
+  view: BandView | undefined,
   columns: number,
   actions: BandActions,
   strip: BandStrip = { rows: [], maxRows: 0 },
   waiting?: BandWaiting,
+  elsewhere?: Elsewhere,
+): RenderElement {
+  const row = elsewhere === undefined ? null : drawElsewhere(elements, elsewhere, columns, actions)
+  if (row === null) {
+    return view === undefined
+      ? elements.Box({ key: 'band', children: [] })
+      : drawOwn(elements, view, columns, actions, strip, waiting, 'band')
+  }
+  const own =
+    view === undefined
+      ? []
+      : [
+          drawOwn(
+            elements,
+            view,
+            columns,
+            actions,
+            { ...strip, maxRows: Math.max(strip.maxRows - 1, 0) },
+            waiting,
+            OWN_KEY,
+          ),
+        ]
+  return elements.Box({ key: 'band', flexDirection: 'column', children: [row, ...own] })
+}
+
+function drawOwn(
+  elements: BandElements,
+  view: BandView,
+  columns: number,
+  actions: BandActions,
+  strip: BandStrip,
+  waiting: BandWaiting | undefined,
+  key: string,
 ): RenderElement {
   const items = bandItems(waiting)
   if (strip.rows.length === 0 && (items.length === 0 || waiting === undefined)) {
-    return drawHead(elements, view, columns, actions, 'band', waiting)
+    return drawHead(elements, view, columns, actions, key, waiting)
   }
   const shown = stripShown(strip.rows, strip.maxRows, items.length)
   const agentsShown = Math.min(shown, strip.rows.length)
@@ -814,7 +905,7 @@ export function drawBand(
           ],
         })
   return elements.Box({
-    key: 'band',
+    key,
     flexDirection: 'column',
     children: [
       drawHead(elements, view, columns, actions, HEAD_KEY, waiting),

@@ -229,6 +229,7 @@ import {
   bandSetting,
   bandView,
   drawBand,
+  elsewhereOf,
   forgetStrip,
   stripGroup,
   heldRows,
@@ -1591,6 +1592,7 @@ async function keepAgentPlan(
 type Redraw = {
   timer: Timer | undefined
   bandTimer: Timer | undefined
+  elsewhereTimer: Timer | undefined
   bandSawTab: boolean | undefined
   strip: StripKeep
   clock: Timer | undefined
@@ -1608,6 +1610,24 @@ function keepBandTime($: EngineInterface, redraw: Redraw, isTimed: boolean): voi
   redraw.bandTimer ??= $.clock.every(REDRAW_INTERVAL_MS, () => {
     redraw.strip.isTickDue = true
     $.ui.invalidate('ui.render')
+  })
+}
+
+function keepElsewhereRead($: EngineInterface, redraw: Redraw, isKept: boolean): void {
+  if (!isKept) {
+    redraw.elsewhereTimer?.cancel()
+    redraw.elsewhereTimer = undefined
+    return
+  }
+  if (redraw.elsewhereTimer !== undefined) return
+  const read = async () => {
+    const now = await $.clock.now()
+    readWaitingWhenDue($, now)
+    await refreshShared($, now)
+  }
+  void read()
+  redraw.elsewhereTimer = $.clock.every(REDRAW_INTERVAL_MS, () => {
+    void read()
   })
 }
 
@@ -3140,6 +3160,7 @@ export const register: Register = (on, options) => {
   const redraw: Redraw = {
     timer: undefined,
     bandTimer: undefined,
+    elsewhereTimer: undefined,
     bandSawTab: undefined,
     strip: newStripKeep(),
     clock: undefined,
@@ -3834,7 +3855,9 @@ export const register: Register = (on, options) => {
     await $.state.get(PANE_CHANGES)
     const isTabSeen = await isSessionTabSeen($)
     redraw.bandSawTab = isTabSeen
+    keepElsewhereRead($, redraw, !isTabSeen)
     if (isTabSeen) return yieldBand()
+    const elsewhere = elsewhereOf(sharedView.boards, waitingOf(sharedView.waits.read).sessions)
     const host = hostOf($)
     const plans = plansOf($)
     const { value: activity = EMPTY_ACTIVITY } = await $.state.get(ACTIVITY)
@@ -3846,13 +3869,13 @@ export const register: Register = (on, options) => {
     const waitingNow = background.current
     const isWaitingNow = isWaiting(waitingNow)
     const view = bandView(await readList(host), plan, activity, now, agents.length, isWaitingNow)
-    if (view === undefined) return yieldBand()
+    if (view === undefined && elsewhere === undefined) return yieldBand()
     const beneath = await next(e)
     if (!isEngineDrawing(beneath)) {
       stopBand()
       return beneath
     }
-    keepBandTime($, redraw, isTimed(view, agents.length, isWaitingNow))
+    keepBandTime($, redraw, view !== undefined && isTimed(view, agents.length, isWaitingNow))
     const rows = heldRows(redraw.strip, agents, now)
     const { Box, Text, Button } = $.ui.resolve(e)
     const signals = await drawnSignals($, e.surface)
@@ -3898,6 +3921,7 @@ export const register: Register = (on, options) => {
       },
       strip,
       isWaitingNow ? { background: waitingNow, now } : undefined,
+      elsewhere,
     )
   })
 

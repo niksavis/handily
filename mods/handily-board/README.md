@@ -936,8 +936,9 @@ That task names a release, so it has no button.
 - Both sessions need this version of handily-board. A task of an older version is read-only.
 - The name is the title of the session, such as the one of `claude -n`, or else its folder. When
   two sessions have the same name, the first 4 characters of the session id follow it.
-- The board reads the tasks every 10 seconds while the tab is shown. It shows up to 20
-  tasks of each session and 160 in all, and counts the rest.
+- The board reads the tasks every 10 seconds while the tab is shown, and while the tab is not
+  shown, for the [band](#the-task-band). It shows up to 20 tasks of each session and 160 in all,
+  and counts the rest.
 - A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
   stopped with no end.
 - With no open task and no waiting session elsewhere, the block is not shown.
@@ -1876,6 +1877,21 @@ Agents  6 · no open task                                          [ board ]
 ✓ Plan      done      Found 3 callers of drawBand; .npmrc holds t… open 30s
 [ +3 more agents · 3 running ]
 ```
+
+- While another session has an open task for you or [waits for you](#sessions-that-wait-for-you),
+  the first band row counts them and names the oldest. A capture from the tests, at 80 columns
+  (the band body is 75 columns):
+
+  ```text
+  ◆ 2 for you in other sessions · steerly: Release steerly 0.2.0?   [ board ]
+  ```
+
+  Below 50 columns the row shows only the count. When the words do not fit, the row reads
+  `◆ 2 in other sessions`. `[ board ]` opens the `this session` tab, where
+  the block [Tasks for you in other sessions](#tasks-for-you-in-other-sessions) shows each task and
+  each waiting session. The row only shows and opens. It answers no task and opens no other
+  session. The band reads the board files and steerly every 10 seconds while the tab is not
+  shown, and reads at most the 50 newest board files, as the tab does.
 
 - The current task is the first task in progress, or else the first pending task with the dim
   word `next`. After 15 minutes the time reads `stalled 16m` in the `warning` colour.
