@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.74.0 - 2026-12-12
+
+The band shows the tasks and waits for you of other sessions.
+
+### Added
+
+- **The board band shows the tasks and waits for you of other sessions.** While the `this
+  session` tab is not shown, the first band row counts the open tasks for you of other sessions
+  and the sessions that wait for you, names the oldest, and opens the tab with `[ board ]`. The
+  row only shows and opens. (handily-c8t3l2)
+
 ## handily-simple-view 0.18.0 - 2026-12-12
 
 A failed call with no error text names the file that took its output.
