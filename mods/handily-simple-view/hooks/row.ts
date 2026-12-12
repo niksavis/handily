@@ -20,6 +20,7 @@ export type BashView = {
   program: string
   state: BashState
   elapsedMs: number | null
+  outputFile: string | null
 }
 
 const LABEL_KEPT_CELLS = 40
@@ -45,6 +46,8 @@ const REASON_BESIDE_FROM_COLUMNS = 60
 const REASON_LINES_AT_MOST = 2
 const NO_REASON_TEXT = 'no error text'
 const NO_OUTPUT_TEXT = 'no output'
+const OUTPUT_FILE_TEXT = 'output went to'
+const REASON_JOIN = ' · '
 const CUT_MARK = '…'
 const EXIT_NAMES: Readonly<Record<number, string>> = {
   126: 'not executable',
@@ -141,6 +144,12 @@ function errorWord(word: string): Cell {
   return { text: word, style: { color: 'error' } }
 }
 
+function emptyReasonText(view: BashView): string {
+  const file = view.outputFile === null ? null : `${OUTPUT_FILE_TEXT} ${view.outputFile}`
+  if (view.state.kind === 'exit') return file ?? NO_OUTPUT_TEXT
+  return file === null ? NO_REASON_TEXT : `${NO_REASON_TEXT}${REASON_JOIN}${file}`
+}
+
 function reasonOf(state: BashState): string | null {
   if (state.kind === 'exit' || state.kind === 'error') return state.line
   if (state.kind !== 'refused') return null
@@ -223,7 +232,9 @@ export function isReasonCut(look: RowLook, reason: string): boolean {
 function reasonLines(look: RowLook, reason: string, emptyText: string): RenderElement[] {
   const { Text } = look.elements
   if (reason === '') {
-    return [underRow(look, 'reason', Text({ dimColor: true, children: emptyText }))]
+    return [
+      underRow(look, 'reason', Text({ dimColor: true, wrap: 'truncate-end', children: emptyText })),
+    ]
   }
   return reasonLayout(look, reason).lines.map((text, index) =>
     underRow(
@@ -361,7 +372,7 @@ export function bashRow(
   const reason = reasonOf(view.state)
   if (reason !== null) {
     const leading = isStateLabel(view) ? [program, ...state] : [label, program, ...state]
-    const emptyText = view.state.kind === 'exit' ? NO_OUTPUT_TEXT : NO_REASON_TEXT
+    const emptyText = emptyReasonText(view)
     return withReason(look, marker, { leading, time }, reason, buttons, emptyText)
   }
   const actions = buttons === null ? null : foldButtons(look, buttons.label, buttons.actions)

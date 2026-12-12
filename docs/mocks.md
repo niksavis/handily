@@ -10429,6 +10429,8 @@ wraps to two lines.
   no output
 ● exit 3
   no output
+● Save the test log  false  exit 1
+  output went to cl-test.log
 ● Edit  hooks/transcript.ts  error
   File has not been read yet. Read it first before writing to it.
 ● board · task_update  7  error
@@ -10436,8 +10438,11 @@ wraps to two lines.
 ```
 
 Colours: `●`, `exit 1`, `error` and the reason in `error`; the program and the time dim;
-`no output` dim; buttons dim. A row with no description leaves out the program that is the
-first word of its command, and `exit 3` reads once (handily-cwzxm1).
+`no output` and `output went to` dim; buttons dim. A row with no description leaves out the
+program that is the first word of its command, and `exit 3` reads once (handily-cwzxm1). A
+failed call with no error text whose last segment has one plain `>` or `>>` to a named file
+names that file: `output went to FILE` in place of `no output`, and `no error text ·
+output went to FILE` for any other failed call (handily-7cq9mm).
 
 - A call inside a REPL script reaches the row with `output` undefined (probe P1). The reason
   then comes from the error text that `tool.call` answered for the same tool use id.
