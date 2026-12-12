@@ -41,7 +41,7 @@ import {
   TOOL_USE_ERROR_ON_2_1_328,
   UNKNOWN_SKILL_ON_2_1_332,
 } from './fixtures/engine-texts'
-import { commandLabel, programOf, segments } from './hooks/command'
+import { commandLabel, programOf, redirectTarget, segments } from './hooks/command'
 import {
   newViewerSite,
   pressMore,
@@ -656,6 +656,31 @@ describe('command reading', () => {
     expect(commandLabel('printf a\vb\fc\r\n')).toBe('printf a\\u000bb\\u000cc')
     expect(programOf('cd /x && \u001bls -l')).toBe('\\u001bls')
   })
+
+  test('names the file of one plain stdout redirect in the last segment', () => {
+    expect(redirectTarget('npm test > cl-test.log')).toBe('cl-test.log')
+    expect(redirectTarget('cd /x && npm test >> logs/run.log')).toBe('logs/run.log')
+    expect(redirectTarget('npm test >cl-test.log')).toBe('cl-test.log')
+  })
+
+  test('names no file for a redirect that is not one plain stdout redirect to a named file', () => {
+    for (const command of [
+      'npm test',
+      'npm test >',
+      'npm test > cl-test.log 2>&1',
+      'npm test &> all.log',
+      'npm test 2> err.log',
+      'npm test > $LOG',
+      'npm test > "a b.log"',
+      'npm test > *.log',
+      'npm test > a.log > b.log',
+      'npm test > a.log | tee b.log',
+      'npm test > a.log && echo done',
+      'npm test > /dev/null',
+    ]) {
+      expect(redirectTarget(command)).toBeNull()
+    }
+  })
 })
 
 const HOOK_MESSAGE_LINES = [
@@ -881,6 +906,51 @@ describe('Bash row', () => {
           props: useProps(id, 'Bash', input, world.answer(input)),
         }),
       ).toEqual(['● Fail false exit 1', 'no output'])
+    },
+  )
+
+  viewTest(
+    'names the redirect file in place of no output when the call sent its output to a plain file',
+    async (world, $) => {
+      world.answer = () => failed(EXITED_ON_2_1_332(1))
+      const input = { command: 'false > cl-test.log', description: 'Fail' }
+      const id = await runBash(world, $, input)
+      expect(
+        await texts($, 'terminal', {
+          component: 'ToolUse',
+          props: useProps(id, 'Bash', input, world.answer(input)),
+        }),
+      ).toEqual(['● Fail false exit 1', 'output went to cl-test.log'])
+      const mixed = { command: 'false > cl-test.log 2>&1', description: 'Fail' }
+      const mixedId = await runBash(world, $, mixed)
+      expect(
+        await texts($, 'terminal', {
+          component: 'ToolUse',
+          props: useProps(mixedId, 'Bash', mixed, world.answer(mixed)),
+        }),
+      ).toEqual(['● Fail false exit 1', 'no output'])
+    },
+  )
+
+  viewTest(
+    'adds the redirect file to the no error text line of an errored call with no error text',
+    async (world, $) => {
+      world.answer = () => failed(ERRORED_OUTPUT_ON_2_1_332(''))
+      const input = { command: 'npm test > cl-test.log', description: 'Test' }
+      const id = await runBash(world, $, input)
+      const lines = await texts($, 'terminal', {
+        component: 'ToolUse',
+        props: useProps(id, 'Bash', input, world.answer(input)),
+      })
+      expect(lines.at(-1)).toBe('no error text · output went to cl-test.log')
+      world.answer = () => failed(ERRORED_OUTPUT_ON_2_1_332('boom'))
+      const told = { command: 'npm test > cl-test.log', description: 'Test' }
+      const toldId = await runBash(world, $, told)
+      const toldLines = await texts($, 'terminal', {
+        component: 'ToolUse',
+        props: useProps(toldId, 'Bash', told, world.answer(told)),
+      })
+      expect(toldLines.at(-1)).toBe('boom')
     },
   )
 

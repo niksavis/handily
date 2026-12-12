@@ -9,7 +9,7 @@ import type {
 } from 'claude-code'
 import type { SimpleViewCall, SimpleViewFold, SimpleViewMode } from '../types'
 import { codeModeNote } from './code-mode'
-import { commandLabel, programOf } from './command'
+import { commandLabel, programOf, redirectTarget } from './command'
 import { COPY_FAILED, copiedParts, copyRefusalParts } from './copy-toast'
 import {
   KEPT_CALLS,
@@ -599,6 +599,7 @@ function pendingBashRow(look: RowLook, tool: string, input: unknown): RenderElem
     program: programOf(input.command ?? ''),
     state: { kind: 'pending' },
     elapsedMs: null,
+    outputFile: null,
   })
 }
 
@@ -639,6 +640,7 @@ async function bashUse(
     program: programOf(props.input.command),
     state,
     elapsedMs: timing?.elapsedMs ?? null,
+    outputFile: redirectTarget(props.input.command),
   }
   if (state.kind === 'denied') {
     if (state.denier === 'classifier') return bashRow(look, view)

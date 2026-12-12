@@ -102,7 +102,11 @@ section 21. The design is in `docs/design.md`, section 4.8.
   subagent or of an ended session, keeps the row of the engine.
 - The reason line leaves out `Error:` and the `<tool_use_error>` tags. A call that ended with an
   exit code and printed nothing shows a dim `no output` line. Another failed call with no error
-  text shows a dim `no error text` line.
+  text shows a dim `no error text` line. When the last segment of the command sends its output
+  to a named file with one plain `>` or `>>`, the line names that file: `output went to
+cl-test.log` in place of `no output`, and `no error text · output went to cl-test.log`. A
+  redirect of stderr, `&>`, a variable, a quote, a glob, `/dev/null` or a second redirect names
+  no file.
 - A row with no description shows the command, so it leaves out the program when the program is
   the first word of the command. A call that runs `exit 3` reads `exit 3` once.
 - Any other errored `Bash` text that starts with `Error:`, is not an exit code and is not a

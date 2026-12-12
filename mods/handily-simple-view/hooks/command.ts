@@ -6,6 +6,9 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 const TWO_CHARACTER_SEPARATORS = new Set(['&&', '||'])
 const ONE_CHARACTER_SEPARATORS = new Set([';', '|', '\n'])
 const SPACES_BUT_CONTROL_CHARACTERS = /[^\S\r\v\f]+/g
+const STDOUT_REDIRECT = /^>>?(.*)$/
+const PLAIN_FILE = /^[A-Za-z0-9._/~+-]+$/
+const DISCARD_FILE = '/dev/null'
 
 type Quote = '"' | "'" | '`'
 type Scan = { quote: Quote | null; depth: number; isEscaped: boolean }
@@ -88,6 +91,18 @@ export function programOf(command: string): string {
     .filter((word): word is string => word !== undefined)
     .map((word) => baseName(unquoted(word)))
   return shownText(firstWords.find((word) => !DIRECTORY_CHANGES.has(word)) ?? firstWords[0] ?? '')
+}
+
+export function redirectTarget(command: string): string | null {
+  const words = segments(command).at(-1)?.split(' ') ?? []
+  const marked = words.flatMap((word, index) => (word.includes('>') ? [index] : []))
+  const [index] = marked
+  if (marked.length !== 1 || index === undefined) return null
+  const found = STDOUT_REDIRECT.exec(words[index] ?? '')
+  if (found === null) return null
+  const file = found[1] === '' ? words[index + 1] : found[1]
+  if (file === undefined || !PLAIN_FILE.test(file) || file === DISCARD_FILE) return null
+  return file
 }
 
 export function cutLabel(text: string, length = LABEL_LENGTH): string {
