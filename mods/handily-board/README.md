@@ -1886,7 +1886,8 @@ Agents  6 · no open task                                          [ board ]
   ◆ 2 for you in other sessions · steerly: Release steerly 0.2.0?   [ board ]
   ```
 
-  Below 50 columns the row shows only the count. `[ board ]` opens the `this session` tab, where
+  Below 50 columns the row shows only the count. When the words do not fit, the row reads
+  `◆ 2 in other sessions`. `[ board ]` opens the `this session` tab, where
   the block [Tasks for you in other sessions](#tasks-for-you-in-other-sessions) shows each task and
   each waiting session. The row only shows and opens. It answers no task and opens no other
   session. The band reads the board files and steerly every 10 seconds while the tab is not

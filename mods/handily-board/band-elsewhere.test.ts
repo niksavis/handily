@@ -141,6 +141,8 @@ for (const surface of SURFACES) {
         ])
         const narrow = await bandLines($, seen, surface, 40)
         expect(narrow.lines).toEqual(['◆ 2 for you in other sessions  [ board ]'])
+        const narrower = await bandLines($, seen, surface, 36)
+        expect(narrower.lines).toEqual(['◆ 2 in other sessions      [ board ]'])
       },
     )
 

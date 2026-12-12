@@ -72,6 +72,7 @@ const HEAD_KEY = 'band-head'
 const OWN_KEY = 'band-own'
 const ELSEWHERE_KEY = 'band-elsewhere'
 const ELSEWHERE_WORDS = 'for you in other sessions'
+const ELSEWHERE_SHORT = 'in other sessions'
 const WAITS_WORD = 'waits'
 const FOLD_KEY = 'band-agents-more'
 
@@ -815,7 +816,11 @@ function drawElsewhere(
   actions: BandActions,
 ): RenderElement {
   const { mark, color } = elements.signals.waitsForYou
-  const head: Part = { text: `${mark} ${String(elsewhere.count)} ${ELSEWHERE_WORDS}`, color }
+  const room = Math.max(columns - buttonWidth(BOARD_LABEL) - GAP, 0)
+  const count = String(elsewhere.count)
+  const full = `${mark} ${count} ${ELSEWHERE_WORDS}`
+  const short = `${mark} ${count} ${ELSEWHERE_SHORT}`
+  const head: Part = { text: displayWidth(full) <= room ? full : short, color }
   const { oldest } = elsewhere
   const named: Part[] =
     oldest === null || columns < PERSON_TITLE_FROM
@@ -824,7 +829,6 @@ function drawElsewhere(
           { text: PART_LEAD, dimColor: true },
           { text: `${escaped(oldest.name)}: ${escaped(oldest.text)}` },
         ]
-  const room = Math.max(columns - buttonWidth(BOARD_LABEL) - GAP, 0)
   const left = fittedDetail([head, ...named], room)
   const button = elements.Button({
     key: `${ELSEWHERE_KEY}-board`,
