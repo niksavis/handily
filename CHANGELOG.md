@@ -6,6 +6,17 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.74.1 - 2026-12-13
+
+The count of other sessions shows a plus past the board file cap.
+
+### Fixed
+
+- **The count of other sessions no longer looks exact when the board reads only part of
+  them.** The board reads at most the 50 newest board files. When more fresh board files wait,
+  the band row and the head of the tab block `For you in other sessions` show the count with
+  a plus, such as `◆ 50+`. Under the cap the count stays exact. (handily-cjygqj)
+
 ## handily-board 0.74.0 - 2026-12-12
 
 The band shows the tasks and waits for you of other sessions.
