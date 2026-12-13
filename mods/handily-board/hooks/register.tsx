@@ -1001,6 +1001,7 @@ type SharedView = {
   timer: Timer | undefined
   activeAt: number | undefined
   boards: readonly SharedBoard[]
+  isCapped: boolean
   at: number | undefined
   isReading: boolean
   sentAt: Map<string, number>
@@ -1019,6 +1020,7 @@ const sharedView: SharedView = {
   timer: undefined,
   activeAt: undefined,
   boards: [],
+  isCapped: false,
   at: undefined,
   isReading: false,
   sentAt: new Map(),
@@ -1117,9 +1119,12 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   sharedView.isReading = true
   sharedView.at = now
   try {
-    const boards = await readShared(sharedReadHost($), await $.session.id(), now)
-    const isChanged = JSON.stringify(boards) !== JSON.stringify(sharedView.boards)
+    const { boards, isCapped } = await readShared(sharedReadHost($), await $.session.id(), now)
+    const isChanged =
+      isCapped !== sharedView.isCapped ||
+      JSON.stringify(boards) !== JSON.stringify(sharedView.boards)
     sharedView.boards = boards
+    sharedView.isCapped = isCapped
     if (isChanged) $.ui.invalidate('ui.render')
   } catch (error) {
     $.ui.log(`handily-board: the shared tasks were not read: ${String(error)}`, { to: 'debug' })
@@ -1282,6 +1287,7 @@ function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
 function sharedPaneOf($: EngineInterface): SharedPane {
   return {
     boards: sharedView.boards,
+    isCapped: sharedView.isCapped,
     sentAt: sharedView.sentAt,
     hotkeys: sharedView.hotkeys,
     waiting: {
@@ -3857,7 +3863,11 @@ export const register: Register = (on, options) => {
     redraw.bandSawTab = isTabSeen
     keepElsewhereRead($, redraw, !isTabSeen)
     if (isTabSeen) return yieldBand()
-    const elsewhere = elsewhereOf(sharedView.boards, waitingOf(sharedView.waits.read).sessions)
+    const elsewhere = elsewhereOf(
+      sharedView.boards,
+      waitingOf(sharedView.waits.read).sessions,
+      sharedView.isCapped,
+    )
     const host = hostOf($)
     const plans = plansOf($)
     const { value: activity = EMPTY_ACTIVITY } = await $.state.get(ACTIVITY)

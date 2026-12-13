@@ -40,6 +40,10 @@ export type SharedState = 'working' | 'waiting' | 'idle'
 
 export type BoardLiveness = 'live' | 'stale' | 'ended'
 
+export type SharedRead = { boards: readonly SharedBoard[]; isCapped: boolean }
+
+export const NO_SHARED: SharedRead = { boards: [], isCapped: false }
+
 export type BoardRead = {
   note: string
   boards: readonly Record<string, unknown>[]
@@ -314,9 +318,9 @@ export async function readShared(
   host: SharedReadHost,
   ownId: string,
   now: number,
-): Promise<readonly SharedBoard[]> {
+): Promise<SharedRead> {
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
-  if ('refusal' in rule) return []
+  if ('refusal' in rule) return NO_SHARED
   let entries: readonly FsEntry[]
   try {
     entries = await host.list(rule.folder)
@@ -324,7 +328,7 @@ export async function readShared(
     if (!isGoneError(error)) {
       host.debug(`handily-board: the shared tasks were not listed: ${String(error)}`)
     }
-    return []
+    return NO_SHARED
   }
   const fresh = entries
     .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
@@ -348,7 +352,10 @@ export async function readShared(
       host.debug(`handily-board: the shared tasks of ${entry.name} were not read: ${String(error)}`)
     }
   }
-  return named(boards).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  return {
+    boards: named(boards).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    isCapped: fresh.length > FILES_AT_MOST,
+  }
 }
 
 export function boardFileRefusal(value: Record<string, unknown>): string | undefined {

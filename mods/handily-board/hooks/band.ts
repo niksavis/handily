@@ -125,11 +125,20 @@ export function bandView(
   return isWaitingNow ? { kind: 'waiting' } : undefined
 }
 
-export type Elsewhere = { count: number; oldest: { name: string; text: string } | null }
+export type Elsewhere = {
+  count: number
+  isCapped: boolean
+  oldest: { name: string; text: string } | null
+}
+
+export function countText(count: number, isCapped: boolean): string {
+  return isCapped ? `${String(count)}+` : String(count)
+}
 
 export function elsewhereOf(
   boards: readonly SharedBoard[],
   waiting: readonly NeedsSession[],
+  isCapped = false,
 ): Elsewhere | undefined {
   const asked = boards.flatMap((one) =>
     one.tasks.map((task) => ({ at: task.askedAt, name: one.name, text: task.title })),
@@ -144,7 +153,7 @@ export function elsewhereOf(
   const oldest = all.reduce((first, one) =>
     (one.at ?? Number.POSITIVE_INFINITY) < (first.at ?? Number.POSITIVE_INFINITY) ? one : first,
   )
-  return { count: all.length, oldest: { name: oldest.name, text: oldest.text } }
+  return { count: all.length, isCapped, oldest: { name: oldest.name, text: oldest.text } }
 }
 
 export function isTimed(view: BandView, agents: number, isWaitingNow = false): boolean {
@@ -817,7 +826,7 @@ function drawElsewhere(
 ): RenderElement {
   const { mark, color } = elements.signals.waitsForYou
   const room = Math.max(columns - buttonWidth(BOARD_LABEL) - GAP, 0)
-  const count = String(elsewhere.count)
+  const count = countText(elsewhere.count, elsewhere.isCapped)
   const full = `${mark} ${count} ${ELSEWHERE_WORDS}`
   const short = `${mark} ${count} ${ELSEWHERE_SHORT}`
   const head: Part = { text: displayWidth(full) <= room ? full : short, color }

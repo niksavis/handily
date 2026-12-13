@@ -6,6 +6,7 @@ import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
 import { escaped } from './tasks'
+import { countText } from './band'
 import type { RunningSession, RunningState } from './running'
 import { type Attachable, type WaitingSession, attachCommand, waitingKey } from './waiting'
 import type { Signal } from './signals'
@@ -34,6 +35,7 @@ export type WaitingPane = {
 
 export type SharedPane = {
   boards: readonly SharedBoard[]
+  isCapped: boolean
   sentAt: ReadonlyMap<string, number>
   hotkeys: Map<string, string>
   waiting: WaitingPane
@@ -287,7 +289,7 @@ export function drawShared(
       children: [
         Text({ bold: true, children: TITLE }),
         Text({ children: INDENT }),
-        Text({ color, children: `${mark} ${String(count)} open` }),
+        Text({ color, children: `${mark} ${countText(count, pane.isCapped)} open` }),
       ],
     }),
     ...pane.waiting.sessions.map((session) => drawWaiting(elements, session, pane, now)),
