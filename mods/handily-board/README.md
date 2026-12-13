@@ -1891,7 +1891,8 @@ Agents  6 · no open task                                          [ board ]
   the block [Tasks for you in other sessions](#tasks-for-you-in-other-sessions) shows each task and
   each waiting session. The row only shows and opens. It answers no task and opens no other
   session. The band reads the board files and steerly every 10 seconds while the tab is not
-  shown, and reads at most the 50 newest board files, as the tab does.
+  shown, and reads at most the 50 newest board files, as the tab does. When more fresh board files
+  wait, the row and the head of the tab block show the count with a plus, such as `◆ 50+`.
 
 - The current task is the first task in progress, or else the first pending task with the dim
   word `next`. After 15 minutes the time reads `stalled 16m` in the `warning` colour.

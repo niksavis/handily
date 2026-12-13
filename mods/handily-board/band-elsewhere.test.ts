@@ -10,6 +10,8 @@ import {
   drawnOf,
   engineRows,
   expectEngineRow,
+  mountTab,
+  screen,
   screenOf,
   start,
   withToolIds,
@@ -263,9 +265,65 @@ for (const surface of SURFACES) {
   })
 }
 
+function seedLanes(seen: World, count: number): void {
+  const now = seen.clock.now()
+  for (let at = 0; at < count; at += 1) {
+    const id = `c0000000-0000-4000-8000-${String(at).padStart(12, '0')}`
+    putBoard(
+      seen,
+      id,
+      boardFile(id, `lane-${String(at)}`, now, [
+        { title: `Task of lane ${String(at)}`, askedAt: now - at * 1_000 },
+      ]),
+    )
+  }
+}
+
+async function tabHead($: Engine, seen: World, surface: Surface): Promise<string | undefined> {
+  const ui = await mountTab($, surface, PANE, 'dock', 60)
+  await seen.clock.settle()
+  const lines = await screen(ui, 60)
+  await ui.unmount()
+  return lines.find((line) => line.startsWith('For you in other sessions'))
+}
+
+for (const surface of SURFACES) {
+  describe(`the count of other sessions at the board file cap on ${surface}`, () => {
+    test(
+      `with 60 fresh board files the band row and the tab block head read 50+, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = ownSession(on)
+        await start($)
+        seedLanes(seen, 60)
+        const { lines } = await bandLines($, seen, surface)
+        expect(lines[0]).toMatch(
+          /^◆ 50\+ for you in other sessions · lane-49: Task of lane 49 +\[ board \]$/u,
+        )
+        expect(await tabHead($, seen, surface)).toBe('For you in other sessions  ◆ 50+ open')
+      },
+    )
+
+    test(
+      `with 3 fresh board files the band row and the tab block head read 3, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = ownSession(on)
+        await start($)
+        seedLanes(seen, 3)
+        const { lines } = await bandLines($, seen, surface)
+        expect(lines[0]).toMatch(
+          /^◆ 3 for you in other sessions · lane-2: Task of lane 2 +\[ board \]$/u,
+        )
+        expect(await tabHead($, seen, surface)).toBe('For you in other sessions  ◆ 3 open')
+      },
+    )
+  })
+}
+
 describe('the band row reads 200 board files', () => {
   test(
-    'with 200 other sessions of one task each, the row counts the 50 board files that the board reads, within 2 s of wall time',
+    'with 200 other sessions of one task each, the row counts the 50 board files that the board reads as 50+, within 2 s of wall time',
     withWorkitems,
     async ($, on) => {
       const seen = ownSession(on)
@@ -285,7 +343,7 @@ describe('the band row reads 200 board files', () => {
       const { lines } = await bandLines($, seen, 'terminal')
       const tookMs = Date.now() - startedAt
       expect(lines[0]).toMatch(
-        /^◆ 50 for you in other sessions · lane-49: Task of lane 49 +\[ board \]$/u,
+        /^◆ 50\+ for you in other sessions · lane-49: Task of lane 49 +\[ board \]$/u,
       )
       expect(tookMs).toBeLessThan(2_000)
     },
