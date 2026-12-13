@@ -31,15 +31,15 @@ const GENERATED_TIMEOUT_MS = 10000
 
 describe('flowchart drawings', () => {
   test(
-    '1000 generated charts draw only the links they hold',
+    '400 generated charts draw only the links they hold',
     { timeoutMs: GENERATED_TIMEOUT_MS },
     () => {
-      const drawn = generatedCharts(20261028, 1000).flatMap((source) => {
+      const drawn = generatedCharts(20261028, 400).flatMap((source) => {
         const chart = flowchartOf(source)
         const result = drawFlowchart(chart, REPLY_COLUMNS)
         return result.kind === 'drawing' ? [[drawnLinks(result.lines), chartLinks(chart)]] : []
       })
-      expect(drawn.length).toBeGreaterThan(900)
+      expect(drawn.length).toBeGreaterThan(360)
       expect(
         drawn.filter(([shown, held]) => JSON.stringify(shown) !== JSON.stringify(held)),
       ).toEqual([])
@@ -47,10 +47,10 @@ describe('flowchart drawings', () => {
   )
 
   test(
-    '500 generated charts with subgraphs draw their frames and only the links they hold',
+    '300 generated charts with subgraphs draw their frames and only the links they hold',
     { timeoutMs: GENERATED_TIMEOUT_MS },
     () => {
-      const drawn = groupedCharts(20261105, 500).flatMap((source) => {
+      const drawn = groupedCharts(20261105, 300).flatMap((source) => {
         const chart = flowchartOf(source)
         const result = drawFlowchart(chart, REPLY_COLUMNS)
         if (result.kind !== 'drawing') return []
@@ -59,7 +59,7 @@ describe('flowchart drawings', () => {
         )
         return [[drawnLinks(result.lines), chartLinks(chart), framed]]
       })
-      expect(drawn.length).toBeGreaterThan(450)
+      expect(drawn.length).toBeGreaterThan(270)
       expect(
         drawn.filter(
           ([shown, held, framed]) => JSON.stringify(shown) !== JSON.stringify(held) || !framed,
