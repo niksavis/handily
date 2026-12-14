@@ -419,7 +419,7 @@ import {
   snapshotPath,
   storedWindows,
 } from './usage-snapshot'
-import { USAGE_READ_EVERY_MS, type UsageRead, usageText } from './usage-view'
+import { USAGE_READ_EVERY_MS, type UsageRead, usageFileOf, usageText } from './usage-view'
 
 const NEW_SESSION_REASONS: ReadonlySet<SessionEndReason> = new Set<SessionEndReason>([
   'clear',
@@ -1069,6 +1069,7 @@ const BEAT_IDLE_FOR_MS = 2 * 60 * 60 * 1000
 async function shareOpenTasks($: EngineInterface, isEnded = false, isBeat = false): Promise<void> {
   try {
     const list = isEnded ? undefined : ((await $.state.get(LIST)).value ?? EMPTY_LIST)
+    sharedKeep.usage = usageFileOf(usageView.read, await $.clock.now())
     await shareTasks(shareHost($), sharedKeep, list, isEnded ? IDLE_BEAT : ownBeat.read(), isEnded)
   } catch (error) {
     $.ui.log(`handily-board: the open tasks were not shared: ${String(error)}`, { to: 'debug' })
@@ -1098,6 +1099,7 @@ async function boardRead($: EngineInterface, isAll: boolean): Promise<string> {
       doing: doingOf(list),
       tasks: openTasks(list),
       beat: ownBeat.read(),
+      usage: usageFileOf(usageView.read, now),
     }),
     liveness: 'live',
   }

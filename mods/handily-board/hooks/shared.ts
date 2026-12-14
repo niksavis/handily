@@ -107,6 +107,7 @@ export type SharedReadHost = StateEnvHost<SharedVariable> & {
 
 export type ShareKeep = {
   title: string | undefined
+  usage: Record<string, unknown> | null
   text: string
   at: number
   hasOpen: boolean
@@ -114,7 +115,14 @@ export type ShareKeep = {
 }
 
 export function shareKeep(): ShareKeep {
-  return { title: undefined, text: '', at: 0, hasOpen: false, queue: Promise.resolve() }
+  return {
+    title: undefined,
+    usage: null,
+    text: '',
+    at: 0,
+    hasOpen: false,
+    queue: Promise.resolve(),
+  }
 }
 
 function cut(text: string, atMost: number): string {
@@ -153,6 +161,7 @@ export function boardFileOf(facts: {
   doing: string | null
   tasks: readonly SharedTask[]
   beat: SharedBeat
+  usage?: Record<string, unknown> | null
 }): Record<string, unknown> {
   const { beat } = facts
   return {
@@ -178,6 +187,7 @@ export function boardFileOf(facts: {
       asked_at: askedAt,
       takes_answer: takesAnswer,
     })),
+    usage: facts.usage ?? null,
   }
 }
 
@@ -200,7 +210,7 @@ async function writeShared(
 ): Promise<void> {
   const hasOpen = tasks.length > 0 || doing !== null
   const now = await host.now()
-  const text = JSON.stringify([doing, tasks, beat, isEnded])
+  const text = JSON.stringify([doing, tasks, beat, isEnded, keep.usage])
   if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) {
@@ -216,7 +226,18 @@ async function writeShared(
   }
   await host.write(
     `${rule.folder}/${file}`,
-    JSON.stringify(boardFileOf({ id, name: keep.title ?? name, now, endedAt, doing, tasks, beat })),
+    JSON.stringify(
+      boardFileOf({
+        id,
+        name: keep.title ?? name,
+        now,
+        endedAt,
+        doing,
+        tasks,
+        beat,
+        usage: keep.usage,
+      }),
+    ),
   )
   keep.text = text
   keep.at = now

@@ -2338,3 +2338,37 @@ describe('When the this machine tab is drawn at 120 columns and 46 body rows wit
     )
   }
 })
+
+const ROOM_FIVE = {
+  ...ON_TRACK,
+  readings: [
+    [NOW_S - 40 * 60, 62],
+    [NOW_S - 60, 70],
+  ],
+}
+
+const ROOM_WEEK = {
+  ...WEEK,
+  readings: [
+    [NOW_S - 40 * 60, 30],
+    [NOW_S - 60, 31],
+  ],
+}
+
+describe('When the 5h and 7d windows both rose over 30 minutes or more, the Usage rows show the 7d room and the 7d share of one 5h window', () => {
+  for (const surface of SURFACES) {
+    test(
+      `a 7d rise of 1 over a 5h rise of 8 shows a room of 5 windows at about 13 percent each, on ${surface}`,
+      WITH_STORE,
+      async ($, on) => {
+        const seen = world(on, { files: [...FULL_STORE, snapshotFile(ROOM_FIVE, ROOM_WEEK)] })
+        expect(usageLines(await liveScreen($, seen, surface))).toEqual([
+          'Usage  ✓ 5h on track · reading 1m old',
+          '5h 70% · +12%/h · ~97% at reset 2h',
+          '7d 31% · +0.3%/h · ~54% at reset 3d',
+          '7d room 5 × 5h · ~13% each',
+        ])
+      },
+    )
+  }
+})

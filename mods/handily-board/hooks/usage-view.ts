@@ -3,9 +3,11 @@ import {
   type SnapshotWindow,
   type SnapshotWindows,
   WINDOW_KINDS,
+  WINDOW_SPAN_S,
   type WindowKind,
   epochSeconds,
   knownRateOf,
+  roomOf,
   validWindow,
 } from './usage-snapshot'
 
@@ -161,7 +163,7 @@ export function usageText(read: UsageRead, nowMs: number): UsageText {
     mark,
     head,
     isFresh: true,
-    rows: shown.map(rowText),
+    rows: [...shown.map(rowText), ...roomRows(read)],
     folded: used,
     inline: [verdict.words, ...shown.map(inlinePart), age].join(SEP),
   }
@@ -174,4 +176,62 @@ function twoDigits(value: number): string {
 function clockOf(atS: number): string {
   const date = new Date(atS * SECOND_MS)
   return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
+}
+
+function roomRows(read: UsageRead): string[] {
+  const room = read === undefined ? undefined : roomOf(read.windows)
+  if (room === undefined) return []
+  return [`7d room ${String(room.windows)} × 5h${SEP}~${percentText(room.share)} each`]
+}
+
+type WindowVerdict = 'too fast' | 'on track' | 'slow' | 'no pace yet'
+
+function verdictOf(kind: WindowKind, pace: Pace): WindowVerdict {
+  if (pace.kind === 'full') return 'too fast'
+  if (pace.kind === 'none') return 'no pace yet'
+  if (kind === 'seven_day') return 'on track'
+  return pace.projected < ON_TRACK_PERCENT ? 'slow' : 'on track'
+}
+
+function projectedOf(window: SnapshotWindow, pace: Pace): number | null {
+  if (pace.kind === 'none') return null
+  return Math.round(window.used_percentage + (pace.rate * Math.max(pace.leftS, 0)) / HOUR_S)
+}
+
+export function usageFileOf(read: UsageRead, nowMs: number): Record<string, unknown> | null {
+  if (read === undefined) return null
+  const nowS = epochSeconds(nowMs)
+  const shown: Shown[] = WINDOW_KINDS.flatMap((kind) => {
+    const window = validWindow(read.windows[kind])
+    return window === undefined ? [] : [{ kind, window, pace: paceOf(kind, window, nowS) }]
+  })
+  if (shown.length === 0) return null
+  const readAt = Math.max(...shown.map(({ window }) => window.read_at))
+  const isFresh = nowS - readAt <= USAGE_STALE_S
+  const room = isFresh ? roomOf(read.windows) : undefined
+  return {
+    at: readAt,
+    windows: shown.map(({ kind, window, pace }) => {
+      const known: Pace = isFresh ? pace : { kind: 'none', leftS: pace.leftS }
+      return {
+        kind,
+        length_s: WINDOW_SPAN_S[kind],
+        used: window.used_percentage,
+        resets_at: window.resets_at,
+        projected: projectedOf(window, known),
+        full_at: known.kind === 'full' ? window.read_at + Math.round(known.fullS) : null,
+        verdict: verdictOf(kind, known),
+        source: 'claude.rateLimits',
+      }
+    }),
+    room:
+      room === undefined
+        ? null
+        : {
+            of: 'seven_day',
+            per: 'five_hour',
+            share: Math.round(room.share),
+            windows: room.windows,
+          },
+  }
 }
