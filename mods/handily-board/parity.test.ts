@@ -1176,6 +1176,23 @@ for (const surface of SURFACES) {
       },
     )
 
+    test(
+      `a Log row shows the first pasted line, not the paste tag, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on)
+        await start($, surface)
+        await prompt(
+          $,
+          '\n\n<pasted_content id="0857">\nRun the gate\nand report\n</pasted_content id="0857">\n',
+        )
+        const log = body(sectionOf(await screenOn($, surface, 'dock', 41), 'Log')).join('\n')
+        expect(log).toContain('you       Run the gate')
+        expect(log).not.toContain('pasted_content')
+        expect(await board($, 'log')).toContain('Run the gate')
+      },
+    )
+
     test(`an empty Log says what it will show, on ${surface}`, withWorkitems, async ($, on) => {
       world(on)
       await start($, surface)
