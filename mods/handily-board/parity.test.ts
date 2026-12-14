@@ -1162,6 +1162,20 @@ for (const surface of SURFACES) {
       },
     )
 
+    test(
+      `a Log row draws each backslash of a prompt once, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on)
+        await start($, surface)
+        await prompt($, 'read a\\b.md')
+        const log = body(sectionOf(await screenOn($, surface, 'dock', 41), 'Log')).join('\n')
+        expect(log).toContain('a\\b.md')
+        expect(log).not.toContain('\\\\')
+        expect(await board($, 'log')).toContain('read a\\b.md')
+      },
+    )
+
     test(`an empty Log says what it will show, on ${surface}`, withWorkitems, async ($, on) => {
       world(on)
       await start($, surface)

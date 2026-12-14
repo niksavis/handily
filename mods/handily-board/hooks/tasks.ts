@@ -197,9 +197,10 @@ export function approveText({ command, target, condition }: BoardApprove): strin
 }
 
 const ESCAPED_QUOTE = /\\"/g
+const ESCAPED_BACKSLASH = /\\\\/g
 
 export function escaped(text: string): string {
-  return quoted(text).slice(1, -1).replace(ESCAPED_QUOTE, '"')
+  return quoted(text).slice(1, -1).replace(ESCAPED_QUOTE, '"').replace(ESCAPED_BACKSLASH, '\\')
 }
 
 function shownTaskText(task: BoardTask, show: (text: string) => string): string {
