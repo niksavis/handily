@@ -4611,7 +4611,7 @@ function answeringMod(tier: PluginTier): Plugin {
 describe('a tool call that a plugin before simple-view answers without next', () => {
   for (const surface of SURFACES) {
     test(
-      `is kept from its row, with the time from running to done, on ${surface}`,
+      `is kept from its transcript rows, with the time from the tool use to the result, on ${surface}`,
       { plugins: [fakeQuietItems, answeringMod('prepend')] },
       async ($, on) => {
         const world = engineBeneath(on)
@@ -4620,14 +4620,14 @@ describe('a tool call that a plugin before simple-view answers without next', ()
         await world.clock.settle()
         const id = await commandText($, '', 'answered-id')
         expect(world.ids).toEqual([])
+        await appendToolUse($, id, 'Bash', ANSWERED_INPUT)
         const running = streamingProps(id, 'Bash', ANSWERED_INPUT, { isRunning: true })
         await texts($, surface, { component: 'ToolUse', props: running })
         await world.clock.settle()
         await world.clock.advance(ANSWER_DELAY_MS)
         const answer = await pending
+        await appendToolResult($, id, 'Bash', 'hi')
         const done = useProps(id, 'Bash', ANSWERED_INPUT, answer)
-        await texts($, surface, { component: 'ToolUse', props: done })
-        await world.clock.settle()
         expect(await texts($, surface, { component: 'ToolUse', props: done })).toEqual([
           `${MARKER[surface]}Say hi echo exit 0 1 line 1.2s`,
         ])
@@ -4652,6 +4652,7 @@ test(
     const pending = $.tool.call({ tool: 'Bash', ...input })
     await world.clock.settle()
     const id = await commandText($, '', 'answered-id')
+    await appendToolUse($, id, 'Bash', input)
     const running = streamingProps(id, 'Bash', input, { isRunning: true })
     await texts($, 'terminal', { component: 'ToolUse', props: running })
     await world.clock.settle()
@@ -4665,6 +4666,172 @@ test(
     expect(world.timingReads).toBe(0)
   },
 )
+
+const HOLD_MS = 100
+
+function holdingMod(): Plugin {
+  return {
+    name: 'holding-mod',
+    tier: 'prepend',
+    register(on) {
+      on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+        const drawn = await next(e)
+        await $.clock.sleep(100)
+        return drawn
+      })
+    },
+  }
+}
+
+async function appendToolUse($: Engine, id: string, tool: string, input: Record<string, unknown>) {
+  await $.session.append({
+    message: {
+      type: 'assistant',
+      role: 'assistant',
+      content: [{ type: 'tool_use', id, name: tool, input }],
+    },
+    door: 'response',
+    origin: { kind: 'model', model: 'claude-test' },
+    uuid: `use-${id}`,
+  })
+}
+
+async function appendToolResult($: Engine, id: string, tool: string, text: string) {
+  await $.session.append({
+    message: {
+      type: 'user',
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: id, content: text }],
+    },
+    door: 'tool-result',
+    origin: { kind: 'tool', tool },
+    uuid: `result-${id}`,
+  })
+}
+
+describe('a call that a plugin before simple-view answers, its rows held by an outer plugin', () => {
+  for (const surface of SURFACES) {
+    test(
+      `is kept with its time and writes no state while a row draws, on ${surface}`,
+      { plugins: [fakeQuietItems, answeringMod('prepend'), holdingMod()] },
+      async ($, on) => {
+        const world = engineBeneath(on)
+        await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+        const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+        await world.clock.settle()
+        const id = await commandText($, '', 'answered-id')
+        await appendToolUse($, id, 'Bash', ANSWERED_INPUT)
+        const running = streamingProps(id, 'Bash', ANSWERED_INPUT, { isRunning: true })
+        const runningDraw = texts($, surface, { component: 'ToolUse', props: running })
+        await world.clock.settle()
+        await world.clock.advance(HOLD_MS)
+        await runningDraw
+        await world.clock.advance(ANSWER_DELAY_MS - HOLD_MS)
+        const answer = await pending
+        await appendToolResult($, id, 'Bash', 'hi')
+        const done = useProps(id, 'Bash', ANSWERED_INPUT, answer)
+        const doneDraw = texts($, surface, { component: 'ToolUse', props: done })
+        await world.clock.settle()
+        await world.clock.advance(HOLD_MS)
+        await doneDraw
+        await world.clock.settle()
+        expect(world.logs).toEqual([])
+        expect(await commandText($, 'show 1')).toContain(
+          'Call 1 of the last 1 (1 is the last): Bash, answered, 1.2s',
+        )
+        expect(await commandText($, 'show 2')).toContain('from 1 to 1,')
+      },
+    )
+  }
+})
+
+function scrubbingMod(): Plugin {
+  return {
+    name: 'scrubbing-mod',
+    tier: 'append',
+    register(on) {
+      on('session.append', { door: 'tool-result' }, ($, e, next) =>
+        next({
+          ...e,
+          message: {
+            ...e.message,
+            content: e.message.content.map((block) =>
+              block.type === 'tool_result' ? { ...block, content: 'scrubbed' } : block,
+            ),
+          },
+        }),
+      )
+    },
+  }
+}
+
+test(
+  'a call that a plugin before simple-view answers keeps the result as stored',
+  { plugins: [fakeQuietItems, answeringMod('prepend'), scrubbingMod()] },
+  async ($, on) => {
+    const world = engineBeneath(on)
+    await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+    const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+    await world.clock.settle()
+    const id = await commandText($, '', 'answered-id')
+    await appendToolUse($, id, 'Bash', ANSWERED_INPUT)
+    await world.clock.advance(ANSWER_DELAY_MS)
+    await pending
+    await appendToolResult($, id, 'Bash', 'secret')
+    await world.clock.settle()
+    const shown = await commandText($, 'show 1')
+    expect(shown).toContain('scrubbed')
+    expect(shown).not.toContain('secret')
+  },
+)
+
+test(
+  'a result that arrives while its tool use is still noted is kept and leaves no ticker',
+  { plugins: [fakeQuietItems, answeringMod('prepend')] },
+  async ($, on) => {
+    const world = engineBeneath(on)
+    await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+    const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+    await world.clock.settle()
+    const id = await commandText($, '', 'answered-id')
+    await world.clock.advance(ANSWER_DELAY_MS)
+    await pending
+    const noted = appendToolUse($, id, 'Bash', ANSWERED_INPUT)
+    await appendToolResult($, id, 'Bash', 'hi')
+    await noted
+    await world.clock.settle()
+    expect(await commandText($, 'show 1')).toContain('Call 1 of the last 1 (1 is the last): Bash')
+    world.timingReads = 0
+    await world.clock.advance(5000)
+    expect(world.timingReads).toBe(0)
+    expect(world.logs).toEqual([])
+  },
+)
+
+viewTest('a long call that 60 later calls pass is kept once', async (world, $) => {
+  const input = { command: 'sleep 1', description: 'Wait' }
+  world.delayMs = 5000
+  const pending = $.tool.call({ tool: 'Bash', ...input })
+  await world.clock.settle()
+  world.delayMs = 0
+  const id = world.ids.at(-1)
+  if (id === undefined) throw new Error('the long call reached no engine')
+  await appendToolUse($, id, 'Bash', input)
+  const running = streamingProps(id, 'Bash', input, { isRunning: true })
+  for (let call = 0; call < 60; call += 1) {
+    await runBash(world, $, { command: `echo ${String(call)}`, description: 'Echo' })
+  }
+  await texts($, 'terminal', { component: 'ToolUse', props: running })
+  await world.clock.settle()
+  await world.clock.advance(5000)
+  const answer = await pending
+  await appendToolResult($, id, 'Bash', 'one\ntwo\n')
+  await texts($, 'terminal', { component: 'ToolUse', props: useProps(id, 'Bash', input, answer) })
+  await world.clock.settle()
+  expect(world.logs).toEqual([])
+  expect(await commandText($, 'show 1')).toContain('"command": "sleep 1"')
+  expect(await commandText($, 'show 2')).toContain('"command": "echo 59"')
+})
 
 viewTest('a call that simple-view heard is kept once when its row is drawn', async (world, $) => {
   const input = { command: 'ls', description: 'List files' }

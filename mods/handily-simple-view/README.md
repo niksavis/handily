@@ -548,12 +548,12 @@ last 50 failed calls stay in memory, and a session end clears them.
 - `/simple show N` keeps a call that a plugin running before simple-view answers itself without
   passing it on. Such a plugin is in the `prepend` tier, which holds the plugins an administrator
   manages, or it is a `user` plugin listed before simple-view. simple-view never hears such a call,
-  so it keeps the call from its row: the call starts when its row is first drawn as running, and
-  ends at the first draw after it is done. The time can be late by one draw. A call whose row is
-  never drawn as running, for example in a headless session, is missing from `/simple show`. The row
-  of such a call carries no text for the model, so `/simple show` prints the output of such a `Bash`
-  call as the JSON of its result. A live check with Claude Code 2.1.340 showed the row of such a
-  call as running, then done with its output, 59 ms after the answer.
+  so it keeps the call from the conversation: the call starts when the response with its tool use
+  is kept, and ends when its tool result is kept. So the time can also count a wait behind an
+  earlier call of the same response. `/simple show` prints the output of such a call as the text
+  of its tool result, as the conversation keeps it. simple-view
+  writes no state while a row is drawn. Claude Code refuses such a write, and refuses a write
+  from a timer that a row started while that row is still drawn.
 - `/simple show N` prints `File diff: not reported by the engine.` for a call of a tool other
   than `Bash`, `Edit`, `Write`, `Read`, `Grep` and `Glob`. The mod reads a file diff only from
   those 6 tools, and another tool can still change a file.
