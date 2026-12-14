@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.74.2 - 2026-12-14
+
+The board draws backslashes once and shows the text of a pasted prompt.
+
+### Fixed
+
+- **The board draws each backslash once.** A path such as `a\b.md` in the Log, a task or a
+  card showed every backslash twice, on the terminal and in the desktop app. Control
+  characters still show as `\u` codes. (handily-cymgo8)
+- **The board Log shows the text of a pasted prompt.** A prompt that held a paste showed the
+  paste tag of Claude Code in the Log, in place of its first line, on the terminal and in the
+  desktop app. The Log now skips the tag lines. (handily-1n47q2)
+
 ## handily-simple-view 0.18.1 - 2026-12-14
 
 simple-view writes no state while a row is drawn.
