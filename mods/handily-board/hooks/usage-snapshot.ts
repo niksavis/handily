@@ -21,7 +21,7 @@ export const WINDOW_KINDS = ['five_hour', 'seven_day'] as const
 
 export type WindowKind = (typeof WINDOW_KINDS)[number]
 
-const WINDOW_SPAN_S: Readonly<Record<WindowKind, number>> = {
+export const WINDOW_SPAN_S: Readonly<Record<WindowKind, number>> = {
   five_hour: 5 * 60 * 60,
   seven_day: 7 * 24 * 60 * 60,
 }
@@ -438,4 +438,29 @@ export async function noteSnapshot(
   const merged = keep.queue.then(run, run)
   keep.queue = merged.catch(() => undefined)
   await merged
+}
+
+const ROOM_SPAN_S = 30 * 60
+
+export type Room = { share: number; windows: number }
+
+function percentAt(readings: readonly SnapshotReading[], atS: number): number | undefined {
+  return readings.filter(([at]) => at <= atS).at(-1)?.[1]
+}
+
+export function roomOf(windows: SnapshotWindows): Room | undefined {
+  const five = validWindow(windows.five_hour)
+  const week = validWindow(windows.seven_day)
+  if (five === undefined || week === undefined) return undefined
+  const startS = five.resets_at - WINDOW_SPAN_S.five_hour
+  const fives = five.readings.filter(([at]) => at >= startS)
+  const weeks = week.readings.filter(([at]) => at >= startS)
+  const fromS = Math.max(fives[0]?.[0] ?? Infinity, weeks[0]?.[0] ?? Infinity)
+  const toS = Math.min(fives.at(-1)?.[0] ?? -Infinity, weeks.at(-1)?.[0] ?? -Infinity)
+  if (toS - fromS < ROOM_SPAN_S) return undefined
+  const fiveRise = (percentAt(fives, toS) ?? 0) - (percentAt(fives, fromS) ?? 0)
+  const weekRise = (percentAt(weeks, toS) ?? 0) - (percentAt(weeks, fromS) ?? 0)
+  if (fiveRise <= 0 || weekRise <= 0) return undefined
+  const share = (weekRise / fiveRise) * 100
+  return { share, windows: Math.max(Math.floor((100 - week.used_percentage) / share), 0) }
 }

@@ -974,6 +974,14 @@ format.
 | `waits_on`    | what the session waits on, or `null`                              |
 | `failures`    | recent failures: `kind`, `at` and `passed_at`                     |
 | `for_person`  | the open tasks for you: `id`, `kind`, `title`, `options` and more |
+| `usage`       | the Usage verdicts, or `null` when the board has no reading       |
+
+`usage` holds `at`, the time of the newest reading in seconds since 1970, and `windows`, one
+object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `projected`,
+`full_at`, `verdict` and `source`. `verdict` is `on track`, `too fast`, `slow` or `no pace yet`.
+`projected` and `full_at` are `null` when there is no projection, and `full_at` is set only for
+`too fast`. `room` holds `of`, `per`, `share` and `windows` of the 7d room, or `null`. The raw
+readings stay in the usage snapshot file.
 
 A reader derives the liveness from the file alone:
 
@@ -2213,14 +2221,19 @@ The head gives the verdict of the 5-hour window and the age of the newest readin
   used percent and the time to the reset, such as `5h 5% · reset in 4h`.
 - A 7-day window that fills before its reset joins the head as `7d too fast`, with the
   `◆` mark.
+- When both windows rose over readings that span 30 minutes or more in the current 5-hour
+  window, a third row gives the 7d room: how many full 5-hour windows the 7-day window still
+  holds, and the 7d share of one full 5-hour window, such as `7d room 5 × 5h · ~13% each`. The
+  share is the 7d rise over the 5h rise times 100. The room is 100 less the 7d used percent, over
+  the share, rounded down.
 - A newest reading over 30 minutes old shows `○ reading 31m old · no verdict` in dim and the used
   percents with the clock time of that reading, such as `5h 62% · 7d 31% at 15:29`.
 - With no file, or a file with no valid window, the block shows `○ no reading yet` and the line
   `limits show after the first reply`.
-- When the tab is taller than its pane, the two window rows fold into one button, such as
-  `[ 5h 70% · 7d 31% ]`. A press opens them, and the `[ hide ]` button under them folds them
-  again. When the folded tab is still too tall, its first row says how many rows do not fit, such
-  as `28 rows do not fit`, and the pane scrolls.
+- When the tab is taller than its pane, the window rows and the room row fold into one button,
+  such as `[ 5h 70% · 7d 31% ]`. A press opens them, and the `[ hide ]` button under them folds
+  them again. When the folded tab is still too tall, its first row says how many rows do not fit,
+  such as `28 rows do not fit`, and the pane scrolls.
 - An inline tab draws the block in one row when it fits, such as
   `Usage  ✓ 5h on track · 5h 70% +12%/h ~97% · 7d 31% +0.3%/h ~54% · 1m`.
 

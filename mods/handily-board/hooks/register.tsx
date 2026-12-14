@@ -419,7 +419,7 @@ import {
   snapshotPath,
   storedWindows,
 } from './usage-snapshot'
-import { USAGE_READ_EVERY_MS, type UsageRead, usageText } from './usage-view'
+import { USAGE_READ_EVERY_MS, type UsageRead, usageFileOf, usageText } from './usage-view'
 
 const NEW_SESSION_REASONS: ReadonlySet<SessionEndReason> = new Set<SessionEndReason>([
   'clear',
@@ -1016,6 +1016,7 @@ type SharedView = {
 }
 
 const sharedKeep = shareKeep()
+sharedKeep.usageOf = (now) => usageFileOf(usageView.read, now)
 const sharedView: SharedView = {
   timer: undefined,
   activeAt: undefined,
@@ -1098,6 +1099,7 @@ async function boardRead($: EngineInterface, isAll: boolean): Promise<string> {
       doing: doingOf(list),
       tasks: openTasks(list),
       beat: ownBeat.read(),
+      usage: usageFileOf(usageView.read, now),
     }),
     liveness: 'live',
   }
