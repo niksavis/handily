@@ -472,6 +472,8 @@ declare module 'claude-code' {
       query?: string
       /** project_search: number of hits (default 5) */
       n?: number
+      /** project_write to an existing doc: SEARCH/REPLACE blocks for the passages that change. Mutually exclusive with content and local_path. */
+      edits?: string
     }
     propose_skills: {
       proposals: Array<{
