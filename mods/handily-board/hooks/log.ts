@@ -65,8 +65,15 @@ export function withEvent(log: BoardLog, event: LogEvent): BoardLog {
   return { events: events.slice(-LOG_KEPT), seen: log.seen + 1 }
 }
 
+const PASTE_TAG = /^<\/?pasted_content(\s+id="[^"]*")?>$/
+
+function isShownLine(line: string): boolean {
+  const trimmed = line.trim()
+  return trimmed !== '' && !PASTE_TAG.test(trimmed)
+}
+
 export function logDetail(text: string): string {
-  const line = text.split('\n').find((one) => one.trim() !== '') ?? ''
+  const line = text.split('\n').find(isShownLine) ?? ''
   return escaped(maskedCredentials(line.trim()).slice(0, DETAIL_CHARS_AT_MOST))
 }
 
