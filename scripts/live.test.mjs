@@ -387,6 +387,33 @@ describe('npm run live', () => {
     assertOwnServerKilledLast(check)
   })
 
+  test('answers the trust prompt that Claude Code 2.1.346 writes in lower case', (t) => {
+    const lower = (step) => ({
+      ...step,
+      screen: step.screen.replace(
+        'Enter to confirm · Esc to cancel',
+        'enter to confirm · esc to cancel',
+      ),
+    })
+    const check = lane(t, [blank, lower(ownTrust()), lower(trusted), ready(4), ready(), done])
+    const result = check.run()
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(check.sentKeys().slice(0, 2), [
+      ['-t', 'live', 'Down'],
+      ['-t', 'live', 'Enter'],
+    ])
+  })
+
+  test('sends no key to a question in lower case and names it', (t) => {
+    const question = { screen: 'Choose the text style\n❯ 1. Dark\n  2. Light\nenter to select' }
+    const check = lane(t, [blank, question])
+    const result = check.run()
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /a question/)
+    assert.deepEqual(check.sentKeys(), [])
+    assertOwnServerKilledLast(check)
+  })
+
   test('sends no key to a question at the start and names it', (t) => {
     const question = { screen: 'Choose the text style\n❯ 1. Dark\n  2. Light\nEnter to select' }
     const check = lane(t, [blank, question])

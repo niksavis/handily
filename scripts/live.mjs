@@ -26,10 +26,10 @@ const theEndOfTheTurn = 'the end of the turn'
 const ownTrustPrompt = 'the folder trust prompt of its own folder'
 
 const screenText = {
-  confirm: /Enter to confirm/,
+  confirm: /enter to confirm/i,
   trustRow: /Yes, I trust this folder/,
   permission: /Do you want to/,
-  question: /Enter to select/,
+  question: /enter to select/i,
   autoMode: /auto mode on/,
   promptMarker: '❯',
   rule: /^\s*─{8,}\s*$/,
