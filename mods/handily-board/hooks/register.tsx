@@ -1016,6 +1016,7 @@ type SharedView = {
 }
 
 const sharedKeep = shareKeep()
+sharedKeep.usageOf = (now) => usageFileOf(usageView.read, now)
 const sharedView: SharedView = {
   timer: undefined,
   activeAt: undefined,
@@ -1069,7 +1070,6 @@ const BEAT_IDLE_FOR_MS = 2 * 60 * 60 * 1000
 async function shareOpenTasks($: EngineInterface, isEnded = false, isBeat = false): Promise<void> {
   try {
     const list = isEnded ? undefined : ((await $.state.get(LIST)).value ?? EMPTY_LIST)
-    sharedKeep.usage = usageFileOf(usageView.read, await $.clock.now())
     await shareTasks(shareHost($), sharedKeep, list, isEnded ? IDLE_BEAT : ownBeat.read(), isEnded)
   } catch (error) {
     $.ui.log(`handily-board: the open tasks were not shared: ${String(error)}`, { to: 'debug' })
