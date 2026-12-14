@@ -4745,6 +4745,69 @@ describe('a call that a plugin before simple-view answers, its rows held by an o
   }
 })
 
+function scrubbingMod(): Plugin {
+  return {
+    name: 'scrubbing-mod',
+    tier: 'append',
+    register(on) {
+      on('session.append', { door: 'tool-result' }, ($, e, next) =>
+        next({
+          ...e,
+          message: {
+            ...e.message,
+            content: e.message.content.map((block) =>
+              block.type === 'tool_result' ? { ...block, content: 'scrubbed' } : block,
+            ),
+          },
+        }),
+      )
+    },
+  }
+}
+
+test(
+  'a call that a plugin before simple-view answers keeps the result as stored',
+  { plugins: [fakeQuietItems, answeringMod('prepend'), scrubbingMod()] },
+  async ($, on) => {
+    const world = engineBeneath(on)
+    await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+    const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+    await world.clock.settle()
+    const id = await commandText($, '', 'answered-id')
+    await appendToolUse($, id, 'Bash', ANSWERED_INPUT)
+    await world.clock.advance(ANSWER_DELAY_MS)
+    await pending
+    await appendToolResult($, id, 'Bash', 'secret')
+    await world.clock.settle()
+    const shown = await commandText($, 'show 1')
+    expect(shown).toContain('scrubbed')
+    expect(shown).not.toContain('secret')
+  },
+)
+
+test(
+  'a result that arrives while its tool use is still noted is kept and leaves no ticker',
+  { plugins: [fakeQuietItems, answeringMod('prepend')] },
+  async ($, on) => {
+    const world = engineBeneath(on)
+    await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+    const pending = $.tool.call({ tool: 'Bash', ...ANSWERED_INPUT })
+    await world.clock.settle()
+    const id = await commandText($, '', 'answered-id')
+    await world.clock.advance(ANSWER_DELAY_MS)
+    await pending
+    const noted = appendToolUse($, id, 'Bash', ANSWERED_INPUT)
+    await appendToolResult($, id, 'Bash', 'hi')
+    await noted
+    await world.clock.settle()
+    expect(await commandText($, 'show 1')).toContain('Call 1 of the last 1 (1 is the last): Bash')
+    world.timingReads = 0
+    await world.clock.advance(5000)
+    expect(world.timingReads).toBe(0)
+    expect(world.logs).toEqual([])
+  },
+)
+
 viewTest('a long call that 60 later calls pass is kept once', async (world, $) => {
   const input = { command: 'sleep 1', description: 'Wait' }
   world.delayMs = 5000

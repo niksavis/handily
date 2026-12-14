@@ -260,6 +260,7 @@ type CallMemory = {
   seqs: Map<string, number>
   heard: Map<string, true>
   unheard: Map<string, Unheard>
+  noting: Map<string, Promise<void>>
   viewer: ViewerSite
   widest: Widest | null
   counting: Promise<void>
@@ -271,6 +272,7 @@ function newMemory(): CallMemory {
     seqs: new Map(),
     heard: new Map(),
     unheard: new Map(),
+    noting: new Map(),
     viewer: newViewerSite(),
     widest: null,
     counting: Promise.resolve(),
@@ -283,6 +285,7 @@ function forgetCalls(memory: CallMemory): void {
   memory.heard.clear()
   for (const call of memory.unheard.values()) call.ticker?.cancel()
   memory.unheard.clear()
+  memory.noting.clear()
   clearViewer(memory.viewer)
 }
 
@@ -428,12 +431,39 @@ async function startUnheardTicker(
   }
 }
 
+function keepUnheard(memory: CallMemory, id: string, call: Unheard): void {
+  memory.unheard.set(id, call)
+  for (const [oldest, evicted] of memory.unheard) {
+    if (memory.unheard.size <= KEPT_CALLS) break
+    evicted.ticker?.cancel()
+    memory.unheard.delete(oldest)
+  }
+}
+
+async function noteUses(
+  $: EngineInterface,
+  memory: CallMemory,
+  content: readonly unknown[],
+): Promise<void> {
+  const notings = toolUsesOf(content).map((use) => {
+    const noting = noteUse($, memory, use).catch((error: unknown) => {
+      logMiss($, use.id, String(error))
+    })
+    memory.noting.set(use.id, noting)
+    return { id: use.id, noting }
+  })
+  for (const { id, noting } of notings) {
+    await noting
+    if (memory.noting.get(id) === noting) memory.noting.delete(id)
+  }
+}
+
 async function noteUse($: EngineInterface, memory: CallMemory, use: ToolUse): Promise<void> {
   if (memory.heard.has(use.id) || memory.unheard.has(use.id)) return
   const startedAt = await $.clock.now()
   if (memory.heard.has(use.id) || memory.unheard.has(use.id)) return
   const call: Unheard = { tool: use.tool, input: use.input, startedAt, timing: null, ticker: null }
-  keepBounded(memory.unheard, use.id, call)
+  keepUnheard(memory, use.id, call)
   if (!isTimedCall(use.tool, use.input)) return
   call.timing = timingKey(await generationOf($), use.id)
   if (memory.unheard.get(use.id) !== call) return
@@ -447,6 +477,7 @@ async function keepResult(
   memory: CallMemory,
   { id, answer }: ToolResult,
 ): Promise<void> {
+  await memory.noting.get(id)
   const call = memory.unheard.get(id)
   if (call === undefined) return
   memory.unheard.delete(id)
@@ -1199,22 +1230,16 @@ export const register: Register = (on, options) => {
   })
 
   on('session.append', { door: 'response' }, async ($, e, next) => {
+    const noting = e.agentId === undefined ? noteUses($, memory, e.message.content) : null
     const stored = await next(e)
-    if (e.agentId !== undefined) return stored
-    for (const use of toolUsesOf(e.message.content)) {
-      try {
-        await noteUse($, memory, use)
-      } catch (error) {
-        logMiss($, use.id, String(error))
-      }
-    }
+    await noting
     return stored
   })
 
   on('session.append', { door: 'tool-result' }, async ($, e, next) => {
     const stored = await next(e)
     if (e.agentId !== undefined) return stored
-    for (const result of toolResultsOf(e.message.content)) {
+    for (const result of toolResultsOf((stored.message ?? e.message).content)) {
       try {
         await keepResult($, memory, result)
       } catch (error) {
