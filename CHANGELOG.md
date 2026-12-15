@@ -6,6 +6,18 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.75.0 - 2026-12-15
+
+The board shows how many 5-hour windows the 7-day limit still holds.
+
+### Added
+
+- **The board shows the 7d room.** When the 5-hour and the 7-day windows both rose over 30
+  minutes or more, the Usage block adds a row such as `7d room 5 × 5h · ~13% each`: how many
+  full 5-hour windows the 7-day window still holds. The board file now carries `usage`, the
+  verdict and projection of each window and the 7d room, for other sessions and scripts.
+  (handily-8073bj)
+
 ## handily-board 0.74.2 - 2026-12-14
 
 The board draws backslashes once and shows the text of a pasted prompt.
