@@ -72,7 +72,7 @@ export type ForYouPress = {
   clear: () => void
 }
 
-export type RowHold = { task: BoardTask; view: ForYouView; isSentNow: boolean }
+export type RowHold = { task: BoardTask; view: ForYouView; isBusy: boolean }
 
 export type ForYouView = {
   holds: ReadonlyMap<number, RowHold>
@@ -306,7 +306,8 @@ function drawsRecommendedButton(task: BoardTask, view: ForYouView): boolean {
 }
 
 function heldRow(task: BoardTask, holds: ForYouView['holds']): RowHold | undefined {
-  return task.isWithdrawn === true || isClosedByClaude(task) ? undefined : holds.get(task.id)
+  const held = holds.get(task.id)
+  return held?.isBusy === true || !isOpen(task) ? held : undefined
 }
 
 function recommendedHotkeys(
@@ -1171,7 +1172,7 @@ function drawTask(
             ...(held === undefined
               ? hints()
               : heldSign(elements, task, view, {
-                  isSentNow: held.isSentNow,
+                  isBusy: held.isBusy,
                   most: hints().length,
                 })),
           ]
@@ -1218,7 +1219,6 @@ function inertView(view: ForYouView): ForYouView {
   return {
     ...view,
     press: IGNORED,
-    fields: new Set(),
     layout: { expanded, toggle: () => undefined, toggleAmong: () => undefined },
   }
 }
@@ -1234,81 +1234,105 @@ function signLines(
   const style: TextStyle = { color: elements.signals.done.color }
   const whole = wrappedLines(elements, value === undefined ? lead : `${lead} ${value}`, room, style)
   const sign = whole.length <= most ? whole : wrappedLines(elements, lead, room, style)
-  const empty = Array.from({ length: Math.max(most - sign.length, 0) }, () =>
+  return filled(elements, sign, most)
+}
+
+function filled(
+  elements: PaneElements,
+  lines: readonly RenderElement[],
+  most: number,
+): RenderElement[] {
+  const empty = Array.from({ length: Math.max(most - lines.length, 0) }, () =>
     elements.Text({ children: ' ' }),
   )
-  return [...sign, ...empty]
+  return [...lines, ...empty]
 }
 
 function heldSign(
   elements: PaneElements,
   task: BoardTask,
   view: ForYouView,
-  { isSentNow, most }: { isSentNow: boolean; most: number },
+  { isBusy, most }: { isBusy: boolean; most: number },
 ): RenderElement[] {
   const { result } = task
-  if (result === undefined || isSentNow) {
-    return signLines(elements, RECEIVED, result, most)
+  if (isBusy) return signLines(elements, RECEIVED, result, most)
+  if (task.isWithdrawn === true) return signLines(elements, withdrawnText(task), undefined, most)
+  if (isClosedByClaude(task)) {
+    return filled(elements, settledLines(elements, task, view).slice(0, most), most)
   }
-  return result.isSent
+  return result?.isSent === true
     ? signLines(elements, SENT_LEAD.trim(), result, most)
-    : settledLines(elements, task, view)
+    : filled(elements, settledLines(elements, task, view), most)
 }
 
-function holdingPress(view: ForYouView): ForYouPress {
-  const { press } = view
-  const hold = (id: number, isSentNow = false) => {
-    const task = view.list.tasks.find((one) => one.id === id)
-    if (task !== undefined && isOpen(task)) view.hold(id, { task, view, isSentNow })
+function holdingPress(view: ForYouView, shown: readonly BoardTask[]): ForYouPress {
+  const { press, holds } = view
+  const held = (id: number, run: () => void) => {
+    if (holds.get(id)?.isBusy === true) return
+    for (const task of shown) {
+      if (isOpen(task) && holds.get(task.id)?.isBusy !== true) {
+        view.hold(task.id, { task, view, isBusy: task.id === id })
+      }
+    }
+    run()
   }
   return {
     ...press,
     done: (id) => {
-      hold(id)
-      press.done(id)
+      held(id, () => {
+        press.done(id)
+      })
     },
     answer: (id, text) => {
-      hold(id, true)
-      press.answer(id, text)
+      held(id, () => {
+        press.answer(id, text)
+      })
     },
     pick: (id, choice) => {
-      const task = view.list.tasks.find((one) => one.id === id)
-      if (task !== undefined && approvalText(task, choice) === undefined) hold(id, true)
-      press.pick(id, choice)
+      const task = shown.find((one) => one.id === id)
+      const isFill = task !== undefined && approvalText(task, choice) !== undefined
+      if (isFill) press.pick(id, choice)
+      else
+        held(id, () => {
+          press.pick(id, choice)
+        })
     },
     reject: (id, reason) => {
-      hold(id)
-      press.reject(id, reason)
+      held(id, () => {
+        press.reject(id, reason)
+      })
     },
     unneeded: (id) => {
-      hold(id)
-      press.unneeded(id)
+      held(id, () => {
+        press.unneeded(id)
+      })
     },
     said: (id) => {
-      hold(id)
-      press.said(id)
+      held(id, () => {
+        press.said(id)
+      })
     },
   }
 }
 
 export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderElement[] {
-  const view = { ...drawn, press: holdingPress(drawn) }
   const { Text, Button } = elements
-  const asked = view.list.tasks.filter(isForPerson)
+  const asked = drawn.list.tasks.filter(isForPerson)
   if (asked.length === 0) return []
+  const atMost = drawn.shownAtMost ?? OPEN_SHOWN
+  const shown = shownInPlace(asked, drawn, atMost)
+  const view = { ...drawn, press: holdingPress(drawn, shown) }
   const idWidth = Math.max(...asked.map((task) => String(task.id).length))
   const isHeld = (task: BoardTask) => heldRow(task, view.holds) !== undefined
   const open = asked.filter((task) => isOpen(task) && !isHeld(task))
   const toSend = asked.filter((task) => task.result?.isSent === false)
-  const withdrawn = asked.filter((task) => task.isWithdrawn === true)
+  const withdrawn = asked.filter((task) => task.isWithdrawn === true && !isHeld(task))
   const isFresh = (task: BoardTask) => task.result?.isFresh === true && task.isWithdrawn !== true
   const fresh = asked.filter((task) => isFresh(task) && !isHeld(task))
   const sent = asked.filter(
     (task) =>
       task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task) && !isHeld(task),
   )
-  const atMost = view.shownAtMost ?? OPEN_SHOWN
-  const shown = shownInPlace(asked, view, atMost)
   const isAllOpenShown = open.every((task) => shown.includes(task))
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shown, view)

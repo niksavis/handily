@@ -229,7 +229,60 @@ describe('When the person answers a task of another session on the board, the an
           verb: 'chose',
           text: 'SQLite',
         })
-        expect(joinedWords(await screen(ui, 60))).toContain('sent, steerly takes it now')
+        expect(joinedWords(await screen(ui, 60))).toContain('◆ steerly sent')
+      },
+    )
+
+    test(
+      `a repeated press on a task of another session sends one answer, and the next task stays in its place when the first one leaves the list, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const sent: string[] = []
+        on('session.send', (_$, e) => {
+          sent.push(e.text)
+          return { isDelivered: true as const }
+        })
+        const { seen } = remoteWorld(on)
+        await start($)
+        const now = seen.clock.now()
+        const one = { kind: 'decide', options: OPTIONS, asked_at: now, takes_answer: true }
+        const share = (tasks: readonly { id: number; title: string }[]) => {
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              writer: 'handily-board',
+              v: 1,
+              session: OTHER_ID,
+              name: 'steerly',
+              updated_at: now,
+              for_person: tasks.map((task) => ({ ...one, recommended: null, ...task })),
+            }),
+          )
+        }
+        const first = { id: 3, title: 'Which cache?' }
+        const second = { id: 4, title: 'Which store?' }
+        share([first, second])
+        const warm = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.settle()
+        await warm.unmount()
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        const rowOf = async (title: string) =>
+          (await screen(ui, 60)).findIndex((line) => line.includes(title))
+        const before = await rowOf(second.title)
+        expect(before).toBeGreaterThan(await rowOf(first.title))
+        const pick = { key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` }
+        await Promise.all([ui.press(pick), ui.press(pick)])
+        await seen.clock.settle()
+        expect(await rowOf(second.title)).toBe(before)
+        share([second])
+        await screen(ui, 60)
+        await seen.clock.settle()
+        expect(await rowOf(second.title)).toBe(before)
+        await ui.press(pick)
+        await seen.clock.settle()
+        expect(sent).toHaveLength(1)
+        await ui.unmount()
       },
     )
   }

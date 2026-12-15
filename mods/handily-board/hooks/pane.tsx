@@ -1077,26 +1077,19 @@ function forYouPress(
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
-      let reply: ForYouReply
       try {
-        reply = await run()
-      } catch (error) {
-        ui.release(id)
-        throw error
-      }
-      if (reply.settled === undefined) ui.release(id)
-      ui.noteRow(id, reply.rowNote)
-      if (reply.rowNote === undefined) {
-        await host.editExpanded((keys) => keys.filter((key) => key !== `reject:${String(id)}`))
-      }
-      if (isSentNow && reply.settled !== undefined) {
-        try {
-          ui.noteRow(id, await sendAnswer(host, sender, reply.settled))
-        } finally {
-          ui.delivered(id)
+        const reply = await run()
+        ui.noteRow(id, reply.rowNote)
+        if (reply.rowNote === undefined) {
+          await host.editExpanded((keys) => keys.filter((key) => key !== `reject:${String(id)}`))
         }
+        if (isSentNow && reply.settled !== undefined) {
+          ui.noteRow(id, await sendAnswer(host, sender, reply.settled))
+        }
+        return reply.toastParts
+      } finally {
+        ui.delivered(id)
       }
-      return reply.toastParts
     })
   }
   const fillBox = (id: number, text: () => string) => {

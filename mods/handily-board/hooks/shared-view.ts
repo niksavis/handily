@@ -18,9 +18,11 @@ const INDENT = '  '
 const WAITS = 'waits'
 const BUTTON_CHROME = 4
 
-type Row = { board: SharedBoard; task: SharedTask }
+export type Row = { board: SharedBoard; task: SharedTask }
 
 export const SENT_FOR_MS = 30_000
+
+export type SharedHold = Row & { at: number; isPressed: boolean }
 
 export type Opened = { at: number; text: string }
 
@@ -37,6 +39,8 @@ export type SharedPane = {
   boards: readonly SharedBoard[]
   isCapped: boolean
   sentAt: ReadonlyMap<string, number>
+  held: ReadonlyMap<string, SharedHold>
+  hold: (holds: ReadonlyMap<string, SharedHold>) => void
   hotkeys: Map<string, string>
   waiting: WaitingPane
   send: (board: SharedBoard, task: SharedTask, verb: RemoteVerb, text: string | null) => void
@@ -73,6 +77,41 @@ export function keepHotkeys(
   }
 }
 
+function holdsOf(pane: SharedPane, now: number): ReadonlyMap<string, SharedHold> {
+  const last = Math.max(...[...pane.held.values()].map(({ at }) => at))
+  return now - last < SENT_FOR_MS ? pane.held : new Map()
+}
+
+function signOf(pane: SharedPane, row: Row, now: number): string | undefined {
+  const key = sharedKey(row.board, row.task)
+  const sent = pane.sentAt.get(key)
+  if (sent !== undefined && now - sent < SENT_FOR_MS) return 'sent'
+  const held = holdsOf(pane, now).get(key)
+  if (held === undefined) return undefined
+  const isThere = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
+  if (held.isPressed) return isThere ? 'received' : 'sent'
+  return isThere ? undefined : 'closed'
+}
+
+function openRows(boards: readonly SharedBoard[]): Row[] {
+  return boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
+}
+
+function rowsInPlace(pane: SharedPane, now: number): Row[] {
+  const open = openRows(pane.boards)
+  const holds = holdsOf(pane, now)
+  const isNew = ({ board, task }: Row) => (holds.has(sharedKey(board, task)) ? 0 : 1)
+  const keys = new Set(open.map(({ board, task }) => sharedKey(board, task)))
+  const gone = [...holds].flatMap(([key, held]) => (keys.has(key) ? [] : [held]))
+  return [...open, ...gone].sort(
+    (a, b) =>
+      isNew(a) - isNew(b) ||
+      (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0) ||
+      a.board.id.localeCompare(b.board.id) ||
+      a.task.id - b.task.id,
+  )
+}
+
 function answerRows(
   elements: PaneElements,
   { board, task }: Row,
@@ -80,13 +119,24 @@ function answerRows(
   name: string,
   now: number,
 ): RenderElement[] {
-  const { Box, Button, Input, Text } = elements
+  const { Box, Input, Text } = elements
   const key = sharedKey(board, task)
-  const sent = pane.sentAt.get(key)
+  const isPressed = signOf(pane, { board, task }, now) !== undefined
+  const Button: PaneElements['Button'] = (props) =>
+    elements.Button(isPressed ? { ...props, dimColor: true } : props)
+  const send = (verb: RemoteVerb, text: string | null) => {
+    const isHeld = (one: string) => holdsOf(pane, now).get(one)?.isPressed === true
+    if (isPressed || isHeld(key)) return
+    const rows = rowsInPlace(pane, now).map((row) => {
+      const at = sharedKey(row.board, row.task)
+      return [at, { ...row, at: now, isPressed: at === key || isHeld(at) }] as const
+    })
+    pane.hold(new Map(rows))
+    pane.send(board, task, verb, text)
+  }
   const indented = (button: RenderElement) =>
     Box({ flexDirection: 'row', children: [Text({ children: INDENT }), button] })
   const here = (text: string) => [Text({ dimColor: true, children: `${INDENT}${text}` })]
-  if (sent !== undefined && now - sent < SENT_FOR_MS) return here(`sent, ${name} takes it now`)
   if (!task.takesAnswer) return here(`answer in the session ${name}`)
   switch (task.kind) {
     case 'do':
@@ -96,7 +146,7 @@ function answerRows(
             key: `shared-done:${key}`,
             label: 'done',
             onPress: () => {
-              pane.send(board, task, 'done', null)
+              send('done', null)
             },
           }),
         ),
@@ -107,10 +157,10 @@ function answerRows(
           Button({
             key: `shared-pick:${key}:${String(index)}`,
             ...(index + 1 === task.recommended
-              ? recommendedButton(elements, pane.hotkeys.get(key), escaped(option))
+              ? recommendedButton({ ...elements, Button }, pane.hotkeys.get(key), escaped(option))
               : { label: escaped(option) }),
             onPress: () => {
-              pane.send(board, task, 'chose', option)
+              send('chose', option)
             },
           }),
         ),
@@ -123,7 +173,7 @@ function answerRows(
               placeholder: `Your answer to ${name}`,
               submitLabel: 'Send',
               onSubmit: (value) => {
-                pane.send(board, task, 'answered', value)
+                send('answered', value)
               },
             }),
           ]
@@ -138,6 +188,8 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   const room = Math.max(elements.bodyColumns - INDENT.length, 1)
   const name = escaped(board.name)
   const age = task.askedAt === null ? '' : `  ${elapsedText(Math.max(now - task.askedAt, 0))}`
+  const sign = signOf(pane, row, now)
+  const tail = sign ?? `${task.kind}${age}`
   const under = (text: string, isDim: boolean) =>
     wrappedText(text, room).map((line) => Text({ dimColor: isDim, children: `${INDENT}${line}` }))
   return Box({
@@ -150,9 +202,9 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
           Text({ color, children: `${mark} ` }),
           Text({
             bold: true,
-            children: fitted(name, Math.max(room - task.kind.length - age.length - 2, 1)),
+            children: fitted(name, Math.max(room - tail.length - 2, 1)),
           }),
-          Text({ dimColor: true, children: `  ${task.kind}${age}` }),
+          Text({ dimColor: true, children: `  ${tail}` }),
         ],
       }),
       ...under(escaped(task.title), false),
@@ -166,20 +218,19 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
 
 export function drawMachineForYou(
   elements: PaneElements,
-  pane: SharedPane,
+  shared: SharedPane,
   boards: readonly SharedBoard[],
   now: number,
   free: readonly string[],
   asks: readonly RenderElement[] = [],
 ): RenderElement[] {
   const { Box, Text } = elements
-  const rows = boards
-    .flatMap((board) => board.tasks.map((task) => ({ board, task })))
-    .sort((a, b) => (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0))
+  const pane = { ...shared, boards }
+  const rows = rowsInPlace(pane, now)
   const shown = rows.slice(0, ROWS_AT_MOST)
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
-  const count = rows.length + asks.length
-  if (count === 0) return []
+  const count = openRows(boards).length + asks.length
+  if (rows.length + asks.length === 0) return []
   const { mark, color } = elements.signals.waitsForYou
   return [
     Box({
@@ -271,15 +322,13 @@ export function drawShared(
   free: readonly string[],
 ): RenderElement[] {
   const { Box, Text } = elements
-  const rows = pane.boards
-    .flatMap((board) => board.tasks.map((task) => ({ board, task })))
-    .sort((a, b) => (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0))
+  const rows = rowsInPlace(pane, now)
   const note =
     pane.waiting.note === null ? [] : [Text({ dimColor: true, children: pane.waiting.note })]
-  const count = rows.length + pane.waiting.sessions.length
+  const count = otherOpenCount(pane) + pane.waiting.sessions.length
   const shown = rows.slice(0, ROWS_AT_MOST)
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
-  if (count === 0) return note
+  if (rows.length + pane.waiting.sessions.length === 0) return note
   const { mark, color } = elements.signals.waitsForYou
   const hidden = rows.length - shown.length
   return [

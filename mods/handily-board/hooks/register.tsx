@@ -318,8 +318,10 @@ import {
   withRemoteBack,
 } from './remote'
 import {
+  SENT_FOR_MS,
   drawMachineForYou,
   type Opened,
+  type SharedHold,
   type SharedPane,
   type WaitingPane,
   drawWaiting,
@@ -1016,6 +1018,7 @@ type SharedView = {
   at: number | undefined
   isReading: boolean
   sentAt: Map<string, number>
+  held: Map<string, SharedHold>
   hotkeys: Map<string, string>
   waits: {
     at: number | undefined
@@ -1036,6 +1039,7 @@ const sharedView: SharedView = {
   at: undefined,
   isReading: false,
   sentAt: new Map(),
+  held: new Map(),
   hotkeys: new Map(),
   waits: {
     at: undefined,
@@ -1247,13 +1251,29 @@ async function openWaiting(
   }
 }
 
+async function holdShared(
+  $: EngineInterface,
+  holds: ReadonlyMap<string, SharedHold>,
+): Promise<void> {
+  const { held } = sharedView
+  for (const [key, hold] of holds) held.set(key, hold)
+  $.ui.invalidate('ui.render')
+  const at = await $.clock.now()
+  for (const [key, hold] of held) {
+    if (holds.has(key)) held.set(key, { ...hold, at })
+    else if (at - hold.at >= SENT_FOR_MS) held.delete(key)
+  }
+}
+
 async function sendRemote(
   $: EngineInterface,
   board: SharedBoard,
   task: SharedTask,
   answer: Pick<RemoteAnswer, 'verb' | 'text'>,
 ): Promise<void> {
+  const key = sharedKey(board, task)
   const refused = (why: string) => {
+    if (sharedView.held.delete(key)) $.ui.invalidate('ui.render')
     showGlyphToast($, refusedParts('Answer not sent', why))
   }
   if (answer.verb === 'answered' && (answer.text ?? '').trim() === '') {
@@ -1264,7 +1284,6 @@ async function sendRemote(
     refused(`it can be an approval; answer in ${board.name}`)
     return
   }
-  const key = sharedKey(board, task)
   try {
     const text = remoteText({ task: task.id, askedAt: task.askedAt, ...answer })
     const sent = await $.session.send({ to: { sessionId: board.id }, text })
@@ -1302,6 +1321,10 @@ function sharedPaneOf($: EngineInterface): SharedPane {
     boards: sharedView.boards,
     isCapped: sharedView.isCapped,
     sentAt: sharedView.sentAt,
+    held: sharedView.held,
+    hold: (holds) => {
+      void holdShared($, holds)
+    },
     hotkeys: sharedView.hotkeys,
     waiting: {
       ...waitingOf(sharedView.waits.read),
@@ -2561,11 +2584,8 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
     delivered: (id) => {
       const held = holds.get(id)
       if (held === undefined) return
-      holds.set(id, { ...held, isSentNow: false })
+      holds.set(id, { ...held, isBusy: false })
       $.ui.invalidate('ui.render')
-    },
-    release: (id) => {
-      if (holds.delete(id)) $.ui.invalidate('ui.render')
     },
     drafts: () => drafts,
     noteRow: (id, note) => {

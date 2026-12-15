@@ -226,9 +226,10 @@ You can press every button on both panes with the keyboard alone. A live check o
 - The keys `6` to `9` go to the recommended buttons of the open tasks in `For you`: the
   recommended option of a `decide` task and `accept` of an `answer` task. The first shown
   recommendation takes `6`. A fifth recommendation gets no key, and so does a task behind the
-  `+N more for you` fold or a task with its reject field open. After a press, the keys count
-  again from `6`. The keys work only while the board pane has the keyboard. A digit in the
-  prompt presses no button. Tests cover this (handily-e83jxw). No live check has confirmed it yet.
+  `+N more for you` fold or a task with its reject field open. A pressed task keeps its key
+  until your next typed prompt, and then the keys count again from `6`. The keys work only while
+  the board pane has the keyboard. A digit in the prompt presses no button. Tests cover this
+  (handily-e83jxw). No live check has confirmed it yet.
 - The tests check each tab on the terminal and desktop surfaces. Each button has its own key,
   the buttons come in reading order, and `/board` asks for the keyboard with `focus` only. The
   live check covered the terminal. The desktop app was not checked live.
@@ -559,7 +560,8 @@ For you  ◆ 3 open
   be undone.
 - A pressed task keeps its place, its height and its digit key until you type your next prompt. Its
   buttons draw dim and do nothing, and the tasks under it do not move. So a second press on the
-  same place, or on the same digit key, never answers the next task.
+  same place, or on the same digit key, never answers the next task. A task that Claude closes after
+  your press also keeps its place until that prompt.
 - A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
   approval. One press sends your decision as your own prompt, such as
   `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the
@@ -947,8 +949,8 @@ That task names a release, so it has no button.
 
 - The newest task comes first, by the time that its session asked it.
 - You answer a task here with its button or its answer field. The answer goes to the session that
-  asked, and that session's board records it. The row then shows `sent, steerly takes it now` until
-  the other session has it.
+  asked, and that session's board records it. The row then shows `received`, then `sent`. It keeps
+  its place until 30 seconds after your last press, so a second press never answers the next task.
 - The session that asked gets the answer as a message of the plugin. The message tells the session to
   take it as your answer and to go on. It also says that it approves no action.
 - A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or

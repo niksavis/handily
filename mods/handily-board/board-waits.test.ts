@@ -3851,6 +3851,59 @@ describe(HELD_CRITERION, () => {
     )
 
     test(
+      `presses that come before the next draw answer one task, and the third press finds the same row in the same place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const entered = await goTasks($, on)
+        const pane = await mountTasks($, surface)
+        const rowOf = async (title: string) =>
+          (await screen(pane, 80)).findIndex((line) => line.includes(title))
+        const before = await rowOf('Merge the lane?')
+        const go = { key: 'for-pick:1:1' }
+        await Promise.all([pane.press(go), pane.press(go)])
+        expect(await rowOf('Merge the lane?')).toBe(before)
+        await pane.press(go)
+        expect(await rowOf('Merge the lane?')).toBe(before)
+        expect(entered).toHaveLength(1)
+        await pane.unmount()
+      },
+    )
+
+    test(
+      `after a press the rows keep their place when Claude closes a task above them, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const entered = await goTasks($, on)
+        const pane = await mountTasks($, surface)
+        const rowOf = async (title: string) =>
+          (await screen(pane, 80)).findIndex((line) => line.includes(title))
+        const before = await rowOf('Ship the pin?')
+        await pane.press({ key: 'for-pick:2:1' })
+        await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'The tag is out.' })
+        expect(await rowOf('Ship the pin?')).toBe(before)
+        expect(entered).toHaveLength(1)
+        await pane.unmount()
+      },
+    )
+
+    test(
+      `a pressed task that /board undo opens again has live buttons, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on)
+        await start($)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the key' })
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-done:1' })
+        expect(await board($, 'undo 1')).toContain('Task 1 is open again')
+        await pane.press({ key: 'for-done:1' })
+        expect(await board($, 'list')).toContain('done')
+        expect((await screen(pane, 80)).join('\n')).toContain('you: done')
+        await pane.unmount()
+      },
+    )
+
+    test(
       `a press is drawn as received before the answer is sent, on ${surface}`,
       withWorkitems,
       async ($, on) => {
