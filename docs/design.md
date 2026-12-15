@@ -2482,8 +2482,8 @@ One line, version 1, one JSON object, with the keys in this order:
 | `transcript` | string | transcript file of the session; empty when it keeps none |
 | `task` | object | `id` number, `title` string, `options` strings |
 | `chose` | object | `number` from 1, `text` of the option |
-| `said` | string or null | the words of the person that `task_close` copied; null for a press |
-| `via` | string | `chat` for a `task_close` of Claude, `board` for a press, `remote` for a press on the board of another session |
+| `said` | string or null | the words of the person that `task_close` copied; null for a press and for a typed answer |
+| `via` | string | `chat` for a `task_close` of Claude and for a prompt that starts with `task N`, `board` for a press, `remote` for a press on the board of another session |
 
 ```json
 {"v":1,"at":"2026-11-29T19:30:00.000Z","session":"app","sessionId":"a1b2c3d4-0000-4000-8000-000000000001","cwd":"/work/app","transcript":"/home/someone/.claude/projects/app/a1b2.jsonl","task":{"id":1,"title":"Push tag v0.1?","options":["push","wait"]},"chose":{"number":1,"text":"push"},"said":null,"via":"board"}

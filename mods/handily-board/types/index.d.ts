@@ -35,6 +35,7 @@ export type BoardResult = {
   ran?: BoardRan
   isRemote?: true
   isTyped?: true
+  isHeld?: true
 }
 
 export type BoardTask = {

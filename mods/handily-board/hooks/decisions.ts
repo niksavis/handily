@@ -118,6 +118,7 @@ function isFinalChoice(task: BoardTask): boolean {
     task.isWithdrawn !== true &&
     result !== undefined &&
     result.verb === 'chose' &&
+    result.isHeld !== true &&
     result.text !== null &&
     (result.isSent || result.by === 'claude')
   )

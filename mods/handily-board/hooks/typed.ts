@@ -23,10 +23,10 @@ const OTHER_WORDS: ReadonlySet<string> = new Set([
   'tusk',
 ])
 const TYPED_ANSWER =
-  /^\s*(\p{L}{3,5})\s*#?(\d{1,6})(?:\s*[-:;,)\]–—]+\s*|\s*\.+(?!\d)\s*|\s+)(\S[\s\S]*)$/u
+  /^\s*(\p{L}{3,5})\s*#?(\d{1,6})(?:\s*[-:;,!?…=>→)\]–—]+\s*|\s*\.+(?!\d)\s*|\s+)(\S[\s\S]*)$/u
 const UNSAFE = /[\p{Cc}\p{Bidi_Control}]/gu
 const RECOMMENDED = /\s*\(recommended\)$/iu
-const END_MARKS = /[.!]+$/u
+const EDGE_MARKS = /^["'“”‘’`]+|["'“”‘’`.!]+$/gu
 const DONE = 'done'
 
 function isOneLetterMore(long: string, short: string): boolean {
@@ -55,7 +55,7 @@ function safeText(text: string): string {
 }
 
 function label(text: string): string {
-  return text.trim().replace(RECOMMENDED, '').replace(END_MARKS, '').trim().toLowerCase()
+  return text.trim().replace(EDGE_MARKS, '').replace(RECOMMENDED, '').trim().toLowerCase()
 }
 
 function settleOf(task: BoardTask, said: string): Pick<BoardResult, 'verb' | 'text'> {
@@ -93,12 +93,26 @@ export function withTypedClose(
     by: 'person',
     prompt,
     isTyped: true,
+    isHeld: true,
   }
   const next: BoardTask = { ...before, status: 'completed', result }
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === before.id ? next : one)) },
     value: { before, at },
   }
+}
+
+export function withTypedEntered(
+  list: BoardList,
+  { before, at }: TypedClose,
+): { list: BoardList; value: undefined } {
+  const tasks = list.tasks.map((one) => {
+    if (one.id !== before.id || one.result?.isHeld !== true || one.result.at !== at) return one
+    const result = { ...one.result }
+    delete result.isHeld
+    return { ...one, result }
+  })
+  return { list: { ...list, tasks }, value: undefined }
 }
 
 export function withTypedBack(

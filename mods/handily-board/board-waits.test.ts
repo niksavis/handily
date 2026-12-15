@@ -3906,6 +3906,8 @@ describe(TYPED_CRITERION, () => {
     'taks 2 - 8443',
     'tsk 2 8443',
     'TASK #2 8443',
+    'task 2! 8443',
+    'task 2 -> 8443',
   ]) {
     test(`the prompt "${typed}" answers task 2`, withWorkitems, async ($, on) => {
       const { type, list } = await typedWorld($, on)
@@ -3914,6 +3916,59 @@ describe(TYPED_CRITERION, () => {
       expect(await list()).toContain('(1 of 3 closed)')
     })
   }
+
+  for (const typed of ['task 3 "go"', 'task 3 = Go!', 'task 3? go.']) {
+    test(`the prompt ${typed} chooses the option go`, withWorkitems, async ($, on) => {
+      const { type, decided } = await typedWorld($, on)
+      await type(typed)
+      expect(decided()).toMatchObject([{ task: { id: 3 }, chose: { number: 1 }, via: 'chat' }])
+    })
+  }
+
+  test(
+    'a prompt that answers two tasks closes the first, and its words let Claude close the second',
+    withWorkitems,
+    async ($, on) => {
+      const { type, list } = await typedWorld($, on)
+      await type('task 1 done, task 2 is 8443')
+      expect(await list()).toContain('(1 of 3 closed)')
+      await $.tool.call({
+        tool: TOOL_CLOSE,
+        id: 2,
+        how: 'person_did',
+        answer: '8443',
+        said: 'task 2 is 8443',
+      })
+      expect(await list()).toContain('(2 of 3 closed)')
+    },
+  )
+
+  test(
+    'a typed choice that a hook still holds writes no decision entry, and a drop leaves none',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on, { hasOwnPromptHook: true })
+      const files = () =>
+        [...seen.files].filter(([path]) => path.startsWith(`${TEST_DECISIONS_DIR}/`))
+      on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+      on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
+      on('prompt.submit', async () => {
+        await $.tool.call({ tool: TOOL_CLOSE, id: 2, how: 'not_needed', note: 'The plan changed.' })
+        return { drop: 'a hook refused the prompt' }
+      })
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Push the tag?',
+        options: TYPED_OPTIONS,
+      })
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Plug in the phone' })
+      await $.prompt.submit({ text: 'task 1 go', wait: false, origin: { kind: 'composer' } })
+      expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(1 of 2 closed)')
+      expect(files()).toEqual([])
+    },
+  )
 
   test(
     'task 1 done marks a do task done, and any other text closes it with that text',

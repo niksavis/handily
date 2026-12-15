@@ -58,6 +58,7 @@ import {
   typedNote,
   withTypedBack,
   withTypedClose,
+  withTypedEntered,
 } from './typed'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
 import {
@@ -3081,6 +3082,15 @@ async function closeTyped(
   }
 }
 
+async function enterTyped($: EngineInterface, closed: TypedClose | undefined): Promise<void> {
+  if (closed === undefined) return
+  try {
+    await hostOf($).edit((list) => withTypedEntered(list, closed))
+  } catch (error) {
+    $.ui.log(`handily-board: the typed answer has no decision entry: ${String(error)}`)
+  }
+}
+
 async function reopenTyped($: EngineInterface, closed: TypedClose | undefined): Promise<void> {
   if (closed === undefined) return
   await hostOf($).edit((list) => withTypedBack(list, closed))
@@ -3501,6 +3511,8 @@ export const register: Register = (on, options) => {
         ? typedAnswerIn(await readList(hostOf($)), e.text)
         : undefined
     const isOwnWords = isPersonPrompt(e) && approval === undefined && typed === undefined
+    const closed = typed === undefined ? undefined : await closeTyped($, typed)
+    const hasWords = isOwnWords || typed?.verb === 'answered'
     const enter = async (sent: PromptSubmitInput) => {
       const { kept, prompts } = words
       const putBack = async () => {
@@ -3508,14 +3520,12 @@ export const register: Register = (on, options) => {
         words.prompts = prompts
         await storeWords($, words)
       }
-      if (isOwnWords) await keepPersonWords($, words, e.text)
-      const closed = typed === undefined ? undefined : await closeTyped($, typed)
+      if (hasWords) await keepPersonWords($, words, e.text)
       let entered: PromptSubmitResult
       try {
         entered = await next(sent)
       } catch (error) {
         await putBack()
-        await reopenTyped($, closed)
         throw error
       }
       if (entered.drop !== undefined) {
@@ -3527,6 +3537,7 @@ export const register: Register = (on, options) => {
         front.prompts += 1
         await notePrompt($, log, e)
       }
+      if (entered.drop === undefined) await enterTyped($, closed)
       if (entered.drop === undefined && approval !== undefined) {
         await closeApproved($, approval)
       }
@@ -3548,7 +3559,7 @@ export const register: Register = (on, options) => {
       const changes = isTold ? personNote(taken, list, answers) : undefined
       const reopened = answered.reopened.map(reopenedText)
       const open = isOwnWords ? openTasksLine(list, e.text, ranCommands(words, list)) : undefined
-      const closing = typed === undefined ? undefined : typedNote(typed)
+      const closing = typed === undefined || closed === undefined ? undefined : typedNote(typed)
       const notes = [resumed, changes, ...reopened, closing, open, plan?.text].filter(
         (text) => text !== undefined,
       )
@@ -3563,6 +3574,7 @@ export const register: Register = (on, options) => {
       if (resumed !== undefined) resume.isNoteDue = false
       return entered
     } catch (error) {
+      await reopenTyped($, closed)
       await putBackChanges($, taken)
       await putBackAnswered($, answered)
       throw error
