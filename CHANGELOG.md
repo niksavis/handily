@@ -6,6 +6,18 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.76.1 - 2026-12-15
+
+A second press on the same place never answers the next task.
+
+### Fixed
+
+- **A repeated press never answers the next task.** After a press the next task moved to the same
+  place, so a second press on a slow machine answered it. A pressed task now keeps its place, its
+  height and its digit key until you type your next prompt. Its buttons do nothing, and its row says
+  `received`, then `sent`. A pressed task of another session keeps its place until 30 seconds after
+  your last press. (handily-mootyl)
+
 ## handily-board 0.76.0 - 2026-12-15
 
 You can answer a task for you in the chat, and a pressed answer comes from the board.
