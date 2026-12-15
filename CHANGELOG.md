@@ -6,6 +6,15 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.76.0 - 2026-12-15
+
+### Changed
+
+- **A pressed answer reaches Claude as a message of the board, not as your prompt.** A press on an
+  option or on `[Send]` starts a turn while Claude is idle and enters the running turn while
+  Claude works. A task with an option that starts with `go` still takes one press and sends your
+  decision as your own prompt. When an answer cannot be sent, the row says when Claude sees it. (handily-4ohd9i)
+
 ## handily-board 0.75.0 - 2026-12-15
 
 The board shows how many 5-hour windows the 7-day limit still holds.
