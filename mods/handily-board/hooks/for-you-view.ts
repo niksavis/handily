@@ -77,7 +77,7 @@ export type RowHold = { task: BoardTask; view: ForYouView; isBusy: boolean }
 export type ForYouView = {
   holds: ReadonlyMap<number, RowHold>
   hold: (id: number, hold: RowHold) => void
-  askedUntil?: number | undefined
+  ownOnly?: ReadonlySet<number> | undefined
   list: BoardList
   now: number
   notes: ReadonlyMap<number, string>
@@ -329,10 +329,10 @@ function recommendedHotkeys(
 
 function shownInPlace(
   asked: readonly BoardTask[],
-  { layout, holds, askedUntil }: Pick<ForYouView, 'layout' | 'holds' | 'askedUntil'>,
+  { layout, holds, ownOnly }: Pick<ForYouView, 'layout' | 'holds' | 'ownOnly'>,
   atMost: number,
 ): readonly BoardTask[] {
-  const isThere = ({ askedAt = 0 }: BoardTask) => askedUntil === undefined || askedAt <= askedUntil
+  const isThere = ({ id }: BoardTask) => ownOnly === undefined || ownOnly.has(id)
   const open = asked.filter(
     (task) => isOpen(task) && isThere(task) && heldRow(task, holds) === undefined,
   )
@@ -340,22 +340,23 @@ function shownInPlace(
   return asked.filter((task) => shown.has(task) || heldRow(task, holds) !== undefined)
 }
 
+export function shownForYou(view: Pick<ForYouView, 'list' | 'layout' | 'holds' | 'ownOnly'>) {
+  const shown = shownInPlace(view.list.tasks.filter(isForPerson), view, OPEN_SHOWN)
+  return new Set(shown.map(({ id }) => id))
+}
+
 export function freeHotkeys({
   list,
   layout,
   now,
   holds,
-  askedUntil,
-}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds' | 'askedUntil'>): readonly string[] {
+  ownOnly,
+}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds' | 'ownOnly'>): readonly string[] {
   const keyed = list.tasks
     .filter(isForPerson)
     .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
-  const shown = shownInPlace(
-    list.tasks.filter(isForPerson),
-    { layout, holds, askedUntil },
-    OPEN_SHOWN,
-  )
+  const shown = shownInPlace(list.tasks.filter(isForPerson), { layout, holds, ownOnly }, OPEN_SHOWN)
   const taken = keyed.filter(
     (task) =>
       shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),

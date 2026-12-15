@@ -344,5 +344,55 @@ describe('When the person answers a task of another session on the board, the an
         await ui.unmount()
       },
     )
+
+    test(
+      `after a press on a task of another session, a go task behind the fold takes neither a row nor the pressed digit when Claude closes an own task, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        on('session.send', () => ({ isDelivered: true as const }))
+        const { seen } = remoteWorld(on)
+        await start($)
+        const now = seen.clock.now()
+        const one = { kind: 'decide', options: OPTIONS, asked_at: now, takes_answer: true }
+        const share = (tasks: readonly { id: number; title: string }[]) => {
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              writer: 'handily-board',
+              v: 1,
+              session: OTHER_ID,
+              name: 'steerly',
+              updated_at: now,
+              for_person: tasks.map((task) => ({ ...one, recommended: null, ...task })),
+            }),
+          )
+        }
+        const first = { id: 3, title: 'Which cache?' }
+        const second = { id: 4, title: 'Which store?' }
+        share([first, second])
+        const warm = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.settle()
+        await warm.unmount()
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        const rowOf = async (title: string) =>
+          (await screen(ui, 60)).findIndex((line) => line.includes(title))
+        const before = await rowOf(second.title)
+        expect(before).toBeGreaterThan(await rowOf(first.title))
+        expect(before).toBeGreaterThan(0)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the key' })
+        const go = { kind: 'decide', options: ['go', 'not now'], recommended: 1 }
+        for (const title of ['Push one?', 'Push two?', 'Push three?']) {
+          await $.tool.call({ tool: TOOL_ASSIGN, ...go, title })
+        }
+        expect(await ui.find({ key: 'for-pick:4:1' })).toBeUndefined()
+        await ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` })
+        await seen.clock.settle()
+        await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'It is done.' })
+        expect(await ui.find({ key: 'for-pick:2:1' })).toBeDefined()
+        expect(await ui.find({ key: 'for-pick:4:1' })).toBeUndefined()
+        await ui.unmount()
+      },
+    )
   }
 })

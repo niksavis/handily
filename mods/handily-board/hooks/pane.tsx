@@ -59,10 +59,10 @@ import {
   approvalText,
   sendAnswer,
 } from './for-you'
-import { drawForYou, freeHotkeys } from './for-you-view'
+import { drawForYou, freeHotkeys, shownForYou } from './for-you-view'
 import type { RemoteVerb } from './remote'
 import type { SharedTask } from './shared'
-import { type SharedPane, drawRunning, askedUntil, drawShared, otherOpenCount } from './shared-view'
+import { type SharedPane, drawRunning, drawShared, otherOpenCount, ownInPlace } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1225,7 +1225,7 @@ export async function drawPane(
     notes: ui.notes(),
     holds: ui.holds(),
     hold: ui.hold,
-    askedUntil: askedUntil(shared, work.now),
+    ownOnly: ownInPlace(shared, work.now),
     chat,
     isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
       ? await host.isTurnRunning()
@@ -1240,7 +1240,7 @@ export async function drawPane(
     layout,
     now: work.now,
     holds: ui.holds(),
-    askedUntil: askedUntil(shared, work.now),
+    ownOnly: ownInPlace(shared, work.now),
   })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
@@ -1284,7 +1284,7 @@ export async function drawPane(
     ...session,
     ...plan,
     ...drawForYou(elements, { ...forYouView, shownAtMost: fit.forYouShown }),
-    ...drawShared(elements, shared, work.now, free),
+    ...drawShared(elements, { ...shared, ownShown: shownForYou(forYouView) }, work.now, free),
     ...findings,
     ...tasksOf(fit),
     work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,

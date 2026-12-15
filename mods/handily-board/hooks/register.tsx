@@ -1253,7 +1253,7 @@ async function openWaiting(
   }
 }
 
-const DRAWN_WITHIN_MS = 500
+const DRAWN_WITHIN_MS = 2000
 const draws = { waiting: new Set<() => void>() }
 
 function noteDrawn(waiting: readonly (() => void)[]): void {
@@ -1344,6 +1344,7 @@ function sharedPaneOf($: EngineInterface, held = sharedView.held): SharedPane {
     boards: sharedView.boards,
     isCapped: sharedView.isCapped,
     sentAt: sharedView.sentAt,
+    ownShown: new Set(),
     held,
     hold: (holds) => {
       void holdShared($, held, holds)
@@ -4315,6 +4316,7 @@ export const register: Register = (on, options) => {
     const own = shownFailures(fixes.current, now)
     void refreshUsage($, now)
     const usage = usageText(usageView.read, now)
+    noteDrawn([...draws.waiting])
     return drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
   })
 }

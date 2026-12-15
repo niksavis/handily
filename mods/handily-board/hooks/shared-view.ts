@@ -24,7 +24,7 @@ export const SENT_FOR_MS = 30_000
 
 export type SharedHold = Row & {
   at: number
-  drawnAt: number
+  own: ReadonlySet<number>
   isPressed: boolean
   isSettled: boolean
 }
@@ -44,6 +44,7 @@ export type SharedPane = {
   boards: readonly SharedBoard[]
   isCapped: boolean
   sentAt: ReadonlyMap<string, number>
+  ownShown: ReadonlySet<number>
   held: ReadonlyMap<string, SharedHold>
   hold: (holds: ReadonlyMap<string, SharedHold>) => void
   hotkeys: Map<string, string>
@@ -98,9 +99,8 @@ function signOf(pane: SharedPane, row: Row, now: number): string | undefined {
   return held.isPressed ? 'answered' : 'closed'
 }
 
-export function askedUntil(pane: SharedPane, now: number): number | undefined {
-  const drawn = [...holdsOf(pane, now).values()].map(({ drawnAt }) => drawnAt)
-  return drawn.length === 0 ? undefined : Math.min(...drawn)
+export function ownInPlace(pane: SharedPane, now: number): ReadonlySet<number> | undefined {
+  return [...holdsOf(pane, now).values()][0]?.own
 }
 
 function openRows(boards: readonly SharedBoard[]): Row[] {
@@ -140,7 +140,7 @@ function answerRows(
     const isBusy = isPressed || (old?.isPressed === true && !old.isSettled)
     const rows = rowsInPlace(pane, now).map((row) => {
       const at = sharedKey(row.board, row.task)
-      const kept = before.get(at) ?? { drawnAt: now, isPressed: false, isSettled: false }
+      const kept = before.get(at) ?? { own: pane.ownShown, isPressed: false, isSettled: false }
       const pressed = at === key && !isBusy ? { isPressed: true, isSettled: false } : {}
       return [at, { ...kept, ...row, at: now, ...pressed }] as const
     })
