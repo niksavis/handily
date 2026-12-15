@@ -146,7 +146,7 @@ export function decisionLine(task: BoardTask, session: DecisionSession): Decisio
 
 function viaOf(result: BoardResult): DecisionLine['via'] {
   if (result.isRemote === true) return 'remote'
-  return result.by === 'claude' ? 'chat' : 'board'
+  return result.by === 'claude' || result.isTyped === true ? 'chat' : 'board'
 }
 
 function lineKey(id: unknown, at: unknown): string {

@@ -3799,6 +3799,178 @@ describe(WRAP_CRITERION, () => {
   }
 })
 
+const TYPED_CRITERION =
+  'When a prompt of the person starts with task N and any text, the board closes the open task N with that text, and Claude gets the prompt as typed.'
+
+const TYPED_OPTIONS = ['go (recommended)', 'not now']
+
+async function typedWorld($: Engine, on: On) {
+  const seen = world(on, { hasOwnPromptHook: true })
+  const entered = enteredPrompts(on)
+  on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+  on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
+  await start($)
+  await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Plug in the phone' })
+  await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: 'Which port?' })
+  await $.tool.call({
+    tool: TOOL_ASSIGN,
+    kind: 'decide',
+    title: 'Push the tag?',
+    options: TYPED_OPTIONS,
+  })
+  const type = (text: string) =>
+    $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } })
+  const list = async () => JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))
+  const decided = () =>
+    [...seen.files]
+      .filter(([path]) => path.startsWith(`${TEST_DECISIONS_DIR}/`))
+      .flatMap(([, text]) => text.trimEnd().split('\n'))
+      .map((line) => JSON.parse(line) as unknown)
+  return { entered, type, list, decided }
+}
+
+describe(TYPED_CRITERION, () => {
+  for (const surface of SURFACES) {
+    test(
+      `task 3 go chooses the option go, closes the task with no call of Claude and writes one decision entry, also when the person then presses it, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { entered, type, list, decided } = await typedWorld($, on)
+        const pane = await mountTasks($, surface)
+        await type('task 3 go')
+        expect(entered).toEqual([
+          {
+            text: 'task 3 go',
+            origin: { kind: 'composer' },
+            context: [
+              '[handily-board] This prompt closed task 3 (decide), "Push the tag?", on the board: the person chose "go (recommended)". Do not call task_close for it.',
+            ],
+          },
+        ])
+        expect(await list()).toContain('(1 of 3 closed)')
+        const rows = joinedWords(forYouLines(await screen(pane, 80)))
+        expect(rows).toContain('sent task 3 go')
+        expect(await pane.find({ key: 'for-pick:3:1' })).toBeUndefined()
+        await pane.unmount()
+        expect(await board($, 'pick 3 2')).toContain('Nothing changed.')
+        await type('task 3 not now')
+        expect(decided()).toMatchObject([
+          {
+            v: 1,
+            task: { id: 3, options: TYPED_OPTIONS },
+            chose: { number: 1, text: 'go (recommended)' },
+            via: 'chat',
+          },
+        ])
+      },
+    )
+
+    test(
+      `a press and then a typed answer for the same task count once, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { entered, type, list, decided } = await typedWorld($, on)
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-pick:3:1' })
+        await pane.unmount()
+        await type('task 3 go')
+        expect(await list()).toContain('(1 of 3 closed)')
+        expect(decided()).toMatchObject([{ task: { id: 3 }, chose: { number: 1 }, via: 'board' }])
+        expect(entered.at(-1)?.text).toBe('task 3 go')
+        expect(entered.at(-1)?.context.join(' ')).not.toContain('This prompt closed')
+      },
+    )
+  }
+
+  test(
+    'a text that is no option closes the task as the instruction of the person and writes no decision entry',
+    withWorkitems,
+    async ($, on) => {
+      const { entered, type, list, decided } = await typedWorld($, on)
+      const typed = 'Task 3: go, but only\nafter the checks are green'
+      await type(typed)
+      expect(entered.at(-1)?.text).toBe(typed)
+      expect(entered.at(-1)?.context).toEqual([
+        '[handily-board] This prompt closed task 3 (decide), "Push the tag?", on the board: the text names no option, so it is the instruction of the person. Do not call task_close for it.',
+      ])
+      expect(await list()).toContain('go, but only after the checks are green')
+      expect(await list()).toContain('(1 of 3 closed)')
+      expect(decided()).toEqual([])
+    },
+  )
+
+  for (const typed of [
+    'tasl 2 8443',
+    'Task 2: 8443',
+    'task 2. 8443',
+    'taks 2 - 8443',
+    'tsk 2 8443',
+    'TASK #2 8443',
+  ]) {
+    test(`the prompt "${typed}" answers task 2`, withWorkitems, async ($, on) => {
+      const { type, list } = await typedWorld($, on)
+      await type(typed)
+      expect(await list()).toContain('8443')
+      expect(await list()).toContain('(1 of 3 closed)')
+    })
+  }
+
+  test(
+    'task 1 done marks a do task done, and any other text closes it with that text',
+    withWorkitems,
+    async ($, on) => {
+      const { type, list } = await typedWorld($, on)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the router' })
+      await type('task 1 done')
+      await type('task 4 not today, the line is busy')
+      const closed = await list()
+      expect(closed).toContain('(2 of 4 closed)')
+      expect(closed).toContain('not today, the line is busy')
+    },
+  )
+
+  test(
+    'a prompt that names no open task of the person, or another word, changes nothing on the board',
+    withWorkitems,
+    async ($, on) => {
+      const { entered, type, list, decided } = await typedWorld($, on)
+      for (const typed of [
+        'task 9 go',
+        'task 3',
+        'task 3.5 go',
+        'tasks 1 and 2 are next',
+        'ask 3 reviewers',
+        'talk 2 me',
+        'please do task 3 go',
+      ]) {
+        await type(typed)
+        expect(entered.at(-1)?.text).toBe(typed)
+      }
+      await $.prompt.submit({ text: 'task 3 go', wait: false, origin: { kind: 'peer' } })
+      expect(await list()).toContain('(0 of 3 closed)')
+      expect(decided()).toEqual([])
+    },
+  )
+
+  test(
+    'a hook that drops the typed answer leaves the task open and writes no decision entry',
+    withWorkitems,
+    async ($, on) => {
+      world(on, { hasOwnPromptHook: true })
+      on('prompt.submit', () => ({ drop: 'a hook refused the prompt' }))
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Push the tag?',
+        options: TYPED_OPTIONS,
+      })
+      await $.prompt.submit({ text: 'task 1 go', wait: false, origin: { kind: 'composer' } })
+      expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('(0 of 1 closed)')
+    },
+  )
+})
+
 const ONE_PANE_CRITERION =
   'When the person runs /board, the board opens one pane, and one close closes it.'
 

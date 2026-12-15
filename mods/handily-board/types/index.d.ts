@@ -34,6 +34,7 @@ export type BoardResult = {
   said?: string
   ran?: BoardRan
   isRemote?: true
+  isTyped?: true
 }
 
 export type BoardTask = {

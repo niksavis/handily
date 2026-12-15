@@ -1817,7 +1817,9 @@ facts, so the facts live in a file, and the pane is their view for a person.
     the board. It starts a turn while Claude is idle and enters the running turn while Claude works.
     A press on a task with an option that starts with the word `go` submits the decision as the
     prompt of the person, with no second step. Owner decision of
-    2026-12-15 19:19 UTC: "keep approvals at a single press".
+    2026-12-15 19:19 UTC: "keep approvals at a single press". A prompt of the person that starts
+    with `task N` and any text closes the open task N before the prompt enters (handily-w92a4b),
+    because the board can be slow to react. A hook that drops the prompt opens the task again.
 
 ##### The verdict of the 5-hour window
 

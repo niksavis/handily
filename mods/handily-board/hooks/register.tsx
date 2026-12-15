@@ -51,6 +51,14 @@ import {
   shareTasks,
 } from './shared'
 import { type StepTokens, withCost, withTokens } from './spend'
+import {
+  type TypedAnswer,
+  type TypedClose,
+  typedAnswerIn,
+  typedNote,
+  withTypedBack,
+  withTypedClose,
+} from './typed'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
 import {
   HISTORY_NEEDS_TERMINAL,
@@ -3058,6 +3066,27 @@ async function closeApproved($: EngineInterface, approval: Approval): Promise<vo
   }
 }
 
+async function closeTyped(
+  $: EngineInterface,
+  answer: TypedAnswer,
+): Promise<TypedClose | undefined> {
+  try {
+    const at = await $.clock.now()
+    const closed = await hostOf($).edit((list) => withTypedClose(list, answer, at))
+    $.ui.invalidate('ui.render')
+    return closed
+  } catch (error) {
+    $.ui.log(`handily-board: the typed answer did not close the task: ${String(error)}`)
+    return undefined
+  }
+}
+
+async function reopenTyped($: EngineInterface, closed: TypedClose | undefined): Promise<void> {
+  if (closed === undefined) return
+  await hostOf($).edit((list) => withTypedBack(list, closed))
+  $.ui.invalidate('ui.render')
+}
+
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
   try {
     words.seq += 1
@@ -3467,7 +3496,11 @@ export const register: Register = (on, options) => {
     const taken = await takeChanges($)
     const answered = await takeAnswered($, isPersonOrigin)
     const approval = isPersonPrompt(e) ? approvalIn(await readList(hostOf($)), e.text) : undefined
-    const isOwnWords = isPersonPrompt(e) && approval === undefined
+    const typed =
+      isPersonPrompt(e) && approval === undefined
+        ? typedAnswerIn(await readList(hostOf($)), e.text)
+        : undefined
+    const isOwnWords = isPersonPrompt(e) && approval === undefined && typed === undefined
     const enter = async (sent: PromptSubmitInput) => {
       const { kept, prompts } = words
       const putBack = async () => {
@@ -3476,14 +3509,19 @@ export const register: Register = (on, options) => {
         await storeWords($, words)
       }
       if (isOwnWords) await keepPersonWords($, words, e.text)
+      const closed = typed === undefined ? undefined : await closeTyped($, typed)
       let entered: PromptSubmitResult
       try {
         entered = await next(sent)
       } catch (error) {
         await putBack()
+        await reopenTyped($, closed)
         throw error
       }
-      if (entered.drop !== undefined) await putBack()
+      if (entered.drop !== undefined) {
+        await putBack()
+        await reopenTyped($, closed)
+      }
       if (entered.drop === undefined) {
         front.isTyped = isPersonPrompt(e) && front.prompts > 0
         front.prompts += 1
@@ -3510,7 +3548,8 @@ export const register: Register = (on, options) => {
       const changes = isTold ? personNote(taken, list, answers) : undefined
       const reopened = answered.reopened.map(reopenedText)
       const open = isOwnWords ? openTasksLine(list, e.text, ranCommands(words, list)) : undefined
-      const notes = [resumed, changes, ...reopened, open, plan?.text].filter(
+      const closing = typed === undefined ? undefined : typedNote(typed)
+      const notes = [resumed, changes, ...reopened, closing, open, plan?.text].filter(
         (text) => text !== undefined,
       )
       if (notes.length === 0) return await enter(e)

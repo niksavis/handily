@@ -562,6 +562,17 @@ For you  ◆ 3 open
   `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the
   session is idle. On a task with `approves` or `approve`, option 1 fills your prompt box instead,
   as described below, and each other option sends your own prompt in the same way.
+- You can also answer in the chat. A prompt that starts with `task`, the number and any text, such
+  as `task 10 go` or `Task 10: use the old port`, closes the open task 10 at once, also when the
+  board does not react. Claude gets the prompt as you typed it.
+  - Text that is exactly an option chooses that option. `go` also chooses `go (recommended)`. On a
+    `do` task, `done` marks it done. Any other text is stored as your answer or instruction, and
+    the board guesses no option from it.
+  - A small typing error in the word `task`, such as `tasl 10`, and a mark after the number, such
+    as `task 10.`, do not matter. `tasks 1 and 2` is no answer.
+  - A number that matches no open task for you changes nothing on the board. The first answer to a
+    task counts, so a press and a typed answer count once.
+  - An answer sent in the chat cannot be undone, and the decisions file says `chat` for it.
 - When Claude Code does not take the prompt, the mod puts the same text in your prompt box,
   and the row says why with `■ not sent:` and shows `in your prompt box:`. Enter sends it, and
   Claude gets the answer once. When the prompt box does not take it either, the answer waits for
