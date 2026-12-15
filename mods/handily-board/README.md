@@ -555,8 +555,11 @@ For you  ◆ 3 open
   `The person pressed this answer on the board.` and holds the whole answer, such as
   `Decision on task 4, "Which cache store for now?": "SQLite"`. While Claude is idle, the press
   starts a turn. While Claude works, the message enters the running turn. The row then shows
-  `sent` and the answer, so a press on the wrong option shows at once. It stays there until your
-  next prompt. An answer that is sent cannot be undone.
+  `received` and, when Claude has the answer, `sent` with the answer. An answer that is sent cannot
+  be undone.
+- A pressed task keeps its place, its height and its digit key until you type your next prompt. Its
+  buttons draw dim and do nothing, and the tasks under it do not move. So a second press on the
+  same place, or on the same digit key, never answers the next task.
 - A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
   approval. One press sends your decision as your own prompt, such as
   `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the

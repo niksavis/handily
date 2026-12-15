@@ -60,6 +60,7 @@ import {
   withTypedClose,
   withTypedEntered,
 } from './typed'
+import type { RowHold } from './for-you-view'
 import { type HistoryRead, type HistoryReadHost, historyReply, readHistory } from './history-read'
 import {
   HISTORY_NEEDS_TERMINAL,
@@ -2499,6 +2500,7 @@ type RowNotes = Map<number, string>
 
 type UiKeeps = {
   notes: RowNotes
+  holds: Map<number, RowHold>
   drafts: Map<number, string>
   parts: PartsKeep
   redraw: Redraw
@@ -2507,7 +2509,7 @@ type UiKeeps = {
 }
 
 function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
-  const { notes, drafts, parts, redraw, log, words } = keeps
+  const { notes, holds, drafts, parts, redraw, log, words } = keeps
   return {
     open: async (pane, focus) => {
       const opened = await $.ui.open(
@@ -2519,6 +2521,7 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
     close: async (id) => {
       await $.ui.close({ id })
       drafts.clear()
+      holds.clear()
       await notePaneChange($)
     },
     panes: () => $.ui.panes(),
@@ -2550,6 +2553,20 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       $.ui.log(text)
     },
     notes: () => notes,
+    holds: () => holds,
+    hold: (id, hold) => {
+      holds.set(id, hold)
+      $.ui.invalidate('ui.render')
+    },
+    delivered: (id) => {
+      const held = holds.get(id)
+      if (held === undefined) return
+      holds.set(id, { ...held, isSentNow: false })
+      $.ui.invalidate('ui.render')
+    },
+    release: (id) => {
+      if (holds.delete(id)) $.ui.invalidate('ui.render')
+    },
     drafts: () => drafts,
     noteRow: (id, note) => {
       if (notes.get(id) === note) return
@@ -3242,7 +3259,16 @@ export const register: Register = (on, options) => {
   const notes: RowNotes = new Map()
   const words = newPersonWords()
   const cue: PersonCue = { calls: 0, noteAt: undefined }
-  const uiKeeps: UiKeeps = { notes, drafts: new Map(), parts: breakdown, redraw, log, words }
+  const holds = new Map<number, RowHold>()
+  const uiKeeps: UiKeeps = {
+    notes,
+    holds,
+    drafts: new Map(),
+    parts: breakdown,
+    redraw,
+    log,
+    words,
+  }
   const asks: BoardTask[] = []
   const pulses = newPulses()
   const background = newBackgroundKeep()
@@ -3443,6 +3469,7 @@ export const register: Register = (on, options) => {
       log.denied.clear()
       log.runs.clear()
       refused.clear()
+      holds.clear()
       await resetList(hostOf($))
       await $.state.set(PERSON_CHANGES, [])
       await $.state.set(FINDINGS, EMPTY_FINDINGS)
@@ -3547,6 +3574,7 @@ export const register: Register = (on, options) => {
         await keepShownFailures($, failures)
         await keepFoundPlans($, foundPlans)
       }
+      if (entered.drop === undefined && isPersonPrompt(e)) holds.clear()
       if (entered.drop === undefined && isPersonPrompt(e)) await clearSentFixes($, e.text)
       if (entered.drop === undefined && isPersonPrompt(e)) $.ui.invalidate('ui.render')
       return entered

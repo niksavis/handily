@@ -1077,13 +1077,24 @@ function forYouPress(
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
-      const reply = await run()
+      let reply: ForYouReply
+      try {
+        reply = await run()
+      } catch (error) {
+        ui.release(id)
+        throw error
+      }
+      if (reply.settled === undefined) ui.release(id)
       ui.noteRow(id, reply.rowNote)
       if (reply.rowNote === undefined) {
         await host.editExpanded((keys) => keys.filter((key) => key !== `reject:${String(id)}`))
       }
       if (isSentNow && reply.settled !== undefined) {
-        ui.noteRow(id, await sendAnswer(host, sender, reply.settled))
+        try {
+          ui.noteRow(id, await sendAnswer(host, sender, reply.settled))
+        } finally {
+          ui.delivered(id)
+        }
       }
       return reply.toastParts
     })
@@ -1218,6 +1229,8 @@ export async function drawPane(
     list: all,
     now: work.now,
     notes: ui.notes(),
+    holds: ui.holds(),
+    hold: ui.hold,
     chat,
     isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
       ? await host.isTurnRunning()
@@ -1227,7 +1240,7 @@ export async function drawPane(
     fields,
     otherOpen: otherOpenCount(shared),
   }
-  const free = freeHotkeys({ list: all, layout, now: work.now })
+  const free = freeHotkeys({ list: all, layout, now: work.now, holds: ui.holds() })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
   const warning = drawPlanWarning(inner, ui, work, hasList, act)

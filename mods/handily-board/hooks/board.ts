@@ -1,6 +1,7 @@
 import type { PluginOptions, RenderSurface, UiCopyResult } from 'claude-code'
 import type { ChatView } from './chat'
 import type { PromptSend } from './for-you'
+import type { RowHold } from './for-you-view'
 import { marked, type ToastParts } from './toast'
 
 export const TASKS_PANE = { id: 'tasks', title: 'this session' } as const
@@ -55,6 +56,10 @@ export type PaneUi = {
   notes: () => ReadonlyMap<number, string>
   drafts: () => Map<number, string>
   noteRow: (id: number, note: string | undefined) => void
+  holds: () => ReadonlyMap<number, RowHold>
+  hold: (id: number, hold: RowHold) => void
+  delivered: (id: number) => void
+  release: (id: number) => void
   chat: () => ChatView
   keepChatOpen: (id: number, now: number) => Promise<void>
   keepRanOpen: (id: number, now: number) => Promise<void>

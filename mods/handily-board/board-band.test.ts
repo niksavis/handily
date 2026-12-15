@@ -3018,10 +3018,9 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         await pane.press({ key: 'for-chat-close:1' })
         expect(entered.map((one) => one.text)).toEqual(['Merge the lane: go', 'go', SHIP_CHOICE])
         expect(entered.at(-1)).toMatchObject({ text: SHIP_CHOICE, origin: OWN_PROMPT })
-        expect(await forKeys(pane, 'for-chat')).toEqual([])
-        expect(joinedWords(forYouLines(unframed(await screen(pane, 41))))).toContain(
-          `✓ 1 decide Ship the build? sent ${SHIP_CHOICE}`,
-        )
+        const held = joinedWords(forYouLines(unframed(await screen(pane, 41))))
+        expect(held).toContain('✓ 1 decide Ship the build?')
+        expect(held).toContain('sent "go"')
         await pane.unmount()
         expect(await board($, 'list')).toContain('chose "go"')
       },
@@ -3149,7 +3148,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         ).toBe(true)
         await pane.press({ key: 'for-unneeded:3' })
         expect(joinedWords(forYouLines(unframed(await screen(pane, 41))))).toContain(
-          '✓ 3 decide Ship the build? you: not needed · to send [ undo ]',
+          'you: not needed · to send [ undo ]',
         )
         await pane.unmount()
         const told = (await notesAtNextPrompt($)).filter((text) => text.includes('not needed'))
@@ -3743,7 +3742,7 @@ describe(KEYED_CRITERION, () => {
         await pane.unmount()
         const after = await mountTasks($, surface)
         const renumbered = await after.find({ key: 'for-accept:2' })
-        expect([renumbered?.text, renumbered?.props.hotkey]).toEqual(['6: accept', '6'])
+        expect([renumbered?.text, renumbered?.props.hotkey]).toEqual(['7: accept', '7'])
         await after.unmount()
       },
     )
@@ -4249,6 +4248,10 @@ describe('the prompts since a task for the person was asked, and close with this
         await pane.press({ key: 'for-said:1' })
         expect(await paneLines(pane)).toEqual([
           `✓ 1 answer  ${PORT}`,
+          '    ▸ 1 prompt since asked · last 12:12',
+          '    [ close with this prompt ]',
+          '    [ Your answer ][Send]',
+          '    [ write in prompt box ] [ reject ]',
           '    you answered · to send       [ undo ]',
           `    "${PORT_SAID}"`,
           'Claude sees them with its next tool',
@@ -4277,8 +4280,11 @@ describe('the prompts since a task for the person was asked, and close with this
         await personAt($, seen, 10, ROTATED)
         const done = await mountTasks($, surface)
         await done.press({ key: 'for-said:2' })
-        expect((await paneLines(done)).slice(0, 6)).toEqual([
+        expect((await paneLines(done)).slice(0, 9)).toEqual([
           `✓ 2 do      ${ROTATE}`,
+          '    ▸ 1 prompt since asked · last 12:20',
+          '    [ close with this prompt ]',
+          '    [ done ] [ reject ]',
           '    you: done · to send          [ undo ]',
           '    you said: "done, I rotated it in the',
           '    vault and pasted the new id with',
@@ -4470,12 +4476,13 @@ describe('the commands that the person runs as evidence for a do task (handily-e
         ).toBe(true)
         await pane.press({ key: 'for-ran-open:1' })
         await pane.press({ key: 'for-ran-close:2' })
-        expect(await forKeys(pane, 'for-ran')).toEqual([])
+        expect(await forKeys(pane, 'for-ran')).toEqual(['for-ran-close:2', 'for-ran-open:2'])
         const words = joinedWords(await paneLines(pane))
         expect(words).toContain(
           `◆ 1 do ${CLEANUP} kept open by you at 12:14 [ done ] [ reject ] /board done 1 · /board reject 1`,
         )
-        expect(words).toContain(`✓ 2 do ${RELOAD} you: done · to send [ undo ]`)
+        expect(words).toContain(`✓ 2 do ${RELOAD}`)
+        expect(words).toContain('you: done · to send [ undo ]')
         await pane.unmount()
         expect(await notesAtNextPrompt($)).toContainEqual(
           expect.stringContaining(`${ANSWERED} task 2 (do) done.`),

@@ -3,7 +3,7 @@ import type { BoardList, BoardResult, BoardResultVerb, BoardTask } from '../type
 import { elapsedText } from './activity'
 import { type ChatMark, type ChatView, openText, promptsSince, staleFor } from './chat'
 import { maskedCredentials } from './credentials'
-import { isClosedByClaude } from './for-you'
+import { approvalText, isClosedByClaude } from './for-you'
 import { approveText, taskMarkdown } from './tasks'
 import { seenManyText } from './replies'
 import { wrappedText } from './frame'
@@ -72,7 +72,11 @@ export type ForYouPress = {
   clear: () => void
 }
 
+export type RowHold = { task: BoardTask; view: ForYouView; isSentNow: boolean }
+
 export type ForYouView = {
+  holds: ReadonlyMap<number, RowHold>
+  hold: (id: number, hold: RowHold) => void
   list: BoardList
   now: number
   notes: ReadonlyMap<number, string>
@@ -301,11 +305,18 @@ function drawsRecommendedButton(task: BoardTask, view: ForYouView): boolean {
   return recommendedOption(task) !== undefined || recommendedAnswer(task) !== undefined
 }
 
+function heldRow(task: BoardTask, holds: ForYouView['holds']): RowHold | undefined {
+  return task.isWithdrawn === true || isClosedByClaude(task) ? undefined : holds.get(task.id)
+}
+
 function recommendedHotkeys(
-  open: readonly BoardTask[],
+  shown: readonly BoardTask[],
   view: ForYouView,
 ): ReadonlyMap<number, string> {
-  const keyed = open.filter((task) => drawsRecommendedButton(task, view))
+  const keyed = shown.filter((task) => {
+    const held = heldRow(task, view.holds)
+    return drawsRecommendedButton(held?.task ?? task, held?.view ?? view)
+  })
   return new Map(
     keyed.flatMap((task, index) => {
       const hotkey = RECOMMENDED_HOTKEYS[index]
@@ -314,24 +325,27 @@ function recommendedHotkeys(
   )
 }
 
-function shownOpenTasks(
-  open: readonly BoardTask[],
-  layout: RowLayout,
+function shownInPlace(
+  asked: readonly BoardTask[],
+  { layout, holds }: Pick<ForYouView, 'layout' | 'holds'>,
   atMost: number,
 ): readonly BoardTask[] {
-  return layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, atMost)
+  const open = asked.filter((task) => isOpen(task) && heldRow(task, holds) === undefined)
+  const shown = new Set(layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, atMost))
+  return asked.filter((task) => shown.has(task) || heldRow(task, holds) !== undefined)
 }
 
 export function freeHotkeys({
   list,
   layout,
   now,
-}: Pick<ForYouView, 'list' | 'layout' | 'now'>): readonly string[] {
+  holds,
+}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds'>): readonly string[] {
   const keyed = list.tasks
     .filter(isForPerson)
     .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
-  const shown = shownOpenTasks(list.tasks.filter(isForPerson).filter(isOpen), layout, OPEN_SHOWN)
+  const shown = shownInPlace(list.tasks.filter(isForPerson), { layout, holds }, OPEN_SHOWN)
   const taken = keyed.filter(
     (task) =>
       shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),
@@ -1136,20 +1150,30 @@ function drawTask(
   hotkey: string | undefined,
 ): RenderElement {
   const { Box, Text } = elements
-  const line = rowLine(elements, task, idWidth, view)
-  const ran = task.result === undefined ? ranLines(elements, task, view) : []
+  const held = heldRow(task, view.holds)
+  const asked = held?.task ?? task
+  const shown = held === undefined ? view : inertView(held.view)
+  const line = rowLine(elements, task, idWidth, shown)
+  const inner = held === undefined ? elements : dimButtons(elements)
+  const ran = asked.result === undefined ? ranLines(inner, asked, shown) : []
+  const hints = () => hintLines(elements, asked, shown)
   const under =
-    task.isWithdrawn === true
-      ? [Text({ dimColor: true, children: withdrawnText(task) })]
-      : task.result
-        ? settledLines(elements, task, view)
+    asked.isWithdrawn === true
+      ? [Text({ dimColor: true, children: withdrawnText(asked) })]
+      : asked.result
+        ? settledLines(elements, asked, shown)
         : [
-            ...holdLines(elements, task, view),
-            ...promptLines(elements, task, view),
-            ...chatLines(elements, task, view),
-            ...staleLines(elements, task, view),
-            ...(ran.length > 0 ? ran : openActions(elements, task, view, hotkey)),
-            ...hintLines(elements, task, view),
+            ...holdLines(elements, asked, shown),
+            ...promptLines(inner, asked, shown),
+            ...chatLines(inner, asked, shown),
+            ...staleLines(inner, asked, shown),
+            ...(ran.length > 0 ? ran : openActions(inner, asked, shown, hotkey)),
+            ...(held === undefined
+              ? hints()
+              : heldSign(elements, task, view, {
+                  isSentNow: held.isSentNow,
+                  most: hints().length,
+                })),
           ]
   return Box({
     key: `task:for:${String(task.id)}`,
@@ -1159,35 +1183,140 @@ function drawTask(
       Box({
         flexDirection: 'column',
         paddingLeft: UNDER_INDENT,
-        children: [...openedRow(elements, task), ...openedLines(elements, task, view), ...under],
+        children: [...openedRow(inner, asked), ...openedLines(inner, asked, shown), ...under],
       }),
     ],
   })
 }
 
-export function drawForYou(elements: PaneElements, view: ForYouView): RenderElement[] {
+const RECEIVED = 'received'
+const IGNORED: ForYouPress = {
+  done: () => undefined,
+  answer: () => undefined,
+  typed: () => undefined,
+  write: () => undefined,
+  pick: () => undefined,
+  reject: () => undefined,
+  undo: () => undefined,
+  reopen: () => undefined,
+  keepOpen: () => undefined,
+  keepRan: () => undefined,
+  unneeded: () => undefined,
+  said: () => undefined,
+  copy: () => Promise.resolve(),
+  copyTask: () => Promise.resolve(),
+  opened: () => undefined,
+  clear: () => undefined,
+}
+
+function dimButtons(elements: PaneElements): PaneElements {
+  return { ...elements, Button: (props) => elements.Button({ ...props, dimColor: true }) }
+}
+
+function inertView(view: ForYouView): ForYouView {
+  const { expanded } = view.layout
+  return {
+    ...view,
+    press: IGNORED,
+    fields: new Set(),
+    layout: { expanded, toggle: () => undefined, toggleAmong: () => undefined },
+  }
+}
+
+function signLines(
+  elements: PaneElements,
+  lead: string,
+  result: BoardResult | undefined,
+  most: number,
+): RenderElement[] {
+  const room = elements.bodyColumns - UNDER_INDENT
+  const value = result === undefined ? undefined : valueText(result)
+  const style: TextStyle = { color: elements.signals.done.color }
+  const whole = wrappedLines(elements, value === undefined ? lead : `${lead} ${value}`, room, style)
+  const sign = whole.length <= most ? whole : wrappedLines(elements, lead, room, style)
+  const empty = Array.from({ length: Math.max(most - sign.length, 0) }, () =>
+    elements.Text({ children: ' ' }),
+  )
+  return [...sign, ...empty]
+}
+
+function heldSign(
+  elements: PaneElements,
+  task: BoardTask,
+  view: ForYouView,
+  { isSentNow, most }: { isSentNow: boolean; most: number },
+): RenderElement[] {
+  const { result } = task
+  if (result === undefined || isSentNow) {
+    return signLines(elements, RECEIVED, result, most)
+  }
+  return result.isSent
+    ? signLines(elements, SENT_LEAD.trim(), result, most)
+    : settledLines(elements, task, view)
+}
+
+function holdingPress(view: ForYouView): ForYouPress {
+  const { press } = view
+  const hold = (id: number, isSentNow = false) => {
+    const task = view.list.tasks.find((one) => one.id === id)
+    if (task !== undefined && isOpen(task)) view.hold(id, { task, view, isSentNow })
+  }
+  return {
+    ...press,
+    done: (id) => {
+      hold(id)
+      press.done(id)
+    },
+    answer: (id, text) => {
+      hold(id, true)
+      press.answer(id, text)
+    },
+    pick: (id, choice) => {
+      const task = view.list.tasks.find((one) => one.id === id)
+      if (task !== undefined && approvalText(task, choice) === undefined) hold(id, true)
+      press.pick(id, choice)
+    },
+    reject: (id, reason) => {
+      hold(id)
+      press.reject(id, reason)
+    },
+    unneeded: (id) => {
+      hold(id)
+      press.unneeded(id)
+    },
+    said: (id) => {
+      hold(id)
+      press.said(id)
+    },
+  }
+}
+
+export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderElement[] {
+  const view = { ...drawn, press: holdingPress(drawn) }
   const { Text, Button } = elements
   const asked = view.list.tasks.filter(isForPerson)
   if (asked.length === 0) return []
   const idWidth = Math.max(...asked.map((task) => String(task.id).length))
-  const open = asked.filter(isOpen)
+  const isHeld = (task: BoardTask) => heldRow(task, view.holds) !== undefined
+  const open = asked.filter((task) => isOpen(task) && !isHeld(task))
   const toSend = asked.filter((task) => task.result?.isSent === false)
   const withdrawn = asked.filter((task) => task.isWithdrawn === true)
   const isFresh = (task: BoardTask) => task.result?.isFresh === true && task.isWithdrawn !== true
-  const fresh = asked.filter(isFresh)
+  const fresh = asked.filter((task) => isFresh(task) && !isHeld(task))
   const sent = asked.filter(
-    (task) => task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task),
+    (task) =>
+      task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task) && !isHeld(task),
   )
   const atMost = view.shownAtMost ?? OPEN_SHOWN
-  const shownOpen = shownOpenTasks(open, view.layout, atMost)
-  const isAllOpenShown = shownOpen.length === open.length
+  const shown = shownInPlace(asked, view, atMost)
+  const isAllOpenShown = open.every((task) => shown.includes(task))
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
-  const hotkeys = recommendedHotkeys(shownOpen, view)
+  const hotkeys = recommendedHotkeys(shown, view)
   const draw = (task: BoardTask) => drawTask(elements, task, idWidth, view, hotkeys.get(task.id))
   const sentCount = String(sent.length)
   return [
     drawHead(elements, asked, view.otherOpen ?? 0),
-    ...shownOpen.map(draw),
+    ...shown.map(draw),
     open.length > atMost
       ? Button({
           key: 'for-more',
@@ -1200,7 +1329,7 @@ export function drawForYou(elements: PaneElements, view: ForYouView): RenderElem
         })
       : null,
     ...fresh.map(draw),
-    ...toSend.map(draw),
+    ...toSend.filter((task) => !isHeld(task)).map(draw),
     ...withdrawn.map(draw),
     ...(toSend.length > 0
       ? wrappedLines(elements, seenManyText(view.isTurnRunning), elements.bodyColumns, {

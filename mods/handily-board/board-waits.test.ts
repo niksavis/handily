@@ -3012,7 +3012,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
             .map((button) => button.key)
             .filter((key) => key?.startsWith('copy:'))
         expect(await copyKeys()).toEqual(['copy:1:0'])
-        await pane.press({ key: 'for-done:1' })
+        await board($, 'done 1')
         const lines = forYouLines(await screen(pane, 41))
         expect(lines.filter((line) => line === '    asked 0s ago')).toHaveLength(2)
         expect(lines.join('\n')).not.toContain('git push origin')
@@ -3512,11 +3512,9 @@ describe(SEND_CRITERION, () => {
         expect(lines).toEqual(
           expect.arrayContaining([
             '✓ 2 answer  Which port does staging use?',
-            '    sent Answer to task 2, "Which port',
-            '         does staging use?": 8443',
+            '    sent "8443"',
             '✓ 3 decide  Which cache store for now?',
-            '    sent Decision on task 3, "Which cache',
-            '         store for now?": "SQLite"',
+            '    sent "SQLite"',
           ]),
         )
         expect(lines.filter((line) => line.startsWith('Claude sees them'))).toEqual([])
@@ -3779,7 +3777,8 @@ describe(WRAP_CRITERION, () => {
           expect(entered.map((one) => one.text)).toEqual([`${PRESSED}${prompt}`])
           const sent = forYouLines(await screen(pane, columns))
           expect(sent.join('\n')).not.toContain('…')
-          expect(joinedWords(sent)).toContain(`sent ${prompt}`)
+          const signs = (shown: string[]) => shown.filter((row) => row.startsWith('    sent'))
+          expect(signs(sent)).toHaveLength(1)
           const answer = `${ASKED_WHY}.\n${ASKED_OPTIONS[0] ?? ''}.`
           await pane.input({ key: 'answer:1', text: answer })
           const sentAnswer = `Answer to task 1, "${ASKED_TITLE}": ${answer}`
@@ -3790,12 +3789,96 @@ describe(WRAP_CRITERION, () => {
           const rows = forYouLines(await screen(pane, columns))
           expect(rows.join('\n')).not.toContain('…')
           expect(rows.join('\n')).not.toContain('\\n')
-          expect(joinedWords(rows)).toContain(`sent ${sentAnswer.replace('\n', ' ')}`)
-          expect(rows.filter((row) => row.trim().startsWith('The eastern region,'))).toHaveLength(1)
+          expect(signs(rows)).toHaveLength(2)
           await pane.unmount()
         },
       )
     }
+  }
+})
+
+const HELD_CRITERION =
+  'When the person presses the same place several times, the board answers only the task that the person saw at the first press.'
+
+async function goTasks($: Engine, on: On) {
+  world(on, { hasOwnPromptHook: true })
+  const entered = enteredPrompts(on)
+  await start($)
+  for (const title of ['Push the tag?', 'Merge the lane?', 'Ship the pin?', 'Drop the log?']) {
+    const options = ['go', 'not now']
+    await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title, options, recommended: 1 })
+  }
+  return entered
+}
+
+describe(HELD_CRITERION, () => {
+  for (const surface of SURFACES) {
+    test(
+      `three presses on go answer one task, and the rows and digit keys under it stay in place until the next typed prompt, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const entered = await goTasks($, on)
+        const pane = await mountTasks($, surface)
+        const before = await screen(pane, 80)
+        const at = (lines: readonly string[], title: string) =>
+          lines.findIndex((line) => line.includes(title))
+        const key = async (task: number) =>
+          (await pane.find({ key: `for-pick:${String(task)}:1` }))?.props.hotkey
+        const keys = [await key(1), await key(2), await key(3)]
+        await pane.press({ key: 'for-pick:1:1' })
+        const after = await screen(pane, 80)
+        expect(at(after, 'Push the tag?')).toBe(at(before, 'Push the tag?'))
+        expect(at(after, 'Merge the lane?')).toBe(at(before, 'Merge the lane?'))
+        expect(at(after, 'Ship the pin?')).toBe(at(before, 'Ship the pin?'))
+        expect(after.join('\n')).toContain('sent "go"')
+        expect([await key(1), await key(2), await key(3)]).toEqual(keys)
+        await pane.press({ key: 'for-pick:1:1' })
+        await screen(pane, 80)
+        await pane.press({ key: 'for-pick:1:2' })
+        await pane.press({ key: 'for-reject:1' })
+        expect(entered.map((one) => one.text)).toEqual([
+          'Decision on task 1, "Push the tag?": "go"',
+        ])
+        expect(at(await screen(pane, 80), 'Merge the lane?')).toBe(at(before, 'Merge the lane?'))
+        await pane.press({ key: 'for-pick:2:1' })
+        expect(entered.at(-1)?.text).toBe('Decision on task 2, "Merge the lane?": "go"')
+        expect(entered.at(-1)?.origin).toEqual(OWN_PROMPT)
+        await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+        const typed = await screen(pane, 80)
+        expect(at(typed, 'Ship the pin?')).toBe(at(before, 'Push the tag?'))
+        await pane.unmount()
+      },
+    )
+
+    test(
+      `a press is drawn as received before the answer is sent, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on, { hasOwnPromptHook: true })
+        const gate: { open: () => void } = { open: () => undefined }
+        const opened = new Promise<void>((resolve) => {
+          gate.open = resolve
+        })
+        on('prompt.submit', async (_$, e) => {
+          await opened
+          return { text: e.text }
+        })
+        await start($)
+        const options = ['red', 'blue']
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title: 'Which color?', options })
+        const pane = await mountTasks($, surface)
+        const pressed = pane.press({ key: 'for-pick:1:1' })
+        let drawn = ''
+        for (let reads = 0; reads < 50 && !drawn.includes('received'); reads += 1) {
+          drawn = (await screen(pane, 80)).join('\n')
+        }
+        expect(drawn).toContain('received "red"')
+        gate.open()
+        await pressed
+        expect((await screen(pane, 80)).join('\n')).toContain('sent "red"')
+        await pane.unmount()
+      },
+    )
   }
 })
 
