@@ -2196,8 +2196,9 @@ A successful add shows no toast (ftx0x.4): the transcript line and the pane both
 ### 8.12 Tasks for you (handily-9uj3n.8)
 
 Claude assigns a task to the person, of the kind `do`, `answer` or `decide`. The person marks it
-done, answers it, picks an option or rejects it. A press on an option or on `[Send]` submits the
-answer at once as the person's own prompt (8.12k, handily-c6yihd). Done, a rejection, and the
+done, answers it, picks an option or rejects it. A press on an option or on `[Send]` sends the
+answer at once (8.12k, handily-c6yihd): as a message of the board, or as the person's own prompt
+when the task asks for an approval (handily-4ohd9i). Done, a rejection, and the
 commands `/board answer` and `/board pick` wait for the next prompt, as a change of 8.6 does. The
 next prompt carries one note with all of them.
 
@@ -2453,8 +2454,9 @@ wraps every title in full (8.12g); this inline layout is not built.
 ```
 
 - Enter on the filled prompt sends it, and the next note does not repeat the answer.
-- When the prompt box does not take the text either, the line ends with `Claude gets it with your
-  next prompt`, and the answer goes in the note of the next prompt, as in 8.12b.
+- When the prompt box does not take the text either, the line ends with `Claude sees it with
+  its next tool result` while Claude works and `Claude sees it when you send your next message`
+  while Claude is idle, and the answer goes in the next note, as in 8.12b.
 
 #### 8.12j Desktop app, body 41
 

@@ -1815,8 +1815,9 @@ facts, so the facts live in a file, and the pane is their view for a person.
     told at your next prompt" read as a delay. Changed on 2026-12-15 (handily-4ohd9i): a pressed
     option or `[Send]` that approves nothing goes to Claude at once as a message under the name of
     the board. It starts a turn while Claude is idle and enters the running turn while Claude works.
-    A press on a task with the option `go` submits the decision as the prompt of the person, with
-    no second step. Owner decision of 2026-12-15 19:19 UTC: "keep approvals at a single press".
+    A press on a task with an option that starts with the word `go` submits the decision as the
+    prompt of the person, with no second step. Owner decision of
+    2026-12-15 19:19 UTC: "keep approvals at a single press".
 
 ##### The verdict of the 5-hour window
 

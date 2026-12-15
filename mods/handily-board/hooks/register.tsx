@@ -577,7 +577,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
     description: [
       'Assign one task to the person: something to do (kind do), a question to answer (kind answer) or a choice between 2 to 4 options (kind decide). The task shows under For you on the board.',
       'When a release, a merge, a cleanup or a delete waits for the person, assign a decide task with the options go and not now, and act only after the answer go, while a permission prompt stays as it is.',
-      'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes at once as a message of the handily-board plugin that says that the person pressed it and names the task, a press on a task with the option go comes as their own prompt, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the new task.',
+      'The call does not block. The result of the person comes later: an answer or a choice that the person presses on the board comes at once as a message of the handily-board plugin that says that the person pressed it and names the task, a press on a task that asks for an approval (an option that starts with go, approves or approve) comes as their own prompt, and any other result in a message that starts with [handily-board], with a tool result or a later prompt; do not wait for it in this turn. Returns the new task.',
       'Close a task for the person with task_close when you did it, when the person says in the chat that they did it, or when it is no longer needed. Only the main loop can assign a task.',
       'For the kind do, put each exact shell command that the person runs in commands, one line each, without a leading !; the board shows each line with a copy button. For a script of several lines that the person copies whole, use script in place of commands.',
     ].join(' '),
@@ -634,7 +634,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
           required: ['command', 'target', 'condition'],
           additionalProperties: false,
           description:
-            'For the kind decide only, in place of approves. Optional: the exact command, the folder or repository it runs in, and the condition after which it runs, each one line with no wildcard. Option 1 is the approving option: a press on it fills the prompt box with "I approve: run <command> in <target>, once, after <condition>." and sends nothing. The person reads it and sends it. Any other option answers as usual.',
+            'For the kind decide only, in place of approves. Optional: the exact command, the folder or repository it runs in, and the condition after which it runs, each one line with no wildcard. Option 1 is the approving option: a press on it fills the prompt box with "I approve: run <command> in <target>, once, after <condition>." and sends nothing. The person reads it and sends it. Any other option sends the choice as their own prompt.',
         },
       },
       required: ['kind', 'title'],

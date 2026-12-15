@@ -598,11 +598,11 @@ function promptMarked(
 }
 
 const PRESSED_LEAD = 'The person pressed this answer on the board.'
-const GO_OPTION = 'go'
+const GO_OPTION = /^\s*go\b/iu
 
 export function isApprovalTask(task: BoardTask): boolean {
   if (task.approves !== undefined || task.approve !== undefined) return true
-  return (task.options ?? []).some((option) => option.trim().toLowerCase() === GO_OPTION)
+  return (task.options ?? []).some((option) => GO_OPTION.test(option))
 }
 
 export function pressedPrompt(

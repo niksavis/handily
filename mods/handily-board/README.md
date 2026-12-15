@@ -557,10 +557,11 @@ For you  ◆ 3 open
   starts a turn. While Claude works, the message enters the running turn. The row then shows
   `sent` and the answer, so a press on the wrong option shows at once. It stays there until your
   next prompt. An answer that is sent cannot be undone.
-- A task with the option `go`, such as `go` and `not now`, asks for your approval. One press
-  sends your decision as your own prompt, such as `Decision on task 1, "Ship the build?": "go"`.
-  When a turn runs, that prompt waits until the session is idle. A task with `approves` or
-  `approve` fills your prompt box instead, as described below.
+- A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
+  approval. One press sends your decision as your own prompt, such as
+  `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the
+  session is idle. On a task with `approves` or `approve`, option 1 fills your prompt box instead,
+  as described below, and each other option sends your own prompt in the same way.
 - When Claude Code does not take the prompt, the mod puts the same text in your prompt box,
   and the row says why with `■ not sent:` and shows `in your prompt box:`. Enter sends it, and
   Claude gets the answer once. When the prompt box does not take it either, the answer waits for
@@ -824,7 +825,8 @@ For you  ◆ 3 open
 
   - The row shows the full text before any press. A press on option 1 puts that text in your empty
     prompt box and sends nothing. You read it and press Enter, and the task closes.
-  - Any other option answers as usual and fills no approval. `/board pick N 1` refuses option 1.
+  - Any other option sends your decision as your own prompt and fills no approval.
+    `/board pick N 1` refuses option 1.
   - `task_assign` refuses a part that holds `*`, a `?` outside a URL, a glob bracket such as
     `[ab]`, or the word `all`, `any`, `every`,
     `anything`, `everything` or `everywhere`, a task with both `approve` and `approves`, and a

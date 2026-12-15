@@ -3575,14 +3575,19 @@ describe(SEND_CRITERION, () => {
           return { isFilled: true }
         })
         await start($)
-        for (const title of ['Push the tag?', 'Merge the lane?']) {
-          const options = ['go', 'not now']
+        for (const [title, go] of [
+          ['Push the tag?', 'go'],
+          ['Merge the lane?', 'go'],
+          ['Ship the pin?', 'Go (recommended)'],
+        ] as const) {
+          const options = [go, 'not now']
           await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title, options })
         }
         await $.turn.start({ text: 'go on', turnId: 'running-turn' })
         const pane = await mountTasks($, surface)
         await pane.press({ key: 'for-pick:1:1' })
         await pane.press({ key: 'for-pick:2:2' })
+        await pane.press({ key: 'for-pick:3:1' })
         await pane.unmount()
         expect(entered).toEqual([
           {
@@ -3595,6 +3600,11 @@ describe(SEND_CRITERION, () => {
             origin: OWN_PROMPT,
             context: [],
           },
+          {
+            text: 'Decision on task 3, "Ship the pin?": "Go (recommended)"',
+            origin: OWN_PROMPT,
+            context: [],
+          },
         ])
         expect(fills).toEqual([])
         const decided = [...seen.files]
@@ -3603,6 +3613,7 @@ describe(SEND_CRITERION, () => {
         expect(decided.map((line) => JSON.parse(line) as unknown)).toMatchObject([
           { v: 1, task: { id: 1 }, chose: { number: 1, text: 'go' }, via: 'board' },
           { v: 1, task: { id: 2 }, chose: { number: 2, text: 'not now' }, via: 'board' },
+          { v: 1, task: { id: 3 }, chose: { number: 1, text: 'Go (recommended)' }, via: 'board' },
         ])
       },
     )
