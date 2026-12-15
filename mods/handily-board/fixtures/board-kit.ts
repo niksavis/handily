@@ -1304,6 +1304,8 @@ export async function notesAtNextPrompt($: Engine): Promise<string[]> {
 }
 
 export const OWN_PROMPT = { kind: 'plugin', name: PLUGIN, asUser: true }
+export const BOARD_PROMPT = { kind: 'plugin', name: PLUGIN }
+export const PRESSED = 'The person pressed this answer on the board. '
 
 type Entered = { text: string; origin: unknown; context: readonly string[] }
 

@@ -96,6 +96,7 @@ import {
   assignFour,
   notesAtNextPrompt,
   OWN_PROMPT,
+  PRESSED,
   enteredPrompts,
   forYouLines,
   joinedWords,
@@ -3267,7 +3268,7 @@ describe('a recommended option or answer that the person accepts with one click 
         )
         expect((await pane.find({ type: 'Text', text: 'recommended' }))?.props.dimColor).toBe(true)
         await pane.press({ key: 'for-pick:1:2' })
-        expect(entered).toMatchObject([{ text: RECOMMEND_SENT_CHOICE, origin: OWN_PROMPT }])
+        expect(entered).toMatchObject([{ text: `${PRESSED}${RECOMMEND_SENT_CHOICE}` }])
         await pane.unmount()
         expect(await board($, 'list')).toContain('chose "SQLite"')
       },
@@ -3299,7 +3300,7 @@ describe('a recommended option or answer that the person accepts with one click 
           'suggestion',
         )
         await pane.press({ key: 'for-accept:2' })
-        expect(entered).toMatchObject([{ text: RECOMMEND_SENT_ANSWER, origin: OWN_PROMPT }])
+        expect(entered).toMatchObject([{ text: `${PRESSED}${RECOMMEND_SENT_ANSWER}` }])
         await pane.unmount()
         expect(await board($, 'list')).toContain(`answer "${RECOMMEND_ANSWER}"`)
       },
@@ -3336,7 +3337,7 @@ describe('a recommended option or answer that the person accepts with one click 
         ])
         await pane.press({ key: 'for-pick:1:3' })
         expect(entered.map((one) => one.text)).toEqual([
-          `Decision on task 1, "Which region for the probe?": "${ASKED_OPTIONS[2] ?? ''}"`,
+          `${PRESSED}Decision on task 1, "Which region for the probe?": "${ASKED_OPTIONS[2] ?? ''}"`,
         ])
         await pane.unmount()
       },
@@ -3738,7 +3739,7 @@ describe(KEYED_CRITERION, () => {
           undefined,
         ])
         await pane.press({ key: 'for-pick:1:2' })
-        expect(entered).toMatchObject([{ text: RECOMMEND_SENT_CHOICE, origin: OWN_PROMPT }])
+        expect(entered).toMatchObject([{ text: `${PRESSED}${RECOMMEND_SENT_CHOICE}` }])
         await pane.unmount()
         const after = await mountTasks($, surface)
         const renumbered = await after.find({ key: 'for-accept:2' })

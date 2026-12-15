@@ -1811,8 +1811,12 @@ facts, so the facts live in a file, and the pane is their view for a person.
     Claude works, the note goes with the next tool result through `$.session.append` (probe P5),
     and the reply says `Claude sees it with its next tool result.` While Claude is idle, the
     reply says `Claude sees it when you send your next message.` The board sends no prompt for
-    the person. Owner finding of 2026-11-28 15:45 UTC: "Claude is told at your next prompt" read
-    as a delay.
+    the person, with one exception: an approval. Owner finding of 2026-11-28 15:45 UTC: "Claude is
+    told at your next prompt" read as a delay. Changed on 2026-12-15 (handily-4ohd9i): a pressed
+    option or `[Send]` that approves nothing goes to Claude at once as a message under the name of
+    the board. It starts a turn while Claude is idle and enters the running turn while Claude works.
+    A press on a task with the option `go` submits the decision as the prompt of the person, with
+    no second step. Owner decision of 2026-12-15 19:19 UTC: "keep approvals at a single press".
 
 ##### The verdict of the 5-hour window
 
@@ -2352,9 +2356,8 @@ hook, so it goes first.
     `[ keep open ]` button of the `ran in chat?` ask comes with C2c.
   - The note of a press goes with the next tool result only while a turn of Claude runs. When
     the turn ends with no tool result after the press, the note waits for the next prompt.
-  - A press on an option or on `[Send]` still submits the answer as a prompt of the person
-    (`sendAnswer`). Decision 16 says that the board sends no prompt for the person, so that path
-    is open for a later cut.
+  - A press on an option or on `[Send]` submitted the answer as a prompt of the person
+    (`sendAnswer`). Since handily-4ohd9i only a press on a task that asks for an approval does.
 - C2b holds `N prompts since asked`, the expander of the last prompt, `[ close with this prompt ]`,
   `/board said` and `[ undo ]`.
 - C2b as built (handily-82y5u0) differs from the decisions and the mocks in these points:

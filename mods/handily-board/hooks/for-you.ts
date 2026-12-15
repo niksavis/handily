@@ -563,7 +563,7 @@ export function approvalSent(
 export type PromptSend = { isSent: true } | { isSent: false; reason: string }
 
 export type AnswerSender = {
-  submit: (text: string) => Promise<PromptSend>
+  submit: (text: string, isApproval: boolean) => Promise<PromptSend>
   fill: (text: string) => Promise<PromptFill>
 }
 
@@ -597,6 +597,23 @@ function promptMarked(
   }
 }
 
+const PRESSED_LEAD = 'The person pressed this answer on the board.'
+const GO_OPTION = 'go'
+
+export function isApprovalTask(task: BoardTask): boolean {
+  if (task.approves !== undefined || task.approve !== undefined) return true
+  return (task.options ?? []).some((option) => option.trim().toLowerCase() === GO_OPTION)
+}
+
+export function pressedPrompt(
+  text: string,
+  { isApproval, isTurnRunning }: { isApproval: boolean; isTurnRunning: boolean },
+): { text: string; asUser?: true; wait?: false } {
+  if (isApproval) return { text, asUser: true }
+  const told = { text: `${PRESSED_LEAD} ${text}` }
+  return isTurnRunning ? { ...told, wait: false } : told
+}
+
 export async function sendAnswer(
   host: TaskHost,
   sender: AnswerSender,
@@ -608,14 +625,14 @@ export async function sendAnswer(
     promptMarked(list, settledTask, { prompt, isSent: true }),
   )
   if (!isMarked) return undefined
-  const sent = await sender.submit(prompt)
+  const sent = await sender.submit(prompt, isApprovalTask(settledTask))
   if (sent.isSent) return undefined
   const filled = await sender.fill(prompt)
   const kept = filled.isFilled ? prompt : undefined
   await host.edit((list) => promptMarked(list, settledTask, { prompt: kept, isSent: false }))
-  return filled.isFilled
-    ? `${sent.reason}; it waits in your prompt box`
-    : `${sent.reason}; Claude gets it with your next prompt`
+  if (filled.isFilled) return `${sent.reason}; it waits in your prompt box`
+  const seen = withoutFinalPeriod(seenText(await host.isTurnRunning()))
+  return `${sent.reason}; ${seen}`
 }
 
 function answerBack(task: BoardTask, taken: TakenAnswers): BoardTask {

@@ -10,6 +10,7 @@ import {
 } from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
 import { statusLineSetting } from './hooks/attention'
+import { pressedPrompt } from './hooks/for-you'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks } from './hooks/plan'
 import { settledCallId } from './hooks/waits'
@@ -99,7 +100,9 @@ import {
   BOARD_NOTE,
   assignFour,
   notesAtNextPrompt,
+  BOARD_PROMPT,
   OWN_PROMPT,
+  PRESSED,
   enteredPrompts,
   forYouLines,
   joinedWords,
@@ -3460,12 +3463,29 @@ describe(APPROVE_CRITERION, () => {
 })
 
 const SEND_CRITERION =
-  'When the person presses a decide option or Send on an answer task, the board submits the answer as the person prompt at once, or when the session is idle, and shows the exact text it sent.'
+  'When the person presses a decide option or Send on an answer task that approves nothing, the board sends the answer to Claude at once under its own name, never as a prompt of the person, and shows the answer it sent.'
 
 describe(SEND_CRITERION, () => {
+  test('a pressed answer enters a running turn or starts one, and an approval stays the prompt of the person', () => {
+    const answer = { isApproval: false }
+    expect(pressedPrompt(SENT_CHOICE, { ...answer, isTurnRunning: true })).toEqual({
+      text: `${PRESSED}${SENT_CHOICE}`,
+      wait: false,
+    })
+    expect(pressedPrompt(SENT_CHOICE, { ...answer, isTurnRunning: false })).toEqual({
+      text: `${PRESSED}${SENT_CHOICE}`,
+    })
+    for (const isTurnRunning of [true, false]) {
+      expect(pressedPrompt(SENT_CHOICE, { isApproval: true, isTurnRunning })).toEqual({
+        text: SENT_CHOICE,
+        asUser: true,
+      })
+    }
+  })
+
   for (const surface of SURFACES) {
     test(
-      `Send and a decide option submit the answer as the person's prompt at once, the row shows the exact text, and the Log has one row for each answer, on ${surface}`,
+      `Send and a decide option send the answer at once under the name of the board, the row shows the answer, and the Log has one row for each answer, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const seen = world(on, { hasOwnPromptHook: true })
@@ -3478,9 +3498,10 @@ describe(SEND_CRITERION, () => {
         await pane.input({ key: 'answer:2', text: ' 8443 ' })
         await pane.press({ key: 'for-pick:3:2' })
         expect(entered).toMatchObject([
-          { text: SENT_ANSWER, origin: OWN_PROMPT, context: [] },
-          { text: SENT_CHOICE, origin: OWN_PROMPT, context: [] },
+          { text: `${PRESSED}${SENT_ANSWER}`, context: [] },
+          { text: `${PRESSED}${SENT_CHOICE}`, context: [] },
         ])
+        expect(entered.map((one) => one.origin)).toEqual([BOARD_PROMPT, BOARD_PROMPT])
         const decided = [...seen.files].filter(([path]) =>
           path.startsWith(`${TEST_DECISIONS_DIR}/`),
         )
@@ -3519,6 +3540,70 @@ describe(SEND_CRITERION, () => {
         expect(await after.find({ key: 'sent:2' })).toBeUndefined()
         expect((await after.find({ key: 'for-answered' }))?.text).toBe('+2 closed')
         await after.unmount()
+      },
+    )
+
+    test(
+      `a choice pressed while Claude works goes out under the name of the board, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        await start($)
+        await assignFour($)
+        await $.turn.start({ text: 'go on', turnId: 'running-turn' })
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-pick:3:2' })
+        await pane.unmount()
+        expect(entered).toEqual([
+          { text: `${PRESSED}${SENT_CHOICE}`, origin: BOARD_PROMPT, context: [] },
+        ])
+      },
+    )
+
+    test(
+      `one press on go or not now submits the decision as the prompt of the person and writes the decision entry, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        const fills: string[] = []
+        on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+        on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
+        on('prompt.fill', (_$, e) => {
+          fills.push(e.text)
+          return { isFilled: true }
+        })
+        await start($)
+        for (const title of ['Push the tag?', 'Merge the lane?']) {
+          const options = ['go', 'not now']
+          await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title, options })
+        }
+        await $.turn.start({ text: 'go on', turnId: 'running-turn' })
+        const pane = await mountTasks($, surface)
+        await pane.press({ key: 'for-pick:1:1' })
+        await pane.press({ key: 'for-pick:2:2' })
+        await pane.unmount()
+        expect(entered).toEqual([
+          {
+            text: 'Decision on task 1, "Push the tag?": "go"',
+            origin: OWN_PROMPT,
+            context: [],
+          },
+          {
+            text: 'Decision on task 2, "Merge the lane?": "not now"',
+            origin: OWN_PROMPT,
+            context: [],
+          },
+        ])
+        expect(fills).toEqual([])
+        const decided = [...seen.files]
+          .filter(([path]) => path.startsWith(`${TEST_DECISIONS_DIR}/`))
+          .flatMap(([, text]) => text.trimEnd().split('\n'))
+        expect(decided.map((line) => JSON.parse(line) as unknown)).toMatchObject([
+          { v: 1, task: { id: 1 }, chose: { number: 1, text: 'go' }, via: 'board' },
+          { v: 1, task: { id: 2 }, chose: { number: 2, text: 'not now' }, via: 'board' },
+        ])
       },
     )
 
@@ -3607,7 +3692,7 @@ describe(SEND_CRITERION, () => {
     )
 
     test(
-      `a submit that fails and a prompt box that refuses the fill leave the answer for the next prompt, on ${surface}`,
+      `a submit that fails and a prompt box that refuses the fill leave the answer for the next message, and the row says when Claude sees it, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         world(on, { hasOwnPromptHook: true })
@@ -3620,7 +3705,7 @@ describe(SEND_CRITERION, () => {
         await pane.input({ key: 'answer:2', text: '8443\nKeep 8080 for the probe' })
         const lines = await screen(pane, 41)
         expect(joinedWords(forYouLines(lines))).toContain(
-          '■ not sent: the prompt was held back: the session is paused; Claude gets it with your next prompt',
+          '■ not sent: the prompt was held back: the session is paused; Claude sees it when you send your next message',
         )
         const answered = lines.indexOf('    you answered · to send       [ undo ]')
         expect(lines.slice(answered + 1, answered + 3)).toEqual([
@@ -3680,14 +3765,17 @@ describe(WRAP_CRITERION, () => {
           }
           await pane.press({ key: 'for-pick:2:4' })
           const prompt = `Decision on task 2, "${ASKED_TITLE}": "${ASKED_OPTIONS[3] ?? ''}"`
-          expect(entered.map((one) => one.text)).toEqual([prompt])
+          expect(entered.map((one) => one.text)).toEqual([`${PRESSED}${prompt}`])
           const sent = forYouLines(await screen(pane, columns))
           expect(sent.join('\n')).not.toContain('…')
           expect(joinedWords(sent)).toContain(`sent ${prompt}`)
           const answer = `${ASKED_WHY}.\n${ASKED_OPTIONS[0] ?? ''}.`
           await pane.input({ key: 'answer:1', text: answer })
           const sentAnswer = `Answer to task 1, "${ASKED_TITLE}": ${answer}`
-          expect(entered.map((one) => one.text)).toEqual([prompt, sentAnswer])
+          expect(entered.map((one) => one.text)).toEqual([
+            `${PRESSED}${prompt}`,
+            `${PRESSED}${sentAnswer}`,
+          ])
           const rows = forYouLines(await screen(pane, columns))
           expect(rows.join('\n')).not.toContain('…')
           expect(rows.join('\n')).not.toContain('\\n')

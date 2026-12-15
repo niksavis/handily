@@ -536,7 +536,7 @@ For you  ◆ 3 open
 - The `task_assign` description holds this sentence: "When a release, a merge, a cleanup or a
   delete waits for the person, assign a decide task with the options go and not now, and act
   only after the answer go, while a permission prompt stays as it is." The call does not
-  block. A press on an option sends your answer to Claude at once, as your own prompt. A decide
+  block. A press on an option sends your answer to Claude at once. A decide
   task does not replace a permission prompt. Claude Code still asks for each permission as
   before.
 - The sentence costs 59 input tokens for each model request. This count was measured on
@@ -551,15 +551,21 @@ For you  ◆ 3 open
 - `[ reject ]` asks for an optional reason first, so one press cannot reject a task. The
   mobile app has no input, so the row names `/board answer`.
 - A press on an option of a decide task, or `[Send]` on an answer task, sends the answer to
-  Claude at once, as your own prompt. When a turn runs, the prompt waits until the session is
-  idle. The prompt holds the whole answer, such as
-  `Decision on task 4, "Which cache store for now?": "SQLite"`. The row then shows `sent` and
-  the exact text, so a press on the wrong option shows at once. It stays there until your next
-  prompt. An answer that is sent cannot be undone.
+  Claude at once, as a message of the board and not as your prompt. The message says
+  `The person pressed this answer on the board.` and holds the whole answer, such as
+  `Decision on task 4, "Which cache store for now?": "SQLite"`. While Claude is idle, the press
+  starts a turn. While Claude works, the message enters the running turn. The row then shows
+  `sent` and the answer, so a press on the wrong option shows at once. It stays there until your
+  next prompt. An answer that is sent cannot be undone.
+- A task with the option `go`, such as `go` and `not now`, asks for your approval. One press
+  sends your decision as your own prompt, such as `Decision on task 1, "Ship the build?": "go"`.
+  When a turn runs, that prompt waits until the session is idle. A task with `approves` or
+  `approve` fills your prompt box instead, as described below.
 - When Claude Code does not take the prompt, the mod puts the same text in your prompt box,
   and the row says why with `■ not sent:` and shows `in your prompt box:`. Enter sends it, and
   Claude gets the answer once. When the prompt box does not take it either, the answer waits for
-  the next note.
+  the next note, and the row says `Claude sees it with its next tool result` or
+  `Claude sees it when you send your next message`.
 - `[ done ]`, a rejection, `[ close with this prompt ]`, and the commands `/board answer`,
   `/board pick` and `/board said` show
   `you: done · to send` with `[ undo ]` until Claude sees them. One note for Claude carries
