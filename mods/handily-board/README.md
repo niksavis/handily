@@ -561,7 +561,8 @@ For you  ◆ 3 open
 - A pressed task keeps its place, its height and its digit key until you type your next prompt. Its
   buttons draw dim and do nothing, and the tasks under it do not move. So a second press on the
   same place, or on the same digit key, never answers the next task. A task that Claude closes after
-  your press also keeps its place until that prompt.
+  your press also keeps its place until that prompt. Lines that do not fit in the height of the row
+  stand under the list, after `More of task 2:`.
 - A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
   approval. One press sends your decision as your own prompt, such as
   `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the
@@ -951,6 +952,7 @@ That task names a release, so it has no button.
 - You answer a task here with its button or its answer field. The answer goes to the session that
   asked, and that session's board records it. The row then shows `received`, then `sent`. It keeps
   its place until 30 seconds after your last press, so a second press never answers the next task.
+  Until then a new task of this session waits behind `+1 more for you`.
 - The session that asked gets the answer as a message of the plugin. The message tells the session to
   take it as your answer and to go on. It also says that it approves no action.
 - A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or

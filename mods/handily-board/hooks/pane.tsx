@@ -62,7 +62,7 @@ import {
 import { drawForYou, freeHotkeys } from './for-you-view'
 import type { RemoteVerb } from './remote'
 import type { SharedTask } from './shared'
-import { type SharedPane, drawRunning, drawShared, otherOpenCount } from './shared-view'
+import { type SharedPane, drawRunning, askedUntil, drawShared, otherOpenCount } from './shared-view'
 import type { ChatView } from './chat'
 import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
@@ -1078,6 +1078,7 @@ function forYouPress(
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
       try {
+        if (isSentNow) await ui.drawn()
         const reply = await run()
         ui.noteRow(id, reply.rowNote)
         if (reply.rowNote === undefined) {
@@ -1224,6 +1225,7 @@ export async function drawPane(
     notes: ui.notes(),
     holds: ui.holds(),
     hold: ui.hold,
+    askedUntil: askedUntil(shared, work.now),
     chat,
     isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
       ? await host.isTurnRunning()
@@ -1233,7 +1235,13 @@ export async function drawPane(
     fields,
     otherOpen: otherOpenCount(shared),
   }
-  const free = freeHotkeys({ list: all, layout, now: work.now, holds: ui.holds() })
+  const free = freeHotkeys({
+    list: all,
+    layout,
+    now: work.now,
+    holds: ui.holds(),
+    askedUntil: askedUntil(shared, work.now),
+  })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
   const warning = drawPlanWarning(inner, ui, work, hasList, act)

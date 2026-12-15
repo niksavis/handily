@@ -58,6 +58,7 @@ export type PaneUi = {
   noteRow: (id: number, note: string | undefined) => void
   holds: () => ReadonlyMap<number, RowHold>
   hold: (id: number, hold: RowHold) => void
+  drawn: () => Promise<void>
   delivered: (id: number) => void
   chat: () => ChatView
   keepChatOpen: (id: number, now: number) => Promise<void>

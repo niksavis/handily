@@ -1019,6 +1019,7 @@ type SharedView = {
   isReading: boolean
   sentAt: Map<string, number>
   held: Map<string, SharedHold>
+  machineHeld: Map<string, SharedHold>
   hotkeys: Map<string, string>
   waits: {
     at: number | undefined
@@ -1040,6 +1041,7 @@ const sharedView: SharedView = {
   isReading: false,
   sentAt: new Map(),
   held: new Map(),
+  machineHeld: new Map(),
   hotkeys: new Map(),
   waits: {
     at: undefined,
@@ -1251,18 +1253,39 @@ async function openWaiting(
   }
 }
 
+const DRAWN_WITHIN_MS = 500
+const draws = { waiting: new Set<() => void>() }
+
+function noteDrawn(waiting: readonly (() => void)[]): void {
+  for (const resolve of waiting) {
+    draws.waiting.delete(resolve)
+    resolve()
+  }
+}
+
 async function holdShared(
   $: EngineInterface,
+  held: Map<string, SharedHold>,
   holds: ReadonlyMap<string, SharedHold>,
 ): Promise<void> {
-  const { held } = sharedView
   for (const [key, hold] of holds) held.set(key, hold)
   $.ui.invalidate('ui.render')
+  $.clock.after(SENT_FOR_MS, () => {
+    $.ui.invalidate('ui.render')
+  })
   const at = await $.clock.now()
   for (const [key, hold] of held) {
     if (holds.has(key)) held.set(key, { ...hold, at })
     else if (at - hold.at >= SENT_FOR_MS) held.delete(key)
   }
+}
+
+function endShared($: EngineInterface, key: string): void {
+  for (const held of [sharedView.held, sharedView.machineHeld]) {
+    const hold = held.get(key)
+    if (hold !== undefined) held.set(key, { ...hold, isSettled: true })
+  }
+  $.ui.invalidate('ui.render')
 }
 
 async function sendRemote(
@@ -1273,7 +1296,7 @@ async function sendRemote(
 ): Promise<void> {
   const key = sharedKey(board, task)
   const refused = (why: string) => {
-    if (sharedView.held.delete(key)) $.ui.invalidate('ui.render')
+    endShared($, key)
     showGlyphToast($, refusedParts('Answer not sent', why))
   }
   if (answer.verb === 'answered' && (answer.text ?? '').trim() === '') {
@@ -1316,14 +1339,14 @@ function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
   }
 }
 
-function sharedPaneOf($: EngineInterface): SharedPane {
+function sharedPaneOf($: EngineInterface, held = sharedView.held): SharedPane {
   return {
     boards: sharedView.boards,
     isCapped: sharedView.isCapped,
     sentAt: sharedView.sentAt,
-    held: sharedView.held,
+    held,
     hold: (holds) => {
-      void holdShared($, holds)
+      void holdShared($, held, holds)
     },
     hotkeys: sharedView.hotkeys,
     waiting: {
@@ -2581,7 +2604,17 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
       holds.set(id, hold)
       $.ui.invalidate('ui.render')
     },
+    drawn: () =>
+      Promise.race([
+        new Promise<void>((resolve) => {
+          draws.waiting.add(resolve)
+        }),
+        $.clock.sleep(DRAWN_WITHIN_MS),
+      ]),
     delivered: (id) => {
+      for (const [key, { board, task }] of sharedView.machineHeld) {
+        if (board.id === OWN_BOARD_ID && task.id === id) endShared($, key)
+      }
       const held = holds.get(id)
       if (held === undefined) return
       holds.set(id, { ...held, isBusy: false })
@@ -4145,7 +4178,8 @@ export const register: Register = (on, options) => {
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
     void refreshShared($, work.now)
     readWaitingWhenDue($, work.now)
-    return drawPane(
+    const waiting = [...draws.waiting]
+    const drawn = await drawPane(
       elements,
       hostOf($),
       plansOf($),
@@ -4154,6 +4188,8 @@ export const register: Register = (on, options) => {
       findingsOf($),
       sharedPaneOf($),
     )
+    noteDrawn(waiting)
+    return drawn
   })
 
   on('ui.render', { component: 'Pane', requestId: HISTORY_PANE.id }, async ($, e) => {
@@ -4238,7 +4274,7 @@ export const register: Register = (on, options) => {
     }
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
     readWaitingWhenDue($, now)
-    const shared = { ...sharedPaneOf($), hotkeys: fixHotkeys }
+    const shared = { ...sharedPaneOf($, sharedView.machineHeld), hotkeys: fixHotkeys }
     const waiting = shared.waiting.sessions
     const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
     const answerOwn = ownAnswer(host, uiOf($, uiKeeps), list, now)

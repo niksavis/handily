@@ -285,5 +285,64 @@ describe('When the person answers a task of another session on the board, the an
         await ui.unmount()
       },
     )
+
+    test(
+      `after a press on a task of another session, a new own task waits behind the fold and takes no digit key, and an answer that does not arrive leaves its row in place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const sent: string[] = []
+        on('session.send', (_$, e) => {
+          sent.push(e.text)
+          return { isDelivered: false as const, reason: 'it is closed' }
+        })
+        const { seen } = remoteWorld(on)
+        await start($)
+        const now = seen.clock.now()
+        const one = { kind: 'decide', options: OPTIONS, asked_at: now, takes_answer: true }
+        const share = (tasks: readonly { id: number; title: string }[]) => {
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              writer: 'handily-board',
+              v: 1,
+              session: OTHER_ID,
+              name: 'steerly',
+              updated_at: now,
+              for_person: tasks.map((task) => ({ ...one, recommended: null, ...task })),
+            }),
+          )
+        }
+        const first = { id: 3, title: 'Which cache?' }
+        const second = { id: 4, title: 'Which store?' }
+        share([first, second])
+        const warm = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.settle()
+        await warm.unmount()
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        const rowOf = async (title: string) =>
+          (await screen(ui, 60)).findIndex((line) => line.includes(title))
+        const before = await rowOf(second.title)
+        expect(before).toBeGreaterThan(await rowOf(first.title))
+        const pick = { key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` }
+        const first1 = await rowOf(first.title)
+        await ui.press(pick)
+        await seen.clock.settle()
+        expect(await rowOf(first.title)).toBe(first1)
+        expect(await rowOf(second.title)).toBe(before)
+        await seen.clock.advance(1000)
+        const go = { kind: 'decide', title: 'Push the tag?', options: ['go', 'not now'] }
+        await $.tool.call({ tool: TOOL_ASSIGN, ...go, recommended: 1 })
+        expect(await ui.find({ key: 'for-pick:1:1' })).toBeUndefined()
+        expect((await screen(ui, 60)).join('\n')).toContain('+1 more for you')
+        await ui.press(pick)
+        await seen.clock.settle()
+        expect(sent).toHaveLength(2)
+        await seen.clock.advance(31_000)
+        await seen.clock.settle()
+        expect(await ui.find({ key: 'for-pick:1:1' })).toBeDefined()
+        await ui.unmount()
+      },
+    )
   }
 })

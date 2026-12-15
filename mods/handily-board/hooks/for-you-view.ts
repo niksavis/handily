@@ -77,6 +77,7 @@ export type RowHold = { task: BoardTask; view: ForYouView; isBusy: boolean }
 export type ForYouView = {
   holds: ReadonlyMap<number, RowHold>
   hold: (id: number, hold: RowHold) => void
+  askedUntil?: number | undefined
   list: BoardList
   now: number
   notes: ReadonlyMap<number, string>
@@ -328,10 +329,13 @@ function recommendedHotkeys(
 
 function shownInPlace(
   asked: readonly BoardTask[],
-  { layout, holds }: Pick<ForYouView, 'layout' | 'holds'>,
+  { layout, holds, askedUntil }: Pick<ForYouView, 'layout' | 'holds' | 'askedUntil'>,
   atMost: number,
 ): readonly BoardTask[] {
-  const open = asked.filter((task) => isOpen(task) && heldRow(task, holds) === undefined)
+  const isThere = ({ askedAt = 0 }: BoardTask) => askedUntil === undefined || askedAt <= askedUntil
+  const open = asked.filter(
+    (task) => isOpen(task) && isThere(task) && heldRow(task, holds) === undefined,
+  )
   const shown = new Set(layout.expanded.has(FOR_YOU_GROUP) ? open : open.slice(0, atMost))
   return asked.filter((task) => shown.has(task) || heldRow(task, holds) !== undefined)
 }
@@ -341,12 +345,17 @@ export function freeHotkeys({
   layout,
   now,
   holds,
-}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds'>): readonly string[] {
+  askedUntil,
+}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds' | 'askedUntil'>): readonly string[] {
   const keyed = list.tasks
     .filter(isForPerson)
     .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
-  const shown = shownInPlace(list.tasks.filter(isForPerson), { layout, holds }, OPEN_SHOWN)
+  const shown = shownInPlace(
+    list.tasks.filter(isForPerson),
+    { layout, holds, askedUntil },
+    OPEN_SHOWN,
+  )
   const taken = keyed.filter(
     (task) =>
       shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),
@@ -1257,12 +1266,24 @@ function heldSign(
   const { result } = task
   if (isBusy) return signLines(elements, RECEIVED, result, most)
   if (task.isWithdrawn === true) return signLines(elements, withdrawnText(task), undefined, most)
-  if (isClosedByClaude(task)) {
-    return filled(elements, settledLines(elements, task, view).slice(0, most), most)
+  if (result?.isSent === true && !isClosedByClaude(task)) {
+    return signLines(elements, SENT_LEAD.trim(), result, most)
   }
-  return result?.isSent === true
-    ? signLines(elements, SENT_LEAD.trim(), result, most)
-    : filled(elements, settledLines(elements, task, view), most)
+  return filled(elements, settledLines(elements, task, view).slice(0, most), most)
+}
+
+function overflowLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  const { Box, Text } = elements
+  const held = heldRow(task, view.holds)
+  if (held === undefined || held.isBusy || task.isWithdrawn === true) return []
+  if (task.result?.isSent === true && !isClosedByClaude(task)) return []
+  const most = hintLines(elements, held.task, held.view).length
+  const rest = settledLines(elements, task, view).slice(most)
+  if (rest.length === 0) return []
+  return [
+    Text({ dimColor: true, children: `More of task ${String(task.id)}:` }),
+    Box({ flexDirection: 'column', paddingLeft: UNDER_INDENT, children: rest }),
+  ]
 }
 
 function holdingPress(view: ForYouView, shown: readonly BoardTask[]): ForYouPress {
@@ -1341,17 +1362,18 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
   return [
     drawHead(elements, asked, view.otherOpen ?? 0),
     ...shown.map(draw),
-    open.length > atMost
+    open.length > atMost || !isAllOpenShown
       ? Button({
           key: 'for-more',
           label: isAllOpenShown
             ? `first ${String(atMost)} for you`
-            : `+${String(open.length - atMost)} more for you`,
+            : `+${String(open.filter((task) => !shown.includes(task)).length)} more for you`,
           onPress: () => {
             view.layout.toggle(FOR_YOU_GROUP)
           },
         })
       : null,
+    ...shown.flatMap((task) => overflowLines(elements, task, view)),
     ...fresh.map(draw),
     ...toSend.filter((task) => !isHeld(task)).map(draw),
     ...withdrawn.map(draw),

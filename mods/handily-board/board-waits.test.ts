@@ -3716,7 +3716,8 @@ describe(SEND_CRITERION, () => {
         expect(joinedWords(forYouLines(lines))).toContain(
           '■ not sent: the prompt was held back: the session is paused; Claude sees it when you send your next message',
         )
-        const answered = lines.indexOf('    you answered · to send       [ undo ]')
+        expect(lines).toContain('    you answered · to send       [ undo ]')
+        const answered = lines.indexOf('More of task 2:')
         expect(lines.slice(answered + 1, answered + 3)).toEqual([
           '    "8443',
           '    Keep 8080 for the probe"',

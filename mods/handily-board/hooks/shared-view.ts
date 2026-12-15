@@ -22,7 +22,12 @@ export type Row = { board: SharedBoard; task: SharedTask }
 
 export const SENT_FOR_MS = 30_000
 
-export type SharedHold = Row & { at: number; isPressed: boolean }
+export type SharedHold = Row & {
+  at: number
+  drawnAt: number
+  isPressed: boolean
+  isSettled: boolean
+}
 
 export type Opened = { at: number; text: string }
 
@@ -89,8 +94,13 @@ function signOf(pane: SharedPane, row: Row, now: number): string | undefined {
   const held = holdsOf(pane, now).get(key)
   if (held === undefined) return undefined
   const isThere = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
-  if (held.isPressed) return isThere ? 'received' : 'sent'
-  return isThere ? undefined : 'closed'
+  if (isThere) return held.isPressed && !held.isSettled ? 'received' : undefined
+  return held.isPressed ? 'answered' : 'closed'
+}
+
+export function askedUntil(pane: SharedPane, now: number): number | undefined {
+  const drawn = [...holdsOf(pane, now).values()].map(({ drawnAt }) => drawnAt)
+  return drawn.length === 0 ? undefined : Math.min(...drawn)
 }
 
 function openRows(boards: readonly SharedBoard[]): Row[] {
@@ -125,13 +135,17 @@ function answerRows(
   const Button: PaneElements['Button'] = (props) =>
     elements.Button(isPressed ? { ...props, dimColor: true } : props)
   const send = (verb: RemoteVerb, text: string | null) => {
-    const isHeld = (one: string) => holdsOf(pane, now).get(one)?.isPressed === true
-    if (isPressed || isHeld(key)) return
+    const before = holdsOf(pane, now)
+    const old = before.get(key)
+    const isBusy = isPressed || (old?.isPressed === true && !old.isSettled)
     const rows = rowsInPlace(pane, now).map((row) => {
       const at = sharedKey(row.board, row.task)
-      return [at, { ...row, at: now, isPressed: at === key || isHeld(at) }] as const
+      const kept = before.get(at) ?? { drawnAt: now, isPressed: false, isSettled: false }
+      const pressed = at === key && !isBusy ? { isPressed: true, isSettled: false } : {}
+      return [at, { ...kept, ...row, at: now, ...pressed }] as const
     })
     pane.hold(new Map(rows))
+    if (isBusy) return
     pane.send(board, task, verb, text)
   }
   const indented = (button: RenderElement) =>

@@ -4253,6 +4253,7 @@ describe('the prompts since a task for the person was asked, and close with this
           '    [ Your answer ][Send]',
           '    [ write in prompt box ] [ reject ]',
           '    you answered · to send       [ undo ]',
+          'More of task 1:',
           `    "${PORT_SAID}"`,
           'Claude sees them with its next tool',
           'result.',
@@ -4280,12 +4281,13 @@ describe('the prompts since a task for the person was asked, and close with this
         await personAt($, seen, 10, ROTATED)
         const done = await mountTasks($, surface)
         await done.press({ key: 'for-said:2' })
-        expect((await paneLines(done)).slice(0, 9)).toEqual([
+        expect((await paneLines(done)).slice(0, 10)).toEqual([
           `✓ 2 do      ${ROTATE}`,
           '    ▸ 1 prompt since asked · last 12:20',
           '    [ close with this prompt ]',
           '    [ done ] [ reject ]',
           '    you: done · to send          [ undo ]',
+          'More of task 2:',
           '    you said: "done, I rotated it in the',
           '    vault and pasted the new id with',
           '    token=***"',
