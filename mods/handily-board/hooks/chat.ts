@@ -302,17 +302,8 @@ export type OneWordSaid =
   | { kind: 'open'; ids: readonly number[] }
   | { kind: 'whole'; choice: ShortChoice | undefined }
 
-function isWholePrompt(task: BoardTask, kept: readonly KeptPrompt[], said: string): boolean {
-  const bare = (text: string) => text.trim().replace(FINAL_PERIOD, '')
-  return kept.some((one) => isSince(one, task) && bare(one.text) === bare(said))
-}
-
-export function isOneWordOfMore(
-  task: BoardTask,
-  kept: readonly KeptPrompt[],
-  said: string,
-): boolean {
-  return !/\s/u.test(said.trim()) && !isWholePrompt(task, kept, said)
+function bareText(text: string): string {
+  return text.trim().replace(FINAL_PERIOD, '')
 }
 
 export function oneWordSaid(
@@ -322,10 +313,31 @@ export function oneWordSaid(
   said: string,
 ): OneWordSaid {
   const reply = isDecision(task) ? shortReply(said, [task]) : undefined
-  if (reply === undefined || !isWholePrompt(task, kept, said)) return { kind: 'sentence' }
+  const isWhole = kept.some((one) => isSince(one, task) && one.text.trim() === said.trim())
+  if (reply === undefined || !isWhole) return { kind: 'sentence' }
   const open = openDecisions(list)
   if (open.length >= 2) return { kind: 'open', ids: open.map((one) => one.id) }
   return { kind: 'whole', choice: choiceOf(task, reply, said) }
+}
+
+export type FreeWords = { kind: 'fragment' } | OneWordSaid
+
+export function freeWords(
+  list: BoardList,
+  task: BoardTask,
+  kept: readonly KeptPrompt[],
+  said: string,
+): FreeWords {
+  if (/\s/u.test(said.trim())) return { kind: 'sentence' }
+  const open = openDecisions(list)
+  if (open.length >= 2) return { kind: 'open', ids: open.map((one) => one.id) }
+  const since = kept.filter((one) => isSince(one, task))
+  const whole = since.find((one) => bareText(one.text) === bareText(said))
+  if (whole !== undefined) return oneWordSaid(list, task, kept, whole.text)
+  const isLine = since.some((one) =>
+    one.text.split('\n').some((line) => bareText(line) === bareText(said)),
+  )
+  return { kind: isLine ? 'sentence' : 'fragment' }
 }
 
 function choiceText(choice: ShortChoice): string {

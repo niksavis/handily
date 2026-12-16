@@ -30,7 +30,7 @@ import {
   type ShortChoice,
   acceptText,
   andText,
-  isOneWordOfMore,
+  freeWords,
   oneWordSaid,
   sharedOptionsText,
 } from './chat'
@@ -1424,7 +1424,7 @@ function wholeRefusal(
 ): string | undefined {
   if (asked.verb === 'answered' && task.kind === 'decide') {
     return choice !== undefined && 'option' in choice
-      ? `task_close refused: the words ${quoted(said)} choose option ${String(choice.option)} of task ${String(task.id)}. Close it with option ${String(choice.option)}.`
+      ? `task_close refused: the words ${quoted(said)} choose option ${String(choice.option)} of task ${String(task.id)}. Close it with option ${String(choice.option)}, and copy the whole prompt into said.`
       : undefined
   }
   if (asked.verb === 'answered') {
@@ -1454,11 +1454,10 @@ function saidRefusal(
   }
   const option = asked.verb === 'chose' ? asked.text : null
   const isFree = asked.verb === 'answered' && task.kind === 'decide'
-  if (isFree && isOneWordOfMore(task, kept, said)) {
-    return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}, or give the option that they name.`
-  }
-  const word = oneWordSaid(list, task, kept, said)
+  const word = (isFree ? freeWords : oneWordSaid)(list, task, kept, said)
   switch (word.kind) {
+    case 'fragment':
+      return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}, or give the option that they name.`
     case 'open':
       return `task_close refused: ${quoted(said)} alone names no task while tasks ${andText(word.ids)} are open for the person. Ask the person which task, and copy their words.`
     case 'whole':

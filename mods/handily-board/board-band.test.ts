@@ -1690,7 +1690,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'fix the tests please')
       for (const said of ['SQLite', '2']) {
         expect(await close(said)).toBe(
-          `task_close refused: the words "${said}" choose option 2 of task 1. Close it with option 2.`,
+          `task_close refused: the words "${said}" choose option 2 of task 1. Close it with option 2, and copy the whole prompt into said.`,
         )
       }
       expect(await close('yes')).toContain('choose option 1 of task 1')
@@ -1701,6 +1701,44 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'yes.')
       expect(await close('yes')).toContain('names no task while tasks 1 and 2 are open')
       expect(await modelTool($, {})).toContain('For you (0 of 2 closed)')
+    },
+  )
+
+  test(
+    'each refusal of a short answer leads to a close that works, and a left out period never chooses an option',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      for (const title of ['Delete the local branch plum?', 'Which cache store for now?']) {
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title,
+          options: ['go', 'not now'],
+          recommended: 1,
+        })
+        const id = title.startsWith('Delete') ? 1 : 2
+        const close = async (said: string, option?: number) =>
+          (
+            await closeTaskCall($, {
+              id,
+              how: 'person_did',
+              said,
+              ...(option === undefined ? {} : { option }),
+            })
+          ).deny
+        if (id === 1) {
+          await personSays($, 'yes.')
+          expect(await close('yes', 1)).toContain('do not hold option 1 "go"')
+          expect(await close('yes')).toContain('Close it with option 1, and copy the whole prompt')
+          expect(await close('yes.', 1)).toBeUndefined()
+        } else {
+          await personSays($, '2\nand run the tests')
+          expect(await close('2', 2)).toContain('give said and no option')
+          expect(await close('2')).toBeUndefined()
+        }
+      }
     },
   )
 
