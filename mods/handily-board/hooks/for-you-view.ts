@@ -6,8 +6,9 @@ import { maskedCredentials } from './credentials'
 import { approvalText, isClosedByClaude } from './for-you'
 import { approveText, taskMarkdown } from './tasks'
 import { seenManyText } from './replies'
-import { wrappedText } from './frame'
+import { isElement, wrappedText } from './frame'
 import { logTime } from './log'
+import { MOVED_SIGN, type RowGuard } from './moved'
 import type { PaneElements, RowLayout } from './pane'
 import { SIGNALS, type SignalLooks } from './signals'
 import { controlsEscaped, escaped, isForPerson, recommendedOption } from './tasks'
@@ -28,6 +29,7 @@ const BUTTON_GAP = 1
 const PLACEHOLDER_WIDE = 'Your answer'
 const PLACEHOLDER_NARROW = 'Answer'
 const NOT_SENT = 'not sent:'
+const SEE_BELOW = 'see below'
 const RECOMMENDED_MARK = '★'
 const RECOMMENDED_WORD = 'recommended'
 const APPROVES_LEAD = 'approves: '
@@ -56,10 +58,12 @@ const REJECT_LABEL = 'reject'
 export type ForYouPress = {
   done: (id: number) => void
   answer: (id: number, text: string) => void
+  accept: (id: number, text: string) => void
   typed: (id: number, text: string) => void
   write: (id: number) => void
   pick: (id: number, choice: number) => void
   reject: (id: number, reason: string) => void
+  rejectNow: (id: number) => void
   undo: (id: number) => void
   reopen: (id: number) => void
   keepOpen: (id: number) => void
@@ -74,10 +78,19 @@ export type ForYouPress = {
 
 export type RowHold = { task: BoardTask; view: ForYouView; isBusy: boolean }
 
+export type OwnFreeze = {
+  ids: ReadonlySet<number>
+  isExpanded: boolean
+  hasFold: boolean
+  hasBlock: boolean
+  free: readonly string[]
+}
+
 export type ForYouView = {
   holds: ReadonlyMap<number, RowHold>
   hold: (id: number, hold: RowHold) => void
-  ownOnly?: ReadonlySet<number> | undefined
+  guard: RowGuard
+  own?: OwnFreeze | undefined
   list: BoardList
   now: number
   notes: ReadonlyMap<number, string>
@@ -102,6 +115,10 @@ function saidKey(id: number): string {
 
 function openKey(id: number): string {
   return `for:${String(id)}`
+}
+
+function rowKey(id: number): string {
+  return `task:for:${String(id)}`
 }
 
 function isSettled(task: BoardTask): boolean {
@@ -327,12 +344,23 @@ function recommendedHotkeys(
   )
 }
 
+export function frozenOwn({
+  own,
+  layout,
+}: Pick<ForYouView, 'layout' | 'own'>): OwnFreeze | undefined {
+  return own?.isExpanded === layout.expanded.has(FOR_YOU_GROUP) ? own : undefined
+}
+
+type ShownView = Pick<ForYouView, 'layout' | 'holds' | 'own'>
+
 function shownInPlace(
   asked: readonly BoardTask[],
-  { layout, holds, ownOnly }: Pick<ForYouView, 'layout' | 'holds' | 'ownOnly'>,
+  view: ShownView,
   atMost: number,
 ): readonly BoardTask[] {
-  const isThere = ({ id }: BoardTask) => ownOnly === undefined || ownOnly.has(id)
+  const { layout, holds } = view
+  const frozen = frozenOwn(view)
+  const isThere = ({ id }: BoardTask) => frozen === undefined || frozen.ids.has(id)
   const open = asked.filter(
     (task) => isOpen(task) && isThere(task) && heldRow(task, holds) === undefined,
   )
@@ -340,9 +368,37 @@ function shownInPlace(
   return asked.filter((task) => shown.has(task) || heldRow(task, holds) !== undefined)
 }
 
-export function shownForYou(view: Pick<ForYouView, 'list' | 'layout' | 'holds' | 'ownOnly'>) {
-  const shown = shownInPlace(view.list.tasks.filter(isForPerson), view, OPEN_SHOWN)
-  return new Set(shown.map(({ id }) => id))
+function hasFoldDue(
+  asked: readonly BoardTask[],
+  shown: readonly BoardTask[],
+  holds: ForYouView['holds'],
+  atMost: number,
+): boolean {
+  const open = asked.filter((task) => isOpen(task) && heldRow(task, holds) === undefined)
+  return open.length > atMost || open.some((task) => !shown.includes(task))
+}
+
+export function freezeOwn(view: ForYouView, free: readonly string[]): OwnFreeze {
+  const asked = view.list.tasks.filter(isForPerson)
+  const atMost = view.shownAtMost ?? OPEN_SHOWN
+  const shown = shownInPlace(asked, view, atMost)
+  return {
+    ids: new Set(shown.map(({ id }) => id)),
+    isExpanded: view.layout.expanded.has(FOR_YOU_GROUP),
+    hasFold: hasFoldDue(asked, shown, view.holds, atMost),
+    hasBlock: asked.length > 0,
+    free,
+  }
+}
+
+export function holdOwnRows(view: ForYouView, busyId?: number): void {
+  const asked = view.list.tasks.filter(isForPerson)
+  const kept = { ...view, notes: new Map(view.notes) }
+  for (const task of shownInPlace(asked, view, view.shownAtMost ?? OPEN_SHOWN)) {
+    if (isOpen(task) && view.holds.get(task.id)?.isBusy !== true) {
+      view.hold(task.id, { task, view: kept, isBusy: task.id === busyId })
+    }
+  }
 }
 
 export function freeHotkeys({
@@ -350,13 +406,15 @@ export function freeHotkeys({
   layout,
   now,
   holds,
-  ownOnly,
-}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds' | 'ownOnly'>): readonly string[] {
+  own,
+}: Pick<ForYouView, 'list' | 'layout' | 'now' | 'holds' | 'own'>): readonly string[] {
+  const frozen = frozenOwn({ layout, own })
+  if (frozen !== undefined) return frozen.free
   const keyed = list.tasks
     .filter(isForPerson)
     .filter((task) => task.approves === undefined && task.approve === undefined)
     .filter((task) => (recommendedOption(task) ?? recommendedAnswer(task)) !== undefined)
-  const shown = shownInPlace(list.tasks.filter(isForPerson), { layout, holds, ownOnly }, OPEN_SHOWN)
+  const shown = shownInPlace(list.tasks.filter(isForPerson), { layout, holds, own }, OPEN_SHOWN)
   const taken = keyed.filter(
     (task) =>
       shown.includes(task) || (task.result !== undefined && now - task.result.at < HOTKEY_HELD_MS),
@@ -484,7 +542,7 @@ function recommendedAnswerLines(
     label: acceptLabel,
     ...hotkeyProp(hotkey),
     onPress: () => {
-      view.press.answer(task.id, recommended)
+      view.press.accept(task.id, recommended)
     },
   })
   const room = elements.bodyColumns - UNDER_INDENT
@@ -572,7 +630,7 @@ function rejectingLines(
         key: `for-reject-now:${id}`,
         label: 'Reject',
         onPress: () => {
-          view.press.reject(task.id, '')
+          view.press.rejectNow(task.id)
         },
       })
   return [confirm, cancel]
@@ -1180,14 +1238,14 @@ function drawTask(
             ...staleLines(inner, asked, shown),
             ...(ran.length > 0 ? ran : openActions(inner, asked, shown, hotkey)),
             ...(held === undefined
-              ? hints()
+              ? hintsOrMoved(elements, task, view, hints())
               : heldSign(elements, task, view, {
                   isBusy: held.isBusy,
                   most: hints().length,
                 })),
           ]
   return Box({
-    key: `task:for:${String(task.id)}`,
+    key: rowKey(task.id),
     flexDirection: 'column',
     children: [
       line,
@@ -1200,14 +1258,29 @@ function drawTask(
   })
 }
 
+function hintsOrMoved(
+  elements: PaneElements,
+  task: BoardTask,
+  view: ForYouView,
+  hints: readonly RenderElement[],
+): readonly RenderElement[] {
+  if (!view.guard.isRefused(rowKey(task.id))) return hints
+  const { color } = elements.signals.blocked
+  const room = Math.max(elements.bodyColumns - UNDER_INDENT, 1)
+  const sign = elements.Text({ color, children: fitted(MOVED_SIGN, room) })
+  return filled(elements, [sign], hints.length)
+}
+
 const RECEIVED = 'received'
 const IGNORED: ForYouPress = {
   done: () => undefined,
   answer: () => undefined,
+  accept: () => undefined,
   typed: () => undefined,
   write: () => undefined,
   pick: () => undefined,
   reject: () => undefined,
+  rejectNow: () => undefined,
   undo: () => undefined,
   reopen: () => undefined,
   keepOpen: () => undefined,
@@ -1270,7 +1343,26 @@ function heldSign(
   if (result?.isSent === true && !isClosedByClaude(task)) {
     return signLines(elements, SENT_LEAD.trim(), result, most)
   }
-  return filled(elements, settledLines(elements, task, view).slice(0, most), most)
+  const lines = settledRows(elements, task, view)
+  if (lines.length > most && hasNote(task, view)) {
+    const room = Math.max(elements.bodyColumns - UNDER_INDENT, 1)
+    const text = fitted(`${elements.signals.blocked.mark} ${NOT_SENT} ${SEE_BELOW}`, room)
+    return filled(elements, [elements.Text({ color: SIGNALS.blocked.color, children: text })], most)
+  }
+  return filled(elements, lines.slice(0, most), most)
+}
+
+function hasNote(task: BoardTask, view: ForYouView): boolean {
+  return task.result?.isSent === false && view.notes.has(task.id)
+}
+
+function singleRows(element: RenderElement): RenderElement[] {
+  if (element.type !== 'Box' || element.props?.flexDirection !== 'column') return [element]
+  return (element.children ?? []).filter(isElement).flatMap(singleRows)
+}
+
+function settledRows(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
+  return settledLines(elements, task, view).flatMap(singleRows)
 }
 
 function overflowLines(elements: PaneElements, task: BoardTask, view: ForYouView): RenderElement[] {
@@ -1279,7 +1371,8 @@ function overflowLines(elements: PaneElements, task: BoardTask, view: ForYouView
   if (held === undefined || held.isBusy || task.isWithdrawn === true) return []
   if (task.result?.isSent === true && !isClosedByClaude(task)) return []
   const most = hintLines(elements, held.task, held.view).length
-  const rest = settledLines(elements, task, view).slice(most)
+  const lines = settledRows(elements, task, view)
+  const rest = lines.length > most && hasNote(task, view) ? lines : lines.slice(most)
   if (rest.length === 0) return []
   return [
     Text({ dimColor: true, children: `More of task ${String(task.id)}:` }),
@@ -1288,15 +1381,20 @@ function overflowLines(elements: PaneElements, task: BoardTask, view: ForYouView
 }
 
 function holdingPress(view: ForYouView, shown: readonly BoardTask[]): ForYouPress {
-  const { press, holds } = view
-  const held = (id: number, run: () => void) => {
+  const { press, holds, guard } = view
+  const typed = (id: number, run: () => void) => {
     if (holds.get(id)?.isBusy === true) return
-    for (const task of shown) {
-      if (isOpen(task) && holds.get(task.id)?.isBusy !== true) {
-        view.hold(task.id, { task, view, isBusy: task.id === id })
-      }
-    }
+    guard.note(rowKey(id))
+    holdOwnRows(view, id)
     run()
+  }
+  const still = (id: number, run: () => void) => {
+    if (guard.take(rowKey(id))) run()
+  }
+  const held = (id: number, run: () => void) => {
+    still(id, () => {
+      typed(id, run)
+    })
   }
   return {
     ...press,
@@ -1306,22 +1404,32 @@ function holdingPress(view: ForYouView, shown: readonly BoardTask[]): ForYouPres
       })
     },
     answer: (id, text) => {
-      held(id, () => {
+      typed(id, () => {
         press.answer(id, text)
+      })
+    },
+    accept: (id, text) => {
+      held(id, () => {
+        press.accept(id, text)
       })
     },
     pick: (id, choice) => {
       const task = shown.find((one) => one.id === id)
       const isFill = task !== undefined && approvalText(task, choice) !== undefined
-      if (isFill) press.pick(id, choice)
-      else
-        held(id, () => {
-          press.pick(id, choice)
-        })
+      const run = () => {
+        press.pick(id, choice)
+      }
+      if (isFill) still(id, run)
+      else held(id, run)
     },
     reject: (id, reason) => {
-      held(id, () => {
+      typed(id, () => {
         press.reject(id, reason)
+      })
+    },
+    rejectNow: (id) => {
+      held(id, () => {
+        press.rejectNow(id)
       })
     },
     unneeded: (id) => {
@@ -1340,7 +1448,8 @@ function holdingPress(view: ForYouView, shown: readonly BoardTask[]): ForYouPres
 export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderElement[] {
   const { Text, Button } = elements
   const asked = drawn.list.tasks.filter(isForPerson)
-  if (asked.length === 0) return []
+  const frozen = frozenOwn(drawn)
+  if (asked.length === 0 || frozen?.hasBlock === false) return []
   const atMost = drawn.shownAtMost ?? OPEN_SHOWN
   const shown = shownInPlace(asked, drawn, atMost)
   const view = { ...drawn, press: holdingPress(drawn, shown) }
@@ -1358,12 +1467,14 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
   const isAllOpenShown = open.every((task) => shown.includes(task))
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shown, view)
+  const isFoldDue = hasFoldDue(asked, shown, view.holds, atMost)
+  const noFold = frozen?.hasFold === true ? Text({ children: ' ' }) : null
   const draw = (task: BoardTask) => drawTask(elements, task, idWidth, view, hotkeys.get(task.id))
   const sentCount = String(sent.length)
   return [
     drawHead(elements, asked, view.otherOpen ?? 0),
     ...shown.map(draw),
-    open.length > atMost || !isAllOpenShown
+    isFoldDue && frozen?.hasFold !== false
       ? Button({
           key: 'for-more',
           label: isAllOpenShown
@@ -1373,8 +1484,10 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
             view.layout.toggle(FOR_YOU_GROUP)
           },
         })
-      : null,
-    ...shown.flatMap((task) => overflowLines(elements, task, view)),
+      : noFold,
+    ...shown
+      .filter((task) => frozen === undefined || hasNote(task, view))
+      .flatMap((task) => overflowLines(elements, task, view)),
     ...fresh.map(draw),
     ...toSend.filter((task) => !isHeld(task)).map(draw),
     ...withdrawn.map(draw),

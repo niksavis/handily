@@ -9,6 +9,7 @@ import {
   type Plugin,
 } from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
+import { MOVED_FOR_MS } from './hooks/moved'
 import { statusLineSetting } from './hooks/attention'
 import { pressedPrompt } from './hooks/for-you'
 import type { TaskHost } from './hooks/commands'
@@ -3717,11 +3718,9 @@ describe(SEND_CRITERION, () => {
           '■ not sent: the prompt was held back: the session is paused; Claude sees it when you send your next message',
         )
         expect(lines).toContain('    you answered · to send       [ undo ]')
-        const answered = lines.indexOf('More of task 2:')
-        expect(lines.slice(answered + 1, answered + 3)).toEqual([
-          '    "8443',
-          '    Keep 8080 for the probe"',
-        ])
+        expect(lines).toContain('More of task 2:')
+        const answered = lines.indexOf('    "8443')
+        expect(lines[answered + 1]).toBe('    Keep 8080 for the probe"')
         expect(await modelTool($, {})).toContain('answer "8443\\nKeep 8080 for the probe"')
         await pane.unmount()
         await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
@@ -3749,7 +3748,7 @@ describe(WRAP_CRITERION, () => {
         `a long title, why and options wrap in full and every option keeps its button at ${String(columns)} columns on ${surface}`,
         withWorkitems,
         async ($, on) => {
-          world(on, { hasOwnPromptHook: true })
+          const seen = world(on, { hasOwnPromptHook: true })
           const entered = enteredPrompts(on)
           await start($)
           await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: ASKED_TITLE })
@@ -3773,6 +3772,7 @@ describe(WRAP_CRITERION, () => {
           for (const at of [1, 2, 3, 4]) {
             expect(await pane.find({ key: `for-pick:2:${String(at)}` })).toBeDefined()
           }
+          await seen.clock.advance(MOVED_FOR_MS)
           await pane.press({ key: 'for-pick:2:4' })
           const prompt = `Decision on task 2, "${ASKED_TITLE}": "${ASKED_OPTIONS[3] ?? ''}"`
           expect(entered.map((one) => one.text)).toEqual([`${PRESSED}${prompt}`])

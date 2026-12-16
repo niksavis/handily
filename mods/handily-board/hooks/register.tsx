@@ -295,6 +295,22 @@ import {
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
 import { CHANGE_FAILED, COPY_FAILED, copyParts, refusedParts } from './replies'
+import { taskSpans } from './fit'
+import {
+  MOVED_AT_MOST_MS,
+  MOVED_FOR_MS,
+  MOVED_TICK_MS,
+  REFUSED_FOR_MS,
+  type RowGuard,
+  type RowPlaces,
+  type RowSpans,
+  markRows,
+  movedLeft,
+  movedRows,
+  PRESSED_FOR_MS,
+  pressedInPlace,
+  newPlaces,
+} from './moved'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, focusHerdrTab, readPlaces } from './attach'
 import { type ClaudeSession, readClaude, readClaudeWhole, runningSessions } from './running'
@@ -318,6 +334,7 @@ import {
   withRemoteBack,
 } from './remote'
 import {
+  HELD_FOR_MS,
   SENT_FOR_MS,
   drawMachineForYou,
   type Opened,
@@ -1254,12 +1271,78 @@ async function openWaiting(
 }
 
 const DRAWN_WITHIN_MS = 2000
-const draws = { waiting: new Set<() => void>() }
+const draws = { waiting: new Map<() => void, string>() }
+
+function waitersOf(pane: string): (() => void)[] {
+  return [...draws.waiting].flatMap(([resolve, waitsFor]) => (waitsFor === pane ? [resolve] : []))
+}
 
 function noteDrawn(waiting: readonly (() => void)[]): void {
   for (const resolve of waiting) {
     draws.waiting.delete(resolve)
     resolve()
+  }
+}
+
+const NOT_PRESSED = refusedParts('Press not sent', 'the task just moved; press again')
+
+function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
+  const refuse = (key: string) => {
+    const end = markRows(places.refused, [key])
+    $.clock.after(REFUSED_FOR_MS, () => {
+      if (end()) $.ui.invalidate('ui.render')
+    })
+    showGlyphToast($, NOT_PRESSED)
+    $.ui.invalidate('ui.render')
+  }
+  const note = (key: string) => {
+    const span = places.spans?.get(key)
+    if (span === undefined) return
+    places.pressed.set(key, span)
+    $.clock.after(PRESSED_FOR_MS, () => {
+      if (places.pressed.get(key) === span) places.pressed.delete(key)
+    })
+  }
+  return {
+    isRefused: (key) => places.refused.has(key),
+    note,
+    take: (key) => {
+      const pressed = pressedInPlace(places, key)
+      if (pressed.length > 0) {
+        for (const at of pressed) places.pressed.delete(at)
+        holdMoved($, places, [key])
+      }
+      if (places.moved.has(key)) {
+        refuse(key)
+        return false
+      }
+      note(key)
+      return true
+    },
+  }
+}
+
+function holdMoved($: EngineInterface, places: RowPlaces, moved: readonly string[]): void {
+  if (moved.length === 0) return
+  const end = markRows(places.moved, moved)
+  endMoved($).then(end, end)
+}
+
+function notePlaces($: EngineInterface, places: RowPlaces, spans: RowSpans): void {
+  const moved = movedRows(places.spans, spans)
+  places.spans = spans
+  holdMoved($, places, moved)
+}
+
+async function endMoved($: EngineInterface): Promise<void> {
+  const start = await $.clock.now()
+  let last = start
+  let left = MOVED_FOR_MS
+  while (left > 0 && last - start < MOVED_AT_MOST_MS) {
+    await $.clock.sleep(MOVED_TICK_MS)
+    const now = await $.clock.now()
+    left = movedLeft(left, now - last)
+    last = now
   }
 }
 
@@ -1270,20 +1353,29 @@ async function holdShared(
 ): Promise<void> {
   for (const [key, hold] of holds) held.set(key, hold)
   $.ui.invalidate('ui.render')
-  $.clock.after(SENT_FOR_MS, () => {
-    $.ui.invalidate('ui.render')
-  })
+  for (const ms of [SENT_FOR_MS, HELD_FOR_MS]) {
+    $.clock.after(ms, () => {
+      $.ui.invalidate('ui.render')
+    })
+  }
   const at = await $.clock.now()
   for (const [key, hold] of held) {
     if (holds.has(key)) held.set(key, { ...hold, at })
-    else if (at - hold.at >= SENT_FOR_MS) held.delete(key)
+    else if (at - hold.at >= HELD_FOR_MS) held.delete(key)
   }
 }
 
-function endShared($: EngineInterface, key: string): void {
+function releaseShared(): void {
+  for (const held of [sharedView.held, sharedView.machineHeld]) {
+    const isOnItsWay = [...held.values()].some((hold) => hold.isPressed && !hold.isSettled)
+    if (!isOnItsWay) held.clear()
+  }
+}
+
+function endShared($: EngineInterface, key: string, isFailed: boolean): void {
   for (const held of [sharedView.held, sharedView.machineHeld]) {
     const hold = held.get(key)
-    if (hold !== undefined) held.set(key, { ...hold, isSettled: true })
+    if (hold !== undefined) held.set(key, { ...hold, isSettled: true, isFailed })
   }
   $.ui.invalidate('ui.render')
 }
@@ -1296,7 +1388,7 @@ async function sendRemote(
 ): Promise<void> {
   const key = sharedKey(board, task)
   const refused = (why: string) => {
-    endShared($, key)
+    endShared($, key, true)
     showGlyphToast($, refusedParts('Answer not sent', why))
   }
   if (answer.verb === 'answered' && (answer.text ?? '').trim() === '') {
@@ -1316,7 +1408,7 @@ async function sendRemote(
     }
     sharedView.sentAt.set(key, await $.clock.now())
     sharedView.at = undefined
-    $.ui.invalidate('ui.render')
+    endShared($, key, false)
   } catch (error) {
     $.ui.log(`handily-board: the answer was not sent: ${String(error)}`, { to: 'debug' })
     refused('the other session did not take it')
@@ -1339,12 +1431,14 @@ function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
   }
 }
 
-function sharedPaneOf($: EngineInterface, held = sharedView.held): SharedPane {
+function sharedPaneOf($: EngineInterface, places: RowPlaces, held = sharedView.held): SharedPane {
   return {
     boards: sharedView.boards,
     isCapped: sharedView.isCapped,
     sentAt: sharedView.sentAt,
-    ownShown: new Set(),
+    own: undefined,
+    holdOwn: () => undefined,
+    guard: guardOf($, places),
     held,
     hold: (holds) => {
       void holdShared($, held, holds)
@@ -2555,7 +2649,7 @@ type UiKeeps = {
   words: PersonWords
 }
 
-function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
+function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id): PaneUi {
   const { notes, holds, drafts, parts, redraw, log, words } = keeps
   return {
     open: async (pane, focus) => {
@@ -2608,13 +2702,13 @@ function uiOf($: EngineInterface, keeps: UiKeeps): PaneUi {
     drawn: () =>
       Promise.race([
         new Promise<void>((resolve) => {
-          draws.waiting.add(resolve)
+          draws.waiting.set(resolve, paneId)
         }),
         $.clock.sleep(DRAWN_WITHIN_MS),
       ]),
-    delivered: (id) => {
+    delivered: (id, isFailed) => {
       for (const [key, { board, task }] of sharedView.machineHeld) {
-        if (board.id === OWN_BOARD_ID && task.id === id) endShared($, key)
+        if (board.id === OWN_BOARD_ID && task.id === id) endShared($, key, isFailed)
       }
       const held = holds.get(id)
       if (held === undefined) return
@@ -3314,6 +3408,13 @@ export const register: Register = (on, options) => {
   const words = newPersonWords()
   const cue: PersonCue = { calls: 0, noteAt: undefined }
   const holds = new Map<number, RowHold>()
+  const panePlaces = new Map<string, RowPlaces>()
+  const placesOf = (pane: string, surface: RenderSurface, columns: number) => {
+    const key = `${pane}:${surface}:${String(columns)}`
+    const places = panePlaces.get(key) ?? newPlaces()
+    panePlaces.set(key, places)
+    return places
+  }
   const uiKeeps: UiKeeps = {
     notes,
     holds,
@@ -3628,7 +3729,11 @@ export const register: Register = (on, options) => {
         await keepShownFailures($, failures)
         await keepFoundPlans($, foundPlans)
       }
-      if (entered.drop === undefined && isPersonPrompt(e)) holds.clear()
+      if (entered.drop === undefined && isPersonPrompt(e)) {
+        holds.clear()
+        releaseShared()
+        for (const places of panePlaces.values()) places.pressed.clear()
+      }
       if (entered.drop === undefined && isPersonPrompt(e)) await clearSentFixes($, e.text)
       if (entered.drop === undefined && isPersonPrompt(e)) $.ui.invalidate('ui.render')
       return entered
@@ -4179,7 +4284,8 @@ export const register: Register = (on, options) => {
     if (placement === 'widget') return drawGlance(elements, hostOf($), work)
     void refreshShared($, work.now)
     readWaitingWhenDue($, work.now)
-    const waiting = [...draws.waiting]
+    const waiting = waitersOf(TASKS_PANE.id)
+    const places = placesOf(TASKS_PANE.id, e.surface, e.props.bodyColumns)
     const drawn = await drawPane(
       elements,
       hostOf($),
@@ -4187,8 +4293,9 @@ export const register: Register = (on, options) => {
       uiOf($, uiKeeps),
       work,
       findingsOf($),
-      sharedPaneOf($),
+      sharedPaneOf($, places),
     )
+    notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))
     noteDrawn(waiting)
     return drawn
   })
@@ -4275,10 +4382,12 @@ export const register: Register = (on, options) => {
     }
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
     readWaitingWhenDue($, now)
-    const shared = { ...sharedPaneOf($, sharedView.machineHeld), hotkeys: fixHotkeys }
+    const waitingDraws = waitersOf(SESSIONS_PANE.id)
+    const places = placesOf(SESSIONS_PANE.id, e.surface, bodyColumns)
+    const shared = { ...sharedPaneOf($, places, sharedView.machineHeld), hotkeys: fixHotkeys }
     const waiting = shared.waiting.sessions
     const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
-    const answerOwn = ownAnswer(host, uiOf($, uiKeeps), list, now)
+    const answerOwn = ownAnswer(host, uiOf($, uiKeeps, SESSIONS_PANE.id), list, now)
     const ownBoard: SharedBoard = {
       id: OWN_BOARD_ID,
       name: 'this',
@@ -4316,7 +4425,9 @@ export const register: Register = (on, options) => {
     const own = shownFailures(fixes.current, now)
     void refreshUsage($, now)
     const usage = usageText(usageView.read, now)
-    noteDrawn([...draws.waiting])
-    return drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
+    const drawn = drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
+    notePlaces($, places, taskSpans(drawn, bodyColumns))
+    noteDrawn(waitingDraws)
+    return drawn
   })
 }

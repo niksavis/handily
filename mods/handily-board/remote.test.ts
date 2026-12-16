@@ -18,6 +18,7 @@ import {
   world,
   type World,
 } from './fixtures/board-kit'
+import { MOVED_FOR_MS } from './hooks/moved'
 import { type RemoteAnswer, needsOwnWindow, parseRemote, remoteText } from './hooks/remote'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
@@ -212,6 +213,7 @@ describe('When the person answers a task of another session on the board, the an
         await seen.clock.settle()
         await first.unmount()
         const ui = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.advance(MOVED_FOR_MS)
         expect(joinedWords(await screen(ui, 60))).toContain('answer in the session steerly')
         const pick = (id: number) => ({
           key: `shared-pick:${OTHER_ID}:${String(id)}:${String(now)}:1`,
@@ -267,6 +269,7 @@ describe('When the person answers a task of another session on the board, the an
         await seen.clock.settle()
         await warm.unmount()
         const ui = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.advance(MOVED_FOR_MS)
         const rowOf = async (title: string) =>
           (await screen(ui, 60)).findIndex((line) => line.includes(title))
         const before = await rowOf(second.title)
@@ -287,7 +290,7 @@ describe('When the person answers a task of another session on the board, the an
     )
 
     test(
-      `after a press on a task of another session, a new own task waits behind the fold and takes no digit key, and an answer that does not arrive leaves its row in place, on ${surface}`,
+      `after a press on a task of another session, a new own task adds no line and takes no digit key for 30 seconds, and an answer that does not arrive leaves its row in place and says so, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const sent: string[] = []
@@ -320,6 +323,7 @@ describe('When the person answers a task of another session on the board, the an
         await seen.clock.settle()
         await warm.unmount()
         const ui = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.advance(MOVED_FOR_MS)
         const rowOf = async (title: string) =>
           (await screen(ui, 60)).findIndex((line) => line.includes(title))
         const before = await rowOf(second.title)
@@ -334,7 +338,9 @@ describe('When the person answers a task of another session on the board, the an
         const go = { kind: 'decide', title: 'Push the tag?', options: ['go', 'not now'] }
         await $.tool.call({ tool: TOOL_ASSIGN, ...go, recommended: 1 })
         expect(await ui.find({ key: 'for-pick:1:1' })).toBeUndefined()
-        expect((await screen(ui, 60)).join('\n')).toContain('+1 more for you')
+        expect(await rowOf(second.title)).toBe(before)
+        const tail = (await screen(ui, 60))[first1 - 1]
+        expect(tail).toContain('not sent')
         await ui.press(pick)
         await seen.clock.settle()
         expect(sent).toHaveLength(2)
@@ -386,6 +392,7 @@ describe('When the person answers a task of another session on the board, the an
           await $.tool.call({ tool: TOOL_ASSIGN, ...go, title })
         }
         expect(await ui.find({ key: 'for-pick:4:1' })).toBeUndefined()
+        await seen.clock.advance(MOVED_FOR_MS)
         await ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` })
         await seen.clock.settle()
         await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'It is done.' })

@@ -59,7 +59,7 @@ import {
   approvalText,
   sendAnswer,
 } from './for-you'
-import { drawForYou, freeHotkeys, shownForYou } from './for-you-view'
+import { type ForYouView, drawForYou, freeHotkeys, freezeOwn, holdOwnRows } from './for-you-view'
 import type { RemoteVerb } from './remote'
 import type { SharedTask } from './shared'
 import { type SharedPane, drawRunning, drawShared, otherOpenCount, ownInPlace } from './shared-view'
@@ -1077,19 +1077,24 @@ function forYouPress(
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
   const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
     act(async () => {
+      let isFailed = true
       try {
         if (isSentNow) await ui.drawn()
         const reply = await run()
         ui.noteRow(id, reply.rowNote)
+        isFailed = reply.rowNote !== undefined
         if (reply.rowNote === undefined) {
           await host.editExpanded((keys) => keys.filter((key) => key !== `reject:${String(id)}`))
         }
         if (isSentNow && reply.settled !== undefined) {
-          ui.noteRow(id, await sendAnswer(host, sender, reply.settled))
+          isFailed = true
+          const note = await sendAnswer(host, sender, reply.settled)
+          ui.noteRow(id, note)
+          isFailed = note !== undefined
         }
         return reply.toastParts
       } finally {
-        ui.delivered(id)
+        ui.delivered(id, isFailed)
       }
     })
   }
@@ -1105,13 +1110,15 @@ function forYouPress(
       return undefined
     })
   }
+  const answer = (id: number, text: string) => {
+    settle(id, () => personAnswer(host, id, text, now), true)
+  }
   return {
     done: (id: number) => {
       settle(id, () => personDone(host, id, now))
     },
-    answer: (id: number, text: string) => {
-      settle(id, () => personAnswer(host, id, text, now), true)
-    },
+    answer,
+    accept: answer,
     typed: (id: number, text: string) => {
       ui.drafts().set(id, text)
     },
@@ -1126,6 +1133,9 @@ function forYouPress(
     },
     reject: (id: number, reason: string) => {
       settle(id, () => personReject(host, id, reason, now))
+    },
+    rejectNow: (id: number) => {
+      settle(id, () => personReject(host, id, '', now))
     },
     undo: (id: number) => {
       settle(id, () => personUndo(host, id))
@@ -1219,13 +1229,15 @@ export async function drawPane(
   const layout = rowLayout(host, await host.expanded(), act, (key) => ui.focus(key))
   const chat = ui.chat()
   const fields = new Set<number>()
-  const forYouView = {
+  const own = ownInPlace(shared, work.now)
+  const forYouView: ForYouView = {
     list: all,
     now: work.now,
     notes: ui.notes(),
     holds: ui.holds(),
     hold: ui.hold,
-    ownOnly: ownInPlace(shared, work.now),
+    guard: shared.guard,
+    own,
     chat,
     isTurnRunning: all.tasks.some((task) => task.result?.isSent === false)
       ? await host.isTurnRunning()
@@ -1240,7 +1252,14 @@ export async function drawPane(
     layout,
     now: work.now,
     holds: ui.holds(),
-    ownOnly: ownInPlace(shared, work.now),
+    own,
+  })
+  const sharedWith = (view: ForYouView): SharedPane => ({
+    ...shared,
+    own: freezeOwn(view, free),
+    holdOwn: () => {
+      holdOwnRows(view)
+    },
   })
   const isFramedHere = isFramed(elements)
   const inner = isFramedHere ? framedElements(elements) : elements
@@ -1284,7 +1303,12 @@ export async function drawPane(
     ...session,
     ...plan,
     ...drawForYou(elements, { ...forYouView, shownAtMost: fit.forYouShown }),
-    ...drawShared(elements, { ...shared, ownShown: shownForYou(forYouView) }, work.now, free),
+    ...drawShared(
+      elements,
+      sharedWith({ ...forYouView, shownAtMost: fit.forYouShown }),
+      work.now,
+      free,
+    ),
     ...findings,
     ...tasksOf(fit),
     work.agents.length === 0 && !hasList ? Text({ dimColor: true, children: NO_AGENTS }) : null,

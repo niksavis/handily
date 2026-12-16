@@ -1,7 +1,8 @@
 import type { RenderElement, RenderSurface } from 'claude-code'
 import { elapsedText } from './activity'
-import { hotkeyLead, hotkeyProp, recommendedButton } from './for-you-view'
+import { type OwnFreeze, hotkeyLead, hotkeyProp, recommendedButton } from './for-you-view'
 import { wrappedText } from './frame'
+import type { RowGuard } from './moved'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
@@ -21,12 +22,15 @@ const BUTTON_CHROME = 4
 export type Row = { board: SharedBoard; task: SharedTask }
 
 export const SENT_FOR_MS = 30_000
+export const HELD_FOR_MS = 300_000
+const NOT_SENT = 'not sent'
 
 export type SharedHold = Row & {
   at: number
-  own: ReadonlySet<number>
+  own: OwnFreeze | undefined
   isPressed: boolean
   isSettled: boolean
+  isFailed: boolean
 }
 
 export type Opened = { at: number; text: string }
@@ -44,7 +48,9 @@ export type SharedPane = {
   boards: readonly SharedBoard[]
   isCapped: boolean
   sentAt: ReadonlyMap<string, number>
-  ownShown: ReadonlySet<number>
+  own: OwnFreeze | undefined
+  holdOwn: () => void
+  guard: RowGuard
   held: ReadonlyMap<string, SharedHold>
   hold: (holds: ReadonlyMap<string, SharedHold>) => void
   hotkeys: Map<string, string>
@@ -84,23 +90,38 @@ export function keepHotkeys(
 }
 
 function holdsOf(pane: SharedPane, now: number): ReadonlyMap<string, SharedHold> {
-  const last = Math.max(...[...pane.held.values()].map(({ at }) => at))
-  return now - last < SENT_FOR_MS ? pane.held : new Map()
+  return now - lastPress(pane) < HELD_FOR_MS ? pane.held : new Map()
 }
 
-function signOf(pane: SharedPane, row: Row, now: number): string | undefined {
+function lastPress(pane: SharedPane): number {
+  return Math.max(...[...pane.held.values()].map(({ at }) => at))
+}
+
+function rowKey({ board, task }: Row): string {
+  return `shared:${board.id}:${String(task.id)}`
+}
+
+type RowSign = { text: string; isInert: boolean }
+
+function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
+  const inert = (text: string) => ({ text, isInert: true })
   const key = sharedKey(row.board, row.task)
   const sent = pane.sentAt.get(key)
-  if (sent !== undefined && now - sent < SENT_FOR_MS) return 'sent'
+  if (sent !== undefined && now - sent < SENT_FOR_MS) return inert('sent')
   const held = holdsOf(pane, now).get(key)
-  if (held === undefined) return undefined
   const isThere = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
-  if (isThere) return held.isPressed && !held.isSettled ? 'received' : undefined
-  return held.isPressed ? 'answered' : 'closed'
+  if (held !== undefined && !isThere) {
+    if (held.isFailed) return inert(NOT_SENT)
+    return inert(held.isPressed ? 'answered' : 'closed')
+  }
+  if (held?.isPressed === true && !held.isSettled) return inert('received')
+  const isNotSent = held?.isFailed === true || pane.guard.isRefused(rowKey(row))
+  return isNotSent ? { text: NOT_SENT, isInert: false } : undefined
 }
 
-export function ownInPlace(pane: SharedPane, now: number): ReadonlySet<number> | undefined {
-  return [...holdsOf(pane, now).values()][0]?.own
+export function ownInPlace(pane: SharedPane, now: number): OwnFreeze | undefined {
+  if (now - lastPress(pane) >= SENT_FOR_MS) return undefined
+  return [...pane.held.values()][0]?.own
 }
 
 function openRows(boards: readonly SharedBoard[]): Row[] {
@@ -131,19 +152,25 @@ function answerRows(
 ): RenderElement[] {
   const { Box, Input, Text } = elements
   const key = sharedKey(board, task)
-  const isPressed = signOf(pane, { board, task }, now) !== undefined
+  const isPressed = signOf(pane, { board, task }, now)?.isInert === true
   const Button: PaneElements['Button'] = (props) =>
     elements.Button(isPressed ? { ...props, dimColor: true } : props)
   const send = (verb: RemoteVerb, text: string | null) => {
+    const at = rowKey({ board, task })
+    if (verb === 'answered') pane.guard.note(at)
+    else if (!pane.guard.take(at)) return
+    const own = ownInPlace(pane, now) ?? pane.own
     const before = holdsOf(pane, now)
     const old = before.get(key)
     const isBusy = isPressed || (old?.isPressed === true && !old.isSettled)
     const rows = rowsInPlace(pane, now).map((row) => {
       const at = sharedKey(row.board, row.task)
-      const kept = before.get(at) ?? { own: pane.ownShown, isPressed: false, isSettled: false }
-      const pressed = at === key && !isBusy ? { isPressed: true, isSettled: false } : {}
-      return [at, { ...kept, ...row, at: now, ...pressed }] as const
+      const kept = before.get(at) ?? { isPressed: false, isSettled: false, isFailed: false }
+      const pressed =
+        at === key && !isBusy ? { isPressed: true, isSettled: false, isFailed: false } : {}
+      return [at, { ...kept, ...row, at: now, own, ...pressed }] as const
     })
+    pane.holdOwn()
     pane.hold(new Map(rows))
     if (isBusy) return
     pane.send(board, task, verb, text)
@@ -203,11 +230,11 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   const name = escaped(board.name)
   const age = task.askedAt === null ? '' : `  ${elapsedText(Math.max(now - task.askedAt, 0))}`
   const sign = signOf(pane, row, now)
-  const tail = sign ?? `${task.kind}${age}`
+  const tail = sign?.text ?? `${task.kind}${age}`
   const under = (text: string, isDim: boolean) =>
     wrappedText(text, room).map((line) => Text({ dimColor: isDim, children: `${INDENT}${line}` }))
   return Box({
-    key: `shared:${board.id}:${String(task.id)}`,
+    key: rowKey(row),
     flexDirection: 'column',
     children: [
       Box({
@@ -297,6 +324,7 @@ export function drawWaiting(
           label: fitted(`${hotkeyLead(hotkey)}${label}`, Math.max(room - BUTTON_CHROME, 1)),
           ...hotkeyProp(hotkey),
           onPress: () => {
+            pane.guard.note(`waiting:${key}`)
             pane.waiting.open(session, key, elements.surface)
           },
         }),

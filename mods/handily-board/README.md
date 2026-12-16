@@ -562,7 +562,15 @@ For you  ◆ 3 open
   buttons draw dim and do nothing, and the tasks under it do not move. So a second press on the
   same place, or on the same digit key, never answers the next task. A task that Claude closes after
   your press also keeps its place until that prompt. Lines that do not fit in the height of the row
-  stand under the list, after `More of task 2:`.
+  stand under the list, after `More of task 2:`. When an answer is not sent and the reason does not
+  fit, the row says `not sent: see below`.
+- A task that is new in its place, or that moved, changed its height or got another digit key in the
+  last 700 ms, takes no press on a button or a digit key, because the press was aimed at what stood
+  there before. For 30 seconds after a press, another task that comes into the place or the digit key
+  of the pressed task also refuses its first press. Your next typed prompt ends these 30 seconds.
+  On a slow machine the 700 ms count from the moment when the session reacts in time again, for at
+  most 10 seconds. After a refused press the row says `moved, not sent, press again` for 10 seconds,
+  and a toast says the same. Text that you send from a field always goes out.
 - A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
   approval. One press sends your decision as your own prompt, such as
   `Decision on task 1, "Ship the build?": "go"`. When a turn runs, that prompt waits until the
@@ -950,9 +958,10 @@ That task names a release, so it has no button.
 
 - The newest task comes first, by the time that its session asked it.
 - You answer a task here with its button or its answer field. The answer goes to the session that
-  asked, and that session's board records it. The row then shows `received`, then `sent`. It keeps
-  its place until 30 seconds after your last press, so a second press never answers the next task.
-  Until then a new task of this session waits behind `+1 more for you`.
+  asked, and that session's board records it. The row then shows `received`, then `sent`, or
+  `not sent` when the answer did not arrive. It keeps its place until you type your next prompt, at
+  most 5 minutes after your last press. For 30 seconds after a press, a new task of this session
+  adds no row. The count at `For you` holds it.
 - The session that asked gets the answer as a message of the plugin. The message tells the session to
   take it as your answer and to go on. It also says that it approves no action.
 - A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or

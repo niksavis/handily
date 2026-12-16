@@ -9,6 +9,7 @@ import {
   type Plugin,
 } from 'claude-code/testing'
 import { NEEDS_YOU_AFTER_MS } from './hooks/agents'
+import { MOVED_FOR_MS } from './hooks/moved'
 import { displayWidth } from './hooks/width'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks, newPlan } from './hooks/plan'
@@ -3075,6 +3076,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(joinedWords(forYouLines(unframed(await screen(again, 41))))).toContain(
           'answered in chat? you said "Not now, wait\\u202e" · 18:14',
         )
+        await seen.clock.advance(MOVED_FOR_MS)
         await again.press({ key: 'for-chat-close:2' })
         await again.unmount()
         expect(await board($, 'list')).toContain('chose "not now"')
@@ -3146,6 +3148,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect(
           (await pane.find({ type: 'Text', text: 'Rotate the staging API key' }))?.props.bold,
         ).toBe(true)
+        await seen.clock.advance(MOVED_FOR_MS)
         await pane.press({ key: 'for-unneeded:3' })
         expect(joinedWords(forYouLines(unframed(await screen(pane, 41))))).toContain(
           'you: not needed · to send [ undo ]',
@@ -4280,6 +4283,7 @@ describe('the prompts since a task for the person was asked, and close with this
         })
         await personAt($, seen, 10, ROTATED)
         const done = await mountTasks($, surface)
+        await seen.clock.advance(MOVED_FOR_MS)
         await done.press({ key: 'for-said:2' })
         expect((await paneLines(done)).slice(0, 10)).toEqual([
           `✓ 2 do      ${ROTATE}`,
@@ -4477,6 +4481,8 @@ describe('the commands that the person runs as evidence for a do task (handily-e
           (await pane.find({ type: 'Text', text: 'ran in chat? you ran' }))?.props.dimColor,
         ).toBe(true)
         await pane.press({ key: 'for-ran-open:1' })
+        await pane.find({ key: 'for-ran-close:2' })
+        await seen.clock.advance(MOVED_FOR_MS)
         await pane.press({ key: 'for-ran-close:2' })
         expect(await forKeys(pane, 'for-ran')).toEqual(['for-ran-close:2', 'for-ran-open:2'])
         const words = joinedWords(await paneLines(pane))

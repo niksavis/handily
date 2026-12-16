@@ -76,6 +76,30 @@ export function treeRows(element: RenderElement, columns: number): number {
   return rows + edges
 }
 
+export type RowSpan = { top: number; rows: number; hotkeys: readonly string[] }
+
+function hotkeysOf(element: RenderElement): string[] {
+  const { hotkey } = propsOf(element)
+  const under = childrenOf(element).filter(isElement).flatMap(hotkeysOf)
+  return typeof hotkey === 'string' ? [hotkey, ...under] : under
+}
+
+const TASK_KEYS = ['task:for:', 'shared:', 'waiting:']
+
+export function taskSpans(tree: RenderElement, columns: number): Map<string, RowSpan> {
+  const spans = new Map<string, RowSpan>()
+  let top = 0
+  for (const child of childrenOf(tree).filter(isElement)) {
+    const { key } = propsOf(child)
+    const rows = treeRows(child, columns)
+    if (typeof key === 'string' && TASK_KEYS.some((lead) => key.startsWith(lead))) {
+      spans.set(key, { top, rows, hotkeys: hotkeysOf(child) })
+    }
+    top += rows
+  }
+  return spans
+}
+
 function fitSteps(): PaneFit[] {
   const logs = Array.from({ length: LOG_ROWS_AT_MOST - LOG_ROWS_AT_LEAST }, (_, index) => ({
     ...WHOLE,

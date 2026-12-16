@@ -1822,7 +1822,17 @@ facts, so the facts live in a file, and the pane is their view for a person.
     because the board can be slow to react. A hook that drops the prompt opens the task again.
     A pressed row keeps its place, its height and its digit key until the next typed prompt of the
     person, and its buttons do nothing (handily-mootyl). Before that, the next task moved under the
-    pointer, and a repeated press on a slow machine answered it.
+    pointer, and a repeated press on a slow machine answered it. A row can still move before the
+    first press, when Claude closes a task above it. The board therefore compares the top line of
+    each task row and its height with the draw before, for each pane, surface and width. A new
+    row, or a row with another top line, height or digit key, takes no press for 700 ms
+    (handily-6p5bcy). For 30 seconds after a press, another task that comes into the pressed place or
+    digit key refuses its first press. This one rule at the press carries the safety. The rows that
+    stay in place are only comfort, because each list of causes for a move was found incomplete.
+    The engine gives a press no time stamp, and at a CPU quota of 10 percent a click was handled
+    seconds after it was sent. So a tick that comes late starts the 700 ms again, for at most 10 s.
+    A pressed task of another session keeps its place until the next typed prompt, at most 5 minutes,
+    so that a board on which nobody types does not fill with answered rows.
 
 ##### The verdict of the 5-hour window
 
