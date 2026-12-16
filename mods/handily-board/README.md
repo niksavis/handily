@@ -559,11 +559,10 @@ For you  ◆ 3 open
   `received` and, when Claude has the answer, `sent` with the answer. An answer that is sent cannot
   be undone.
 - A pressed task keeps its place, its height and its digit key until you type your next prompt. Its
-  buttons draw dim and do nothing, and the tasks under it do not move. So a second press on the
-  same place, or on the same digit key, never answers the next task. A task that Claude closes after
-  your press also keeps its place until that prompt. Lines that do not fit in the height of the row
-  stand under the list, after `More of task 2:`. When an answer is not sent and the reason does not
-  fit, the row says `not sent: see below`.
+  buttons draw dim and do nothing, and the tasks under it do not move. A task that Claude closes
+  after your press also keeps its place until that prompt. Lines that do not fit in the height of the
+  row stand under the list, after `More of task 2:`. When an answer is not sent and the reason does
+  not fit, the row says `not sent: see below`.
 - A task that is new in its place, or that moved, changed its height or got another digit key in the
   last 700 ms, takes no press on a button or a digit key, because the press was aimed at what stood
   there before. For 30 seconds after a press, another task that comes into the place or the digit key

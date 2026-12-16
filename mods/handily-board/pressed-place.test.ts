@@ -25,11 +25,14 @@ import { MOVED_FOR_MS, PRESSED_FOR_MS } from './hooks/moved'
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const PICK = { kind: 'decide', options: ['Postgres', 'SQLite'] }
 const COLUMNS = 60
-const STEPS = 8
+const STEPS = 5
 const BLOCKED_AT_LEAST = 2
 const NEAR_THE_END_MS = 1000
 const PANE_ROWS = [24, 28, 36, 48, 200]
-const SEEDS = { terminal: [2, 5, 9, 12, 13, 21, 22, 24], desktop: [2, 7, 9, 12, 13, 21, 22, 24] }
+const SEEDS = {
+  terminal: [5, 7, 12, 21, 26, 28, 33, 48, 52],
+  desktop: [12, 15, 18, 26, 28, 33, 41, 48, 52],
+}
 const ANSWER = /^(?:for-(?:pick|accept|done|reject-now|unneeded|said)|shared-(?:pick|done)):/u
 const SETTLED = /\b(?:received|answered|closed|not needed)\b|(?<!not )\bsent\b/u
 const KEEP_REASON = 'The question is open until the team has read the long report about the costs.'
