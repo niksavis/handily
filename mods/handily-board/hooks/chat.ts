@@ -13,7 +13,7 @@ const LETTERS = /\p{L}+/gu
 const SPACES = /\s+/gu
 const ACCEPT_WORDS: ReadonlySet<string> = new Set(['go', 'yes', 'ok'])
 const OPTION_NUMBER = /^[1-9][0-9]*$/u
-const END_MARKS = /[.!]+$/u
+const END_MARK = /[.!]$/u
 const SHORT_WORD_END = ':'
 
 export type KeptPrompt = BoardPersonLine
@@ -261,7 +261,7 @@ type ShortReply = { kind: 'accept' } | { kind: 'number'; option: number } | { ki
 export type ShortChoice = { option: number } | { answer: string }
 
 function bareText(text: string): string {
-  return text.trim().replace(END_MARKS, '').trim().toLocaleLowerCase()
+  return text.trim().replace(END_MARK, '').trim().toLocaleLowerCase()
 }
 
 function shortWord(option: string): string | undefined {
@@ -279,21 +279,21 @@ function optionsNamed(bare: string, options: readonly string[]): number[] {
 
 function shortReply(text: string, tasks: readonly BoardTask[]): ShortReply | undefined {
   const bare = bareText(text)
+  if (OPTION_NUMBER.test(bare)) return { kind: 'number', option: Number(bare) }
   if (tasks.some((task) => optionsNamed(bare, task.options ?? []).length > 0)) {
     return { kind: 'label' }
   }
   if (ACCEPT_WORDS.has(bare)) return { kind: 'accept' }
-  if (OPTION_NUMBER.test(bare)) return { kind: 'number', option: Number(bare) }
   return undefined
 }
 
 function decideChoice(task: BoardTask, reply: ShortReply, text: string): ShortChoice | undefined {
   const options = task.options ?? []
-  const [option, ...others] = optionsNamed(bareText(text), options)
+  const named = optionsNamed(bareText(text), options)
+  const isNumber = reply.kind === 'number' && reply.option <= options.length
+  const [option, ...others] = new Set(isNumber ? [...named, reply.option] : named)
   if (option !== undefined) return others.length === 0 ? { option } : undefined
-  if (reply.kind === 'number') {
-    return reply.option <= options.length ? { option: reply.option } : undefined
-  }
+  if (reply.kind === 'number') return undefined
   const { recommended } = task
   return typeof recommended === 'number' ? { option: recommended } : undefined
 }

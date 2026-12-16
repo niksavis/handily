@@ -1623,7 +1623,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'yes, i approve' })
       ).deny
       expect(refusal).toBe(
-        'task_close refused: the words "yes, i approve" do not choose option 1 "go". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. Do not try again with other words: task 1 approves an action, so ask the person to press option 1 on the board, or to send this text: Decision on task 1, "Delete the local branch plum?": "go", for exactly this action: git branch -D plum If the task is no longer needed, close it with how not_needed. To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.',
+        'task_close refused: the words "yes, i approve" do not choose option 1 "go". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt. Do not try again with other words: task 1 approves an action, so ask the person to press option 1 on the board, or to send this text: Decision on task 1, "Delete the local branch plum?": "go", for exactly this action: git branch -D plum If the task is no longer needed, close it with how not_needed. To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.',
       )
       const claude = (
         await closeTaskCall($, { id: 1, how: 'claude_did', note: 'The person approved' })
@@ -1718,7 +1718,9 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'approved')
       const said = { id: 1, how: 'person_did', said: 'approved' }
       const { deny: refusal } = await closeTaskCall($, { ...said, option: 2 })
-      expect(refusal).toContain('call task_close again now with the same said and no option')
+      expect(refusal).toContain(
+        'call task_close again now with no option, and copy all the words of the answer into said',
+      )
       expect(refusal).not.toContain('Do not try again')
       const closed = await closeTaskCall($, said)
       expect(leadOf(closed.result)).toContain('the person answered "approved"')
@@ -1756,7 +1758,15 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
             : 'open'
         }
         const go = ['go: land exactly this key', 'no']
-        for (const text of ['I forgot', 'do not go', 'go away', 'not approved', 'go?']) {
+        for (const text of [
+          'I forgot',
+          'do not go',
+          'go away',
+          'not approved',
+          'go?',
+          'go...',
+          'go!!',
+        ]) {
           expect(await reply(text, go, 1)).toBe('words')
         }
         expect(await reply('hold on for now', go, 2)).toBe('words')
@@ -1771,6 +1781,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
           expect(await reply(text, go, 1)).toBe('chose')
         }
         expect(await reply('go', ['go: today', 'go: tomorrow'], 1)).toBe('words')
+        expect(await reply('1', ['2: keep', '1: drop'], 2)).toBe('words')
         expect(await reply('sqlite', ['Postgres', 'SQLite'], 2)).toBe('chose')
         expect((await forYouAt($, surface, 41)).join('\n')).toContain(
           [
@@ -1868,7 +1879,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         } else {
           await personSays($, '2\nand run the tests')
           expect(await close('2', 2)).toContain(
-            'call task_close again now with the same said and no option',
+            'call task_close again now with no option, and copy all the words of the answer into said',
           )
           expect(await close('2')).toBeUndefined()
         }
@@ -1998,7 +2009,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       })
       await personSays($, 'Take the second one')
       expect(await deny({ id: 3, how: 'person_did', option: 2, said: 'Take the second one' })).toBe(
-        'task_close refused: the words "Take the second one" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "Take the second one" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt. When there is no such prompt, call task_close again now with no option, and copy all the words of the answer into said. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
       await personSays($, 'sqlite!')
       const chosen = await closeTaskCall($, {
@@ -3726,7 +3737,7 @@ describe('a recommended option or answer that the person accepts with one click 
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'go.' })).deny,
       ).toBe(
-        'task_close refused: the words "go." do not choose option 1 "Postgres". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "go." do not choose option 1 "Postgres". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt. When there is no such prompt, call task_close again now with no option, and copy all the words of the answer into said. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
       const closed = await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'go.' })
       expect(leadOf(closed.result)).toBe(
@@ -3746,7 +3757,7 @@ describe('a recommended option or answer that the person accepts with one click 
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: '2' })).deny,
       ).toBe(
-        'task_close refused: the words "2" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "2" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt. When there is no such prompt, call task_close again now with no option, and copy all the words of the answer into said. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
       await personSays($, 'Take SQLite for now')
       const quote = { id: 1, how: 'person_did', option: 2, said: 'SQLite' }

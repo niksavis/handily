@@ -1421,12 +1421,12 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
-  const lead = `task_close refused: the words ${quoted(said)} do not choose option ${String(at)} ${quoted(option)}. An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt.`
+  const lead = `task_close refused: the words ${quoted(said)} do not choose option ${String(at)} ${quoted(option)}. An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt.`
   if (task.approve !== undefined || task.approves !== undefined) {
     return `${lead} ${personWay(task, at)} To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.`
   }
   const approval = isApprovalTask(task) ? ' and no action is approved' : ''
-  return `${lead} When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen${approval}. Do not keep the task open for this.`
+  return `${lead} When there is no such prompt, call task_close again now with no option, and copy all the words of the answer into said. That closes the task with these words as the answer. No option counts as chosen${approval}. Do not keep the task open for this.`
 }
 
 const FREE_WORDS_TEXT =

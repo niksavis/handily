@@ -923,7 +923,7 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   or submits reaches Claude as text. A probe with Claude Code 2.1.332 measured this, as record
   handily-eq3pqp says. So you type `!` yourself, and paste the line.
 - When your prompt is only `go`, `yes`, `ok`, the number of an option or an option label, in
-  any case and with an optional final period, it is one word for Claude. When exactly one open
+  any case and with an optional final `.` or `!`, it is one word for Claude. When exactly one open
   task for you is a decide or answer task, the line for Claude names the option or the answer
   that the word accepts, so Claude closes the task with `task_close`. `go`, `yes` and `ok`
   accept the recommendation, and an option label beats it. When two or more open tasks for you
@@ -937,13 +937,14 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   recommended answer.
 - Claude records an option as chosen only when your whole prompt is that option: its number, its
   full text, its short word, which is the text before the first colon, or `go`, `yes` or `ok` for
-  the recommended option. Case, outer spaces and a final `.` or `!` do not count. So `go` chooses
-  `go: land this key`, and `do not go` or `go?` chooses nothing. A short word that two options
-  share chooses nothing.
+  the recommended option. Case, outer spaces and one final `.` or `!` do not count. So `go` chooses
+  `go: land this key`, and `do not go`, `go?` or `go...` chooses nothing. A prompt that fits two
+  options chooses nothing.
 - Every other prompt, such as `Take SQLite for now`, closes the task with your words as the
   answer and no option as chosen. Claude can act on a clear choice, and asks again for an approval.
 - The text `Decision on task 1, "title": "option"` chooses the option when the number, the title and
-  the option are those of the open task.
+  the option are those of the open task. For a task that approves an action, the text also names
+  that action.
 - At the end of a turn in which Claude assigned tasks, one toast names them while the
   `this session` tab is not shown.
 - A subagent cannot assign a task. At most 20 tasks for you are open at a time. The tasks for
