@@ -1827,8 +1827,11 @@ facts, so the facts live in a file, and the pane is their view for a person.
     each task row and its height with the draw before, for each pane, surface and width. A new
     row, or a row with another top line, height or digit key, takes no press for 700 ms
     (handily-6p5bcy). For 30 seconds after a press, another task that comes into the pressed place or
-    digit key refuses its first press. This one rule at the press carries the safety. The rows that
-    stay in place are only comfort, because each list of causes for a move was found incomplete.
+    digit key refuses its first press. The board keeps a log of each press and each refusal with
+    its place, and an entry only ends after 30 seconds or at the next typed prompt. So a later press
+    or a refusal never makes the board forget an earlier place. This one rule at the press carries
+    the safety. The rows that stay in place are only comfort, because each list of causes for a move
+    was found incomplete.
     The engine gives a press no time stamp, and at a CPU quota of 10 percent a click was handled
     seconds after it was sent. So a tick that comes late starts the 700 ms again, for at most 10 s.
     A pressed task of another session keeps its place until the next typed prompt, at most 5 minutes,

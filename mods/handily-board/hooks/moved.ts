@@ -19,12 +19,14 @@ export type RowGuard = {
 
 type Marks = Map<string, symbol>
 
+export type PressEntry = { what: 'press' | 'refusal'; key: string; place: RowSpan }
+
 export type RowPlaces = {
   spans: RowSpans | undefined
   moved: Marks
   refused: Marks
   unseen: Set<string>
-  pressed: Map<string, RowSpan>
+  log: ReadonlySet<PressEntry>
 }
 
 export function newPlaces(): RowPlaces {
@@ -33,7 +35,7 @@ export function newPlaces(): RowPlaces {
     moved: new Map(),
     refused: new Map(),
     unseen: new Set(),
-    pressed: new Map(),
+    log: new Set(),
   }
 }
 
@@ -52,10 +54,16 @@ function isSamePlace(a: RowSpan, b: RowSpan): boolean {
   return isOver || a.hotkeys.some((hotkey) => b.hotkeys.includes(hotkey))
 }
 
-export function pressedInPlace({ spans, pressed }: RowPlaces, key: string): string[] {
-  const span = spans?.get(key)
-  if (span === undefined) return []
-  return [...pressed].flatMap(([at, place]) => (at !== key && isSamePlace(place, span) ? [at] : []))
+export function isPlaceTaken(log: Iterable<PressEntry>, key: string, span: RowSpan): boolean {
+  const entries = [...log]
+  const refusals = entries.filter((one) => one.what === 'refusal' && one.key === key)
+  return entries.some(
+    ({ what, key: pressed, place }) =>
+      what === 'press' &&
+      pressed !== key &&
+      isSamePlace(place, span) &&
+      !refusals.some((refusal) => isSamePlace(refusal.place, place)),
+  )
 }
 
 export function movedLeft(left: number, tookMs: number): number {

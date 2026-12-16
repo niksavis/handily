@@ -23,6 +23,7 @@ import {
   MOVED_SIGN,
   MOVED_SIGN_SHORT,
   MOVED_TICK_MS,
+  isPlaceTaken,
   REFUSED_FOR_MS,
   movedLeft,
   movedRows,
@@ -135,6 +136,32 @@ describe('How long a moved row takes no press', () => {
     expect(movedLeft(MOVED_FOR_MS, MOVED_TICK_MS)).toBe(MOVED_FOR_MS - MOVED_TICK_MS)
     expect(movedLeft(MOVED_TICK_MS, MOVED_TICK_MS)).toBe(0)
     expect(movedLeft(MOVED_TICK_MS, 900)).toBe(MOVED_FOR_MS)
+  })
+})
+
+describe('Which places a press log keeps for 30 seconds', () => {
+  const at = (top: number, hotkeys: string[] = []) => ({ top, rows: 4, hotkeys })
+  const press = (key: string, place = at(0)) => ({ what: 'press' as const, key, place })
+  const refusal = (key: string, place = at(0)) => ({ what: 'refusal' as const, key, place })
+
+  test('another task is refused once on the lines or the digit key of a press', () => {
+    expect(isPlaceTaken([press('a')], 'a', at(0))).toBe(false)
+    expect(isPlaceTaken([press('a')], 'b', at(3))).toBe(true)
+    expect(isPlaceTaken([press('a')], 'b', at(4))).toBe(false)
+    expect(isPlaceTaken([press('a', at(0, ['6']))], 'b', at(9, ['6']))).toBe(true)
+    expect(isPlaceTaken([press('a'), refusal('b')], 'b', at(0))).toBe(false)
+  })
+
+  test('a later press on the same task does not free its first place', () => {
+    expect(isPlaceTaken([press('a'), press('a', at(9))], 'b', at(0))).toBe(true)
+  })
+
+  test('a refusal of one task does not free the place for the next one', () => {
+    expect(isPlaceTaken([press('a'), refusal('b')], 'c', at(0))).toBe(true)
+  })
+
+  test('a refusal at another place does not count', () => {
+    expect(isPlaceTaken([press('a'), refusal('b', at(9))], 'b', at(0))).toBe(true)
   })
 })
 

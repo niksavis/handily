@@ -25,23 +25,21 @@ import { MOVED_FOR_MS, PRESSED_FOR_MS } from './hooks/moved'
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const PICK = { kind: 'decide', options: ['Postgres', 'SQLite'] }
 const COLUMNS = 60
-const ATTACKS = 2
-const STEPS_AT_MOST = 12
+const STEPS = 8
+const BLOCKED_AT_LEAST = 2
+const NEAR_THE_END_MS = 1000
 const PANE_ROWS = [24, 28, 36, 48, 200]
-const SEEDS = [1, 4, 7, 11, 12, 14]
+const SEEDS = { terminal: [2, 5, 9, 12, 13, 21, 22, 24], desktop: [2, 7, 9, 12, 13, 21, 22, 24] }
 const ANSWER = /^(?:for-(?:pick|accept|done|reject-now|unneeded|said)|shared-(?:pick|done)):/u
+const SETTLED = /\b(?:received|answered|closed|not needed)\b|(?<!not )\bsent\b/u
+const KEEP_REASON = 'The question is open until the team has read the long report about the costs.'
 
 type Engine = Parameters<typeof start>[0]
 type Surface = (typeof SURFACES)[number]
-type Placed = { key: string; hotkey: string | undefined; line: number }
-type Pressed = Placed & { at: number }
-
-function taskOf(key: string): string {
-  return key
-    .replace(/^(?:for|shared)-[a-z-]+:/u, '')
-    .replace(/^(\d+):.*$/u, '$1')
-    .replace(/:\d$/u, '')
-}
+type Ui = { find: (query: { type: string }) => Promise<unknown> }
+type Place = { top: number; rows: number; hotkeys: string[] }
+type TaskRow = Place & { key: string; buttons: string[]; text: string }
+type Press = Place & { key: string; at: number }
 
 function randomOf(seed: number): (below: number) => number {
   let state = seed * 7919 + 17
@@ -51,52 +49,43 @@ function randomOf(seed: number): (below: number) => number {
   }
 }
 
-function lineKeys(element: Drawn, width: number): Drawn[][] {
-  if (element.type === 'Button') return [[element]]
-  if (element.type !== 'Box') return screenOf(element, width).map(() => [])
-  const indent = Number(element.props.paddingLeft ?? 0) + Number(element.props.marginLeft ?? 0)
-  const children = element.children.map((child) => lineKeys(child, width - indent))
-  if (element.props.flexDirection === 'column') return children.flat()
-  return [children.flat(2)]
+function buttonsIn(element: Drawn): Drawn[] {
+  return element.type === 'Button' ? [element] : element.children.flatMap(buttonsIn)
 }
 
-async function buttonsOf(ui: {
-  find: (query: { type: string }) => Promise<unknown>
-}): Promise<Placed[]> {
+async function rootOf(ui: Ui): Promise<Drawn> {
   const root = drawnOf(await ui.find({ type: 'Box' }))
   if (root === null) throw new Error('the pane drew no Box')
-  return lineKeys(root, COLUMNS).flatMap((buttons, line) =>
-    buttons.map(({ props }) => ({
-      key: String(props.key),
-      hotkey: typeof props.hotkey === 'string' ? props.hotkey : undefined,
-      line,
-    })),
-  )
+  return root
 }
 
-function isSamePlace(a: Placed, b: Placed): boolean {
-  return a.line === b.line || (a.hotkey !== undefined && a.hotkey === b.hotkey)
+async function rowsOf(ui: Ui): Promise<TaskRow[]> {
+  let top = 0
+  return (await rootOf(ui)).children.flatMap((child) => {
+    const lines = screenOf(child, COLUMNS)
+    const place = { top, rows: lines.length }
+    top += lines.length
+    const found = buttonsIn(child)
+    const buttons = found.map(({ props }) => String(props.key)).filter((key) => ANSWER.test(key))
+    if (buttons.length === 0) return []
+    const hotkeys = found.flatMap(({ props }) =>
+      typeof props.hotkey === 'string' ? [props.hotkey] : [],
+    )
+    return [{ ...place, hotkeys, buttons, key: String(child.props.key), text: lines.join(' ') }]
+  })
 }
 
-function intruders(now: readonly Placed[], was: readonly Placed[]): Placed[] {
-  const answers = was.filter(({ key }) => ANSWER.test(key))
-  return now.filter(
-    (one) =>
-      ANSWER.test(one.key) &&
-      answers.some((old) => isSamePlace(old, one) && taskOf(old.key) !== taskOf(one.key)),
-  )
+function isOver(a: Place, b: Place): boolean {
+  return a.top < b.top + b.rows && b.top < a.top + a.rows
 }
 
-function isUnder(element: Drawn, key: string): boolean {
-  return element.props.key === key || element.children.some((child) => isUnder(child, key))
+function isSamePlace(a: Place, b: Place): boolean {
+  return isOver(a, b) || a.hotkeys.some((hotkey) => b.hotkeys.includes(hotkey))
 }
 
-type Ui = { find: (query: { type: string }) => Promise<unknown> }
-
-async function rowText(ui: Ui, key: string): Promise<string> {
-  const root = drawnOf(await ui.find({ type: 'Box' }))
-  const row = root?.children.find((child) => isUnder(child, key))
-  return row === undefined ? '' : screenOf(row, COLUMNS).join(' ')
+function isStill(now: TaskRow, before: readonly TaskRow[]): boolean {
+  const was = before.find(({ key }) => key === now.key)
+  return was?.top === now.top && was.rows === now.rows && was.hotkeys.join() === now.hotkeys.join()
 }
 
 async function boardOf($: Engine, on: On, surface: Surface, pane: string, bodyRows: number) {
@@ -151,63 +140,77 @@ async function boardOf($: Engine, on: On, surface: Surface, pane: string, bodyRo
 async function attacked($: Engine, on: On, surface: Surface, pane: string, seed: number) {
   const random = randomOf(seed)
   const one = <Item>(items: readonly Item[]) => items[random(items.length)]
-  const board = await boardOf($, on, surface, pane, one(PANE_ROWS) ?? 200)
-  const { seen, ui } = board
+  const { seen, ui, ...board } = await boardOf($, on, surface, pane, one(PANE_ROWS) ?? 200)
   const wrong: string[] = []
   const trace: string[] = []
+  let presses: Press[] = []
+  let refusals: Press[] = []
   let shared = [3, 4]
   let nextShared = 5
   let nextOwn = 5
-  let attacks = 0
-  let pressed: Pressed | undefined
-  const press = async ({ key }: Placed) => {
-    const before = board.answers()
-    await ui.press({ key })
+  let blockedCount = 0
+  const recent = () => presses.filter(({ at }) => seen.clock.now() - at < PRESSED_FOR_MS)
+  const isBlocked = (row: TaskRow) =>
+    recent().some(
+      (press) =>
+        press.key !== row.key &&
+        isSamePlace(press, row) &&
+        !refusals.some((refusal) => refusal.key === row.key && isSamePlace(refusal, press)),
+    )
+  const steady = async () => {
+    await rowsOf(ui)
+    await seen.clock.advance(MOVED_FOR_MS)
     await seen.clock.settle()
-    return board.answers() > before
   }
-  const attack = async (how: string, found: readonly Placed[]) => {
-    const target = one(found)
-    if (target === undefined) return false
-    attacks += 1
-    pressed = undefined
-    const fault = async () => {
-      if (await press(target)) return 'answered'
-      const row = await rowText(ui, target.key)
-      if (/(?<!not )\bsent\b/u.test(row)) return undefined
-      if (!row.includes('press again')) return 'refused with no reason in the row'
-      await seen.clock.advance(MOVED_FOR_MS)
-      await seen.clock.settle()
-      return (await press(target)) ? undefined : 'refused twice'
+  const hit = async (row: TaskRow, isMoved: boolean) => {
+    const isRefused = isMoved || isBlocked(row)
+    if (!isMoved && isRefused) blockedCount += 1
+    const fault = (what: string) => {
+      wrong.push(`${what}: ${row.key} at line ${String(row.top)} after ${trace.join(', ')}`)
     }
-    const said = await fault()
-    if (said !== undefined) wrong.push(`${said}, ${how} ${target.key} after ${trace.join(', ')}`)
-    return true
+    const before = board.answers()
+    await ui.press({ key: one(row.buttons) ?? '' })
+    await seen.clock.settle()
+    const isAnswered = board.answers() > before
+    const entry = { ...row, at: seen.clock.now() }
+    if (isRefused) refusals.push(entry)
+    else presses.push(entry)
+    trace.push(`${isRefused ? 'refused' : 'press'} ${row.key} at ${String(row.top)}`)
+    if (isRefused && isAnswered)
+      fault(isMoved ? 'answered a moved row' : 'answered a pressed place')
+    if (SETTLED.test(row.text)) return
+    if (!isRefused && !isAnswered) fault('refused with no cause')
+    const now = (await rowsOf(ui)).find(({ key }) => key === row.key)
+    if (isRefused && now?.text.includes('press again') !== true) fault('no reason in the row')
   }
   const ownId = () => 1 + random(nextOwn - 1)
+  const close = async (id: number) => {
+    await $.tool.call({ tool: TOOL_CLOSE, id, how: 'not_needed', note: 'It is done.' })
+  }
+  const assign = async () => {
+    await board.assign(nextOwn)
+    nextOwn += 1
+  }
   const changes = [
     async () => {
-      trace.push(`assign ${String(nextOwn)}`)
-      await board.assign(nextOwn)
-      nextOwn += 1
+      trace.push('assign')
+      await assign()
     },
     async () => {
       const id = ownId()
       trace.push(`close ${String(id)}`)
-      await $.tool.call({ tool: TOOL_CLOSE, id, how: 'not_needed', note: 'It is done.' })
+      await close(id)
     },
     async () => {
       const id = ownId()
-      trace.push(`close ${String(id)} and assign ${String(nextOwn)}`)
-      await $.tool.call({ tool: TOOL_CLOSE, id, how: 'not_needed', note: 'It is done.' })
-      await board.assign(nextOwn)
-      nextOwn += 1
+      trace.push(`close ${String(id)} and assign`)
+      await close(id)
+      await assign()
     },
     async () => {
       const id = ownId()
       trace.push(`keep ${String(id)}`)
-      const reason = 'The question is open until the team has read the long report about the costs.'
-      await $.tool.call({ tool: TOOL_KEEP, id, reason })
+      await $.tool.call({ tool: TOOL_KEEP, id, reason: KEEP_REASON })
     },
     async () => {
       shared = random(2) === 0 ? shared.slice(1) : [...shared, nextShared]
@@ -216,48 +219,54 @@ async function attacked($: Engine, on: On, surface: Surface, pane: string, seed:
       board.share(shared)
       await seen.clock.advance(6000)
       await seen.clock.settle()
+      await steady()
     },
     async () => {
-      const fold = one(
-        (await buttonsOf(ui)).filter(({ key }) => /^for-(?:more|answered)$/u.test(key)),
+      const folds = (await rootOf(ui)).children.filter(({ type, props }) =>
+        type === 'Button' ? /^for-(?:more|answered)$/u.test(String(props.key)) : false,
       )
-      if (fold === undefined) return
-      trace.push(fold.key)
-      await press(fold)
+      const key = one(folds)?.props.key
+      if (typeof key !== 'string') return
+      trace.push(key)
+      await ui.press({ key })
+      await seen.clock.settle()
     },
   ]
-  for (let step = 0; step < STEPS_AT_MOST && attacks < ATTACKS; step += 1) {
-    await buttonsOf(ui)
-    await seen.clock.advance(MOVED_FOR_MS)
-    await seen.clock.settle()
-    if (random(8) === 0) {
+  const attack = async () => {
+    const isNearTheEnd = recent().some(
+      ({ at }) => seen.clock.now() - at > PRESSED_FOR_MS - NEAR_THE_END_MS,
+    )
+    if (isNearTheEnd) return
+    const rows = await rowsOf(ui)
+    const blocked = rows.filter(isBlocked)
+    const sameDigit = blocked.filter((row) => !recent().some((press) => isOver(press, row)))
+    const again = rows.filter(({ key }) => presses.some((press) => press.key === key))
+    const target =
+      one(sameDigit) ?? one([blocked, blocked, blocked, again, rows][random(5)] ?? []) ?? one(rows)
+    if (target !== undefined) await hit(target, false)
+  }
+  for (let step = 0; step < STEPS; step += 1) {
+    await steady()
+    if (random(12) === 0) {
       trace.push('prompt')
       await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
-      pressed = undefined
-      continue
+      presses = []
+      refusals = []
+      await steady()
     }
-    const before = await buttonsOf(ui)
-    const target = one(before.filter(({ key }) => /^(?:for|shared)-pick:/u.test(key)))
-    if (pressed === undefined && target !== undefined) {
-      trace.push(`press ${target.key}`)
-      if (await press(target)) pressed = { ...target, at: seen.clock.now() }
-    }
-    const still = await buttonsOf(ui)
+    await attack()
+    await steady()
+    const before = await rowsOf(ui)
     await one(changes)?.()
-    const after = await buttonsOf(ui)
-    if (!trace.at(-1)?.startsWith('share') && random(2) === 0) {
-      if (await attack('at once', intruders(after, still))) continue
-    }
-    await seen.clock.advance(MOVED_FOR_MS)
-    await seen.clock.settle()
-    if (pressed === undefined || seen.clock.now() - pressed.at >= PRESSED_FOR_MS) {
-      pressed = undefined
-      continue
-    }
-    await attack('on the pressed place', intruders(await buttonsOf(ui), [pressed]))
+    const isShare = trace.at(-1)?.startsWith('share') === true
+    const moved = (await rowsOf(ui)).filter((row) => !isStill(row, before))
+    const target = one(moved)
+    if (!isShare && target !== undefined && random(3) === 0) await hit(target, true)
+    await steady()
+    await attack()
   }
   await ui.unmount()
-  return { attacks, wrong }
+  return { blockedCount, wrong }
 }
 
 for (const surface of SURFACES) {
@@ -269,31 +278,27 @@ for (const surface of SURFACES) {
         const { seen, ui, answers } = await boardOf($, on, surface, pane, 200)
         await seen.clock.advance(60_000)
         await seen.clock.settle()
-        const picks = (await buttonsOf(ui)).filter(({ key }) => /^(?:for|shared)-pick:/u.test(key))
-        const firsts = picks.filter(
-          (one, index) =>
-            picks.findIndex((other) => taskOf(other.key) === taskOf(one.key)) === index,
-        )
-        for (const [index, { key }] of firsts.entries()) {
-          await ui.press({ key })
+        const rows = await rowsOf(ui)
+        for (const [index, { buttons }] of rows.entries()) {
+          await ui.press({ key: buttons[0] ?? '' })
           await seen.clock.settle()
           expect(answers()).toBe(index + 1)
           await seen.clock.advance(1000)
         }
-        expect(firsts.length).toBeGreaterThan(4)
+        expect(rows.length).toBeGreaterThan(4)
         await ui.unmount()
       },
     )
 
     describe(`When tasks come, go and move in any order, on ${surface} in the pane ${pane}`, () => {
-      for (const seed of SEEDS) {
+      for (const seed of SEEDS[surface]) {
         test(
           `no press answers a task that just came to its place or to the place of the last press, order ${String(seed)} on ${surface} in ${pane}`,
           withWorkitems,
           async ($, on) => {
-            const { attacks, wrong } = await attacked($, on, surface, pane, seed)
+            const { blockedCount, wrong } = await attacked($, on, surface, pane, seed)
             expect(wrong).toEqual([])
-            expect(attacks).toBeGreaterThan(0)
+            expect(blockedCount).toBeGreaterThanOrEqual(BLOCKED_AT_LEAST)
           },
         )
       }

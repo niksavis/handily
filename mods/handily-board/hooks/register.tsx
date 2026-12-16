@@ -309,7 +309,8 @@ import {
   movedLeft,
   movedRows,
   PRESSED_FOR_MS,
-  pressedInPlace,
+  type PressEntry,
+  isPlaceTaken,
   newPlaces,
 } from './moved'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
@@ -1294,24 +1295,27 @@ function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
     $.ui.invalidate('ui.render')
     showGlyphToast($, NOT_PRESSED)
   }
-  const note = (key: string) => {
-    const span = places.spans?.get(key)
-    if (span === undefined) return
-    places.pressed.set(key, span)
+  const write = (what: PressEntry['what'], key: string) => {
+    const place = places.spans?.get(key)
+    if (place === undefined) return
+    const entry = { what, key, place }
+    places.log = new Set([...places.log, entry])
     $.clock.after(PRESSED_FOR_MS, () => {
-      if (places.pressed.get(key) === span) places.pressed.delete(key)
+      places.log = new Set([...places.log].filter((one) => one !== entry))
     })
+  }
+  const note = (key: string) => {
+    write('press', key)
   }
   return {
     isRefused: (key) => places.refused.has(key),
     note,
     take: (key) => {
-      const pressed = pressedInPlace(places, key)
-      if (pressed.length > 0) {
-        for (const at of pressed) places.pressed.delete(at)
-        holdMoved($, places, [key])
-      }
-      if (places.moved.has(key)) {
+      const span = places.spans?.get(key)
+      const isTaken = span !== undefined && isPlaceTaken(places.log, key, span)
+      if (isTaken) holdMoved($, places, [key])
+      if (isTaken || places.moved.has(key)) {
+        write('refusal', key)
         refuse(key)
         return false
       }
@@ -3742,7 +3746,7 @@ export const register: Register = (on, options) => {
       if (entered.drop === undefined && isPersonPrompt(e)) {
         holds.clear()
         releaseShared()
-        for (const places of panePlaces.values()) places.pressed.clear()
+        for (const places of panePlaces.values()) places.log = new Set()
       }
       if (entered.drop === undefined && isPersonPrompt(e)) await clearSentFixes($, e.text)
       if (entered.drop === undefined && isPersonPrompt(e)) $.ui.invalidate('ui.render')
