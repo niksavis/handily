@@ -191,5 +191,10 @@
   "worktree": {
     "bgIsolation": "none"
   },
-  "promptCacheTtl": "1h"
+  "promptCacheTtl": "1h",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  }
 }
