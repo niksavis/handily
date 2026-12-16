@@ -1872,7 +1872,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
     'the question answered in chat shows for the short word of an option and goes away after do not go',
     withWorkitems,
     async ($, on) => {
-      world(on)
+      const seen = world(on)
       await start($)
       await $.tool.call({
         tool: TOOL_ASSIGN,
@@ -1883,6 +1883,13 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personTurn($, 'go')
       expect((await forYouAt($, 'terminal', 41)).join(' ')).toContain('answered in chat?')
       await personTurn($, 'do not go')
+      expect((await forYouAt($, 'terminal', 41)).join(' ')).not.toContain('answered in chat?')
+      await seen.clock.advance(MINUTE)
+      await personTurn($, 'go')
+      expect((await forYouAt($, 'terminal', 41)).join(' ')).toContain('answered in chat?')
+      await closeTaskCall($, { id: 1, how: 'not_needed', note: 'The key is there' })
+      await board($, 'reopen 1')
+      await endTurn($)
       expect((await forYouAt($, 'terminal', 41)).join(' ')).not.toContain('answered in chat?')
     },
   )
@@ -1902,8 +1909,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
           approves,
         })
       }
-      const ask =
-        'Ask the person which option they mean, and to press it on the board. A short text in the chat never approves the action of such a task.'
+      const ask = 'Ask the person which option they mean, and to press it on the board.'
       const [note] = acceptNotes(await personSays($, 'not now'))
       expect(note).toBe(`This prompt could accept tasks 1 and 2: close none, now or later. ${ask}`)
       const call = { id: 1, how: 'person_did', option: 2, said: 'not now' }

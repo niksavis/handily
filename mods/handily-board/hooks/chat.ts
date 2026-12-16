@@ -178,7 +178,10 @@ function chatMarkOf(task: BoardTask, words: PersonWords): ChatMark | undefined {
       one.seq > since &&
       (replyChoice(task, one.text) !== undefined || mentionsOption(one.text, task.options ?? [])),
   )
-  if (prompt === undefined) return words.marks.get(task.id)
+  if (prompt === undefined) {
+    const mark = words.marks.get(task.id)
+    return mark !== undefined && isAfterClose(mark, task) ? mark : undefined
+  }
   const option = replyChoice(task, prompt.text)
   if (option === undefined) return undefined
   return { said: prompt.text.trim(), option, at: prompt.at, seq: prompt.seq }
@@ -314,8 +317,8 @@ export function openDecisionIds(list: BoardList): number[] {
   return openDecisions(list).map((task) => task.id)
 }
 
-function isAfterClose(prompt: KeptPrompt, task: BoardTask): boolean {
-  return task.closedAt === undefined || prompt.at > task.closedAt
+function isAfterClose({ at }: { at: number }, task: BoardTask): boolean {
+  return task.closedAt === undefined || at > task.closedAt
 }
 
 function isOnlyDecision(prompt: KeptPrompt, task: BoardTask): boolean {
@@ -377,7 +380,7 @@ export function asksForAction(task: BoardTask): boolean {
 export function askAgainText(tasks: readonly BoardTask[]): string {
   const plain = tasks.find((task) => !asksForAction(task))
   return plain === undefined
-    ? 'Ask the person which option they mean, and to press it on the board. A short text in the chat never approves the action of such a task.'
+    ? 'Ask the person which option they mean, and to press it on the board.'
     : `Ask the person which task they mean: they press the answer on the board, or type task ${String(plain.id)} and the answer in one prompt.`
 }
 
