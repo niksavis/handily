@@ -6,6 +6,37 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.76.2 - 2026-12-16
+
+A press on a task that just moved, or on the place of your last press, sends nothing and says so.
+
+### Fixed
+
+- **A press on a task that just moved answers nothing.** When Claude closed a task, the tasks under
+  it moved up, and a click on its way could answer the wrong task. For 700 ms after a move, or after
+  a change of the digit key, the board now sends nothing. The row says
+  `moved, not sent, press again`. On a machine under heavy load the row can say it some seconds
+  later, and a toast says it first. (handily-6p5bcy)
+- **A second press on the same place refuses another task.** For 30 seconds after a press,
+  another task that comes into that place or digit key refuses its first press and says so. Your
+  next typed prompt ends this. The tasks of this session also keep their rows and digit keys. A
+  pressed task of another session keeps its place until your next typed prompt, at most 5 minutes.
+  (handily-6p5bcy)
+- **A failed send keeps the height of its row and says `not sent`.** In a narrow pane the reason
+  made the row grow, and the machine pane said `answered`. (handily-6p5bcy)
+- **`+N more for you` works again after a press on a task of another session.** (handily-6p5bcy)
+
+### Known cases
+
+- **A press can still answer the wrong task in this order.** You press a task that just moved, and it
+  refuses. You press the task next to it, and that answer goes out. Then the list moves once more,
+  and the first task comes to the place of your last press. One more press there answers the first
+  task. 0.76.1 does the same. (handily-fwkt.8.39755)
+- **A press on a task that you already answered does not protect its place.** Another task that comes
+  there can take the next press. 0.76.1 does the same. (handily-fwkt.8.39755)
+- **A task that Claude closed can ask for another press.** The toast says `press again`, but the row
+  says `closed` and takes no answer. (handily-fwkt.8.39755)
+
 ## handily-board 0.76.1 - 2026-12-15
 
 A second press on the same place never answers the next task.
