@@ -6,6 +6,7 @@ export const MOVED_AT_MOST_MS = 10_000
 export const REFUSED_FOR_MS = 10_000
 export const PRESSED_FOR_MS = 30_000
 export const MOVED_SIGN = 'moved, not sent, press again'
+export const MOVED_SIGN_SHORT = 'moved, press again'
 
 export type RowSpans = ReadonlyMap<string, RowSpan>
 
@@ -21,11 +22,18 @@ export type RowPlaces = {
   spans: RowSpans | undefined
   moved: Marks
   refused: Marks
+  unseen: Set<string>
   pressed: Map<string, RowSpan>
 }
 
 export function newPlaces(): RowPlaces {
-  return { spans: undefined, moved: new Map(), refused: new Map(), pressed: new Map() }
+  return {
+    spans: undefined,
+    moved: new Map(),
+    refused: new Map(),
+    unseen: new Set(),
+    pressed: new Map(),
+  }
 }
 
 export function movedRows(before: RowSpans | undefined, after: RowSpans): string[] {

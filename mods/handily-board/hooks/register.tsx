@@ -1288,12 +1288,10 @@ const NOT_PRESSED = refusedParts('Press not sent', 'the task just moved; press a
 
 function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
   const refuse = (key: string) => {
-    const end = markRows(places.refused, [key])
-    $.clock.after(REFUSED_FOR_MS, () => {
-      if (end()) $.ui.invalidate('ui.render')
-    })
-    showGlyphToast($, NOT_PRESSED)
+    markRows(places.refused, [key])
+    places.unseen.add(key)
     $.ui.invalidate('ui.render')
+    showGlyphToast($, NOT_PRESSED)
   }
   const note = (key: string) => {
     const span = places.spans?.get(key)
@@ -1332,6 +1330,12 @@ function notePlaces($: EngineInterface, places: RowPlaces, spans: RowSpans): voi
   const moved = movedRows(places.spans, spans)
   places.spans = spans
   holdMoved($, places, moved)
+  if (places.unseen.size === 0) return
+  const end = markRows(places.refused, [...places.unseen])
+  places.unseen.clear()
+  $.clock.after(REFUSED_FOR_MS, () => {
+    if (end()) $.ui.invalidate('ui.render')
+  })
 }
 
 async function endMoved($: EngineInterface): Promise<void> {

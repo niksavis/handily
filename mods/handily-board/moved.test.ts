@@ -21,6 +21,7 @@ import {
 import {
   MOVED_FOR_MS,
   MOVED_SIGN,
+  MOVED_SIGN_SHORT,
   MOVED_TICK_MS,
   REFUSED_FOR_MS,
   movedLeft,
@@ -246,7 +247,7 @@ for (const surface of SURFACES) {
         await own.ui.press(own.sharedPick(4))
         await own.seen.clock.settle()
         expect(own.sent).toEqual([])
-        expect((await own.lines())[(await own.rowOf('Shared 4?')) - 1]).toContain('not sent')
+        expect((await own.lines())[(await own.rowOf('Shared 4?')) - 1]).toContain(MOVED_SIGN_SHORT)
         await own.seen.clock.advance(MOVED_FOR_MS)
         await own.ui.press(own.sharedPick(4))
         await own.seen.clock.settle()

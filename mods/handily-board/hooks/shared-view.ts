@@ -2,7 +2,7 @@ import type { RenderElement, RenderSurface } from 'claude-code'
 import { elapsedText } from './activity'
 import { type OwnFreeze, hotkeyLead, hotkeyProp, recommendedButton } from './for-you-view'
 import { wrappedText } from './frame'
-import type { RowGuard } from './moved'
+import { MOVED_SIGN_SHORT, type RowGuard } from './moved'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
@@ -115,8 +115,8 @@ function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
     return inert(held.isPressed ? 'answered' : 'closed')
   }
   if (held?.isPressed === true && !held.isSettled) return inert('received')
-  const isNotSent = held?.isFailed === true || pane.guard.isRefused(rowKey(row))
-  return isNotSent ? { text: NOT_SENT, isInert: false } : undefined
+  if (pane.guard.isRefused(rowKey(row))) return { text: MOVED_SIGN_SHORT, isInert: false }
+  return held?.isFailed === true ? { text: NOT_SENT, isInert: false } : undefined
 }
 
 export function ownInPlace(pane: SharedPane, now: number): OwnFreeze | undefined {

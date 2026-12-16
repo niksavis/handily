@@ -569,7 +569,8 @@ For you  ◆ 3 open
   there before. For 30 seconds after a press, another task that comes into the place or the digit key
   of the pressed task also refuses its first press. Your next typed prompt ends these 30 seconds.
   On a slow machine the 700 ms count from the moment when the session reacts in time again, for at
-  most 10 seconds. After a refused press the row says `moved, not sent, press again` for 10 seconds,
+  most 10 seconds. After a refused press the row says `moved, not sent, press again`. For a task of
+  another session it says `moved, press again`. The words stay for 10 seconds after they are drawn,
   and a toast says the same. Text that you send from a field always goes out.
 - A task with an option that starts with the word `go`, such as `go` and `not now`, asks for your
   approval. One press sends your decision as your own prompt, such as

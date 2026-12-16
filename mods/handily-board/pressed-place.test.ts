@@ -87,6 +87,18 @@ function intruders(now: readonly Placed[], was: readonly Placed[]): Placed[] {
   )
 }
 
+function isUnder(element: Drawn, key: string): boolean {
+  return element.props.key === key || element.children.some((child) => isUnder(child, key))
+}
+
+type Ui = { find: (query: { type: string }) => Promise<unknown> }
+
+async function rowText(ui: Ui, key: string): Promise<string> {
+  const root = drawnOf(await ui.find({ type: 'Box' }))
+  const row = root?.children.find((child) => isUnder(child, key))
+  return row === undefined ? '' : screenOf(row, COLUMNS).join(' ')
+}
+
 async function boardOf($: Engine, on: On, surface: Surface, pane: string, bodyRows: number) {
   const sent: string[] = []
   on('session.id', () => ({ value: OWN_SESSION_ID }))
@@ -158,8 +170,18 @@ async function attacked($: Engine, on: On, surface: Surface, pane: string, seed:
     const target = one(found)
     if (target === undefined) return false
     attacks += 1
-    if (await press(target)) wrong.push(`${how} ${target.key} after ${trace.join(', ')}`)
     pressed = undefined
+    const fault = async () => {
+      if (await press(target)) return 'answered'
+      const row = await rowText(ui, target.key)
+      if (/(?<!not )\bsent\b/u.test(row)) return undefined
+      if (!row.includes('press again')) return 'refused with no reason in the row'
+      await seen.clock.advance(MOVED_FOR_MS)
+      await seen.clock.settle()
+      return (await press(target)) ? undefined : 'refused twice'
+    }
+    const said = await fault()
+    if (said !== undefined) wrong.push(`${said}, ${how} ${target.key} after ${trace.join(', ')}`)
     return true
   }
   const ownId = () => 1 + random(nextOwn - 1)
@@ -240,6 +262,29 @@ async function attacked($: Engine, on: On, surface: Surface, pane: string, seed:
 
 for (const surface of SURFACES) {
   for (const pane of [PANE, MACHINE]) {
+    test(
+      `on a quiet list the first press on each task answers it, on ${surface} in ${pane}`,
+      withWorkitems,
+      async ($, on) => {
+        const { seen, ui, answers } = await boardOf($, on, surface, pane, 200)
+        await seen.clock.advance(60_000)
+        await seen.clock.settle()
+        const picks = (await buttonsOf(ui)).filter(({ key }) => /^(?:for|shared)-pick:/u.test(key))
+        const firsts = picks.filter(
+          (one, index) =>
+            picks.findIndex((other) => taskOf(other.key) === taskOf(one.key)) === index,
+        )
+        for (const [index, { key }] of firsts.entries()) {
+          await ui.press({ key })
+          await seen.clock.settle()
+          expect(answers()).toBe(index + 1)
+          await seen.clock.advance(1000)
+        }
+        expect(firsts.length).toBeGreaterThan(4)
+        await ui.unmount()
+      },
+    )
+
     describe(`When tasks come, go and move in any order, on ${surface} in the pane ${pane}`, () => {
       for (const seed of SEEDS) {
         test(
