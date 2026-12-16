@@ -84,10 +84,10 @@ describe('When two sessions each have one open task for the person, each board s
         const at = lines.findIndex((line) => line.startsWith(HEAD))
         expect(lines.slice(at, at + 5)).toEqual([
           `${HEAD}  ◆ 1 open`,
-          '◆ steerly  decide  2m',
+          '◆ session steerly asks  decide  2m',
           '  Release steerly 0.2.0?',
           '  options: release | wait',
-          '  answer in the session steerly',
+          '  [ 6: open steerly ]',
         ])
       },
     )

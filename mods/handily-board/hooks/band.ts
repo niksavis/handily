@@ -74,6 +74,8 @@ const ELSEWHERE_KEY = 'band-elsewhere'
 const ELSEWHERE_WORDS = 'for you in other sessions'
 const ELSEWHERE_SHORT = 'in other sessions'
 const WAITS_WORD = 'waits'
+const ASKS_WORD = 'asks'
+const ASK_TITLE_LEAST = 8
 const FOLD_KEY = 'band-agents-more'
 
 export function bandSetting(options: PluginOptions): BandSetting {
@@ -128,7 +130,7 @@ export function bandView(
 export type Elsewhere = {
   count: number
   isCapped: boolean
-  oldest: { name: string; text: string } | null
+  oldest: { name: string; text: string; verb: string } | null
 }
 
 export function countText(count: number, isCapped: boolean): string {
@@ -141,19 +143,25 @@ export function elsewhereOf(
   isCapped = false,
 ): Elsewhere | undefined {
   const asked = boards.flatMap((one) =>
-    one.tasks.map((task) => ({ at: task.askedAt, name: one.name, text: task.title })),
+    one.tasks.map((task) => ({
+      at: task.askedAt,
+      name: one.name,
+      text: task.title,
+      verb: ASKS_WORD,
+    })),
   )
   const waits = waiting.map((one) => ({
     at: one.since,
     name: one.name,
-    text: `${WAITS_WORD}: ${one.text}`,
+    text: one.text,
+    verb: WAITS_WORD,
   }))
   const all = [...asked, ...waits]
   if (all.length === 0) return undefined
   const oldest = all.reduce((first, one) =>
     (one.at ?? Number.POSITIVE_INFINITY) < (first.at ?? Number.POSITIVE_INFINITY) ? one : first,
   )
-  return { count: all.length, isCapped, oldest: { name: oldest.name, text: oldest.text } }
+  return { count: all.length, isCapped, oldest }
 }
 
 export function isTimed(view: BandView, agents: number, isWaitingNow = false): boolean {
@@ -818,27 +826,36 @@ function mixedFoldLabel(hidden: readonly AgentRow[], items: number, columns: num
   return kept.join(PART_LEAD)
 }
 
+function elsewhereParts(
+  { count, isCapped, oldest }: Elsewhere,
+  { mark, color }: BandElements['signals']['waitsForYou'],
+  room: number,
+): Part[] {
+  const all = `${mark} ${countText(count, isCapped)} `
+  const who = oldest === null ? '' : `${mark} session ${escaped(oldest.name)} ${oldest.verb}`
+  const left = room - displayWidth(who)
+  if (oldest === null || left < 0) {
+    const isWide = displayWidth(`${all}${ELSEWHERE_WORDS}`) <= room
+    return [{ text: `${all}${isWide ? ELSEWHERE_WORDS : ELSEWHERE_SHORT}`, color }]
+  }
+  const more = count > 1 ? `${PART_LEAD}+${countText(count - 1, isCapped)}` : ''
+  const long = more === '' ? '' : `${more} more`
+  const tail = [long, more].find((text) => displayWidth(text) <= left) ?? ''
+  const titleRoom = left - displayWidth(tail) - 2
+  const title = titleRoom < ASK_TITLE_LEAST ? '' : `: ${fitted(escaped(oldest.text), titleRoom)}`
+  return [{ text: who, color }, { text: title }, { text: tail, dimColor: true }].filter(
+    (part) => part.text !== '',
+  )
+}
+
 function drawElsewhere(
   elements: BandElements,
   elsewhere: Elsewhere,
   columns: number,
   actions: BandActions,
 ): RenderElement {
-  const { mark, color } = elements.signals.waitsForYou
   const room = Math.max(columns - buttonWidth(BOARD_LABEL) - GAP, 0)
-  const count = countText(elsewhere.count, elsewhere.isCapped)
-  const full = `${mark} ${count} ${ELSEWHERE_WORDS}`
-  const short = `${mark} ${count} ${ELSEWHERE_SHORT}`
-  const head: Part = { text: displayWidth(full) <= room ? full : short, color }
-  const { oldest } = elsewhere
-  const named: Part[] =
-    oldest === null || columns < PERSON_TITLE_FROM
-      ? []
-      : [
-          { text: PART_LEAD, dimColor: true },
-          { text: `${escaped(oldest.name)}: ${escaped(oldest.text)}` },
-        ]
-  const left = fittedDetail([head, ...named], room)
+  const left = elsewhereParts(elsewhere, elements.signals.waitsForYou, room)
   const button = elements.Button({
     key: `${ELSEWHERE_KEY}-board`,
     label: BOARD_LABEL,

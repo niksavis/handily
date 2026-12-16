@@ -2,6 +2,7 @@ import type { RenderElement, RenderSurface } from 'claude-code'
 import { elapsedText } from './activity'
 import { type OwnFreeze, hotkeyLead, hotkeyProp, recommendedButton } from './for-you-view'
 import { wrappedText } from './frame'
+import { type Jump, isPressAgain, jumpText } from './jump'
 import { MOVED_SIGN_SHORT, type RowGuard } from './moved'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
@@ -56,6 +57,8 @@ export type SharedPane = {
   hotkeys: Map<string, string>
   waiting: WaitingPane
   send: (board: SharedBoard, task: SharedTask, verb: RemoteVerb, text: string | null) => void
+  jumps: ReadonlyMap<string, Jump>
+  jump: (board: SharedBoard, task: SharedTask) => void
 }
 
 export function sharedKey(board: SharedBoard, task: SharedTask): string {
@@ -66,7 +69,7 @@ function hotkeyed(pane: SharedPane, rows: readonly Row[]): string[] {
   return [
     ...pane.waiting.sessions.filter((one) => one.isAttachable).map(waitingKey),
     ...rows
-      .filter(({ task }) => task.takesAnswer && task.recommended !== null)
+      .filter(({ task }) => !task.takesAnswer || task.recommended !== null)
       .map(({ board, task }) => sharedKey(board, task)),
   ]
 }
@@ -97,7 +100,7 @@ function lastPress(pane: SharedPane): number {
   return Math.max(...[...pane.held.values()].map(({ at }) => at))
 }
 
-function rowKey({ board, task }: Row): string {
+export function rowKey({ board, task }: Row): string {
   return `shared:${board.id}:${String(task.id)}`
 }
 
@@ -143,6 +146,72 @@ function rowsInPlace(pane: SharedPane, now: number): Row[] {
   )
 }
 
+export const OWN_BOARD_ID = 'this-session'
+
+function sessionName(board: SharedBoard): string {
+  return board.id === OWN_BOARD_ID ? 'this session' : escaped(board.name)
+}
+
+type Pressed = Pick<SharedHold, 'isPressed' | 'isSettled' | 'isFailed'>
+
+const UNPRESSED: Pressed = { isPressed: false, isSettled: false, isFailed: false }
+
+function holdRows(pane: SharedPane, now: number, pressed: ReadonlyMap<string, Pressed>): void {
+  const own = ownInPlace(pane, now) ?? pane.own
+  const before = holdsOf(pane, now)
+  const rows = rowsInPlace(pane, now).map((row) => {
+    const at = sharedKey(row.board, row.task)
+    const kept = before.get(at) ?? UNPRESSED
+    return [at, { ...kept, ...row, at: now, own, ...pressed.get(at) }] as const
+  })
+  pane.holdOwn()
+  pane.hold(new Map(rows))
+}
+
+function jumpRows(
+  elements: PaneElements,
+  row: Row,
+  pane: SharedPane,
+  now: number,
+): RenderElement[] {
+  const { Box, Button, Text } = elements
+  const { board, task } = row
+  const name = sessionName(board)
+  const key = sharedKey(board, task)
+  const room = Math.max(elements.bodyColumns - INDENT.length, 1)
+  const isOpen = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
+  const isAskedAgain = !isOpen && openRows(pane.boards).some((one) => rowKey(one) === rowKey(row))
+  const jump = isAskedAgain ? undefined : pane.jumps.get(rowKey(row))
+  const isShown = jump !== undefined && now - jump.at < SENT_FOR_MS
+  const result = isShown
+    ? wrappedText(jumpText(name, jump), room).map((line) => Text({ children: `${INDENT}${line}` }))
+    : []
+  if (!isOpen || (isShown && !isPressAgain(jump))) return result
+  const hotkey = pane.hotkeys.get(key)
+  const [word = ''] = (task.approval?.option ?? '').split(':')
+  const fills = task.approval === null ? '' : `, fill ${escaped(word.trim())}`
+  const label = `${hotkeyLead(hotkey)}open ${name}${fills}`
+  return [
+    ...result,
+    Box({
+      flexDirection: 'row',
+      children: [
+        Text({ children: INDENT }),
+        Button({
+          key: `shared-jump:${key}`,
+          label: fitted(label, Math.max(room - BUTTON_CHROME, 1)),
+          ...hotkeyProp(hotkey),
+          onPress: () => {
+            if (!pane.guard.take(rowKey(row))) return
+            holdRows(pane, now, new Map())
+            pane.jump(board, task)
+          },
+        }),
+      ],
+    }),
+  ]
+}
+
 function answerRows(
   elements: PaneElements,
   { board, task }: Row,
@@ -159,26 +228,16 @@ function answerRows(
     const at = rowKey({ board, task })
     if (verb === 'answered') pane.guard.note(at)
     else if (!pane.guard.take(at)) return
-    const own = ownInPlace(pane, now) ?? pane.own
-    const before = holdsOf(pane, now)
-    const old = before.get(key)
+    const old = holdsOf(pane, now).get(key)
     const isBusy = isPressed || (old?.isPressed === true && !old.isSettled)
-    const rows = rowsInPlace(pane, now).map((row) => {
-      const at = sharedKey(row.board, row.task)
-      const kept = before.get(at) ?? { isPressed: false, isSettled: false, isFailed: false }
-      const pressed =
-        at === key && !isBusy ? { isPressed: true, isSettled: false, isFailed: false } : {}
-      return [at, { ...kept, ...row, at: now, own, ...pressed }] as const
-    })
-    pane.holdOwn()
-    pane.hold(new Map(rows))
+    holdRows(pane, now, new Map(isBusy ? [] : [[key, { ...UNPRESSED, isPressed: true }]]))
     if (isBusy) return
     pane.send(board, task, verb, text)
   }
   const indented = (button: RenderElement) =>
     Box({ flexDirection: 'row', children: [Text({ children: INDENT }), button] })
   const here = (text: string) => [Text({ dimColor: true, children: `${INDENT}${text}` })]
-  if (!task.takesAnswer) return here(`answer in the session ${name}`)
+  if (!task.takesAnswer) return jumpRows(elements, { board, task }, pane, now)
   switch (task.kind) {
     case 'do':
       return [
@@ -233,25 +292,33 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
   const tail = sign?.text ?? `${task.kind}${age}`
   const under = (text: string, isDim: boolean) =>
     wrappedText(text, room).map((line) => Text({ dimColor: isDim, children: `${INDENT}${line}` }))
+  const isOwn = board.id === OWN_BOARD_ID
+  const head = wrappedText(`${isOwn ? '' : 'session '}${sessionName(board)} asks`, room)
+  const isTailBeside = displayWidth(`${head.at(-1) ?? ''}  ${tail}`) <= room
   return Box({
     key: rowKey(row),
     flexDirection: 'column',
     children: [
-      Box({
-        flexDirection: 'row',
-        children: [
-          Text({ color, children: `${mark} ` }),
-          Text({
-            bold: true,
-            children: fitted(name, Math.max(room - tail.length - 2, 1)),
-          }),
-          Text({ dimColor: true, children: `  ${tail}` }),
-        ],
-      }),
+      ...head.map((line, index) =>
+        Box({
+          flexDirection: 'row',
+          children: [
+            Text({ color, children: index === 0 ? `${mark} ` : INDENT }),
+            Text({ bold: true, children: line }),
+            ...(isTailBeside && index === head.length - 1
+              ? [Text({ dimColor: true, children: `  ${tail}` })]
+              : []),
+          ],
+        }),
+      ),
+      ...(isTailBeside ? [] : under(tail, true)),
       ...under(escaped(task.title), false),
       ...(task.options.length === 0 || task.takesAnswer
         ? []
         : under(`options: ${task.options.map(escaped).join(' | ')}`, true)),
+      ...(task.takesAnswer || task.approval === null
+        ? []
+        : under(`fills: ${escaped(task.approval.text)}`, true)),
       ...answerRows(elements, row, pane, name, now),
     ],
   })

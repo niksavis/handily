@@ -66,11 +66,11 @@ for (const surface of SURFACES) {
         const lines = (await screen(ui, 41)).map((line) => line.trimEnd())
         expect(lines.slice(0, 9)).toEqual([
           'For you  ◆ 2 open',
-          '◆ this  decide  0s',
+          '◆ this session asks  decide  0s',
           '  Which colour for the band?',
           '  [ blue ]',
           '  [ 6: ★ green ]',
-          '◆ docs  decide  7m',
+          '◆ session docs asks  decide  7m',
           '  Which port does staging use?',
           '  [ 7: ★ 8443 ]',
           '  [ 8080 ]',
@@ -80,7 +80,7 @@ for (const surface of SURFACES) {
     )
 
     test(
-      `a task that only its own session may answer shows with no key and no button, on ${surface}`,
+      `a task that only its own session may answer shows one button that only opens it, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const seen = world(on)
@@ -92,10 +92,10 @@ for (const surface of SURFACES) {
         const lines = (await screen(ui, 41)).map((line) => line.trimEnd())
         expect(lines.slice(0, 5)).toEqual([
           'For you  ◆ 1 open',
-          '◆ docs  decide  6m',
+          '◆ session docs asks  decide  6m',
           '  Release api 1.4.0?',
           '  options: 8443 | 8080',
-          '  answer in the session docs',
+          '  [ 6: open docs ]',
         ])
         await ui.unmount()
       },

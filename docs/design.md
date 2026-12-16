@@ -2547,10 +2547,31 @@ about 0.2 s, and a consumed message is not shown to the model.
   a permission, an approval, a goal, a rule or a setting. It refuses an answer text with such a
   word too. The decisions file has `via: "remote"`.
 - **One check.** Only the board that asked decides. It writes `takes_answer` in its board file, so
-  another board shows no button for such a task. A task with no such field is read-only.
+  another board shows only the button `open` for such a task. A task with no such field is the same.
 - **Digit keys (handily-wluv57).** The file also has `recommended`, the number of the recommended
   option. The free keys of `6` to `9` press it. An answer to another session has no undo, so a task
   keeps its key, and the key of an own task that you just answered stays unused for 30 seconds.
+
+#### Open the asking session and fill its prompt box (handily-fwkt.8.39503)
+
+The Orchestrator decided on 2026-12-16. One press opens the session and fills the text. The person
+presses Enter there. No press approves by itself.
+
+- **Who owns the text.** The asking board writes the approval text as `approval` of the task in its
+  board file. The other board shows it in full before the press.
+- **Message.** `handily.fill` version 1 carries the task number, the time of the question, the text
+  that was drawn and a press id. The asking board compares all of them with its own list
+  (`fillFor` in `hooks/remote.ts`). It fills its own stored text, never the text of the message.
+- **Trust.** Any program of the same user can forge the message. The worst result is that the prompt
+  box holds an approval text that this session wrote itself. Only Enter of the person sends it.
+- **Reply.** The asking board writes `fill` with the press id and the end in its board file. The
+  pressing board reads it every 0.5 seconds for at most 10 seconds.
+- **Draft.** The box must be empty. The fill uses the mode `append`, so a draft that the person
+  types in the same moment is not lost. The board reads the box again before it says `filled`.
+- **File.** `$.fs.stat` gives no file mode. So the board reads it with `ls -ld` and writes the text
+  only to a file that no other user can read or write. `approvingText` gives no text when
+  `maskedCredentials` finds a secret. `board_read` never shows the text to a model.
+- **Name.** The row reads `session dev asks`. The name wraps and is never cut.
 
 #### Waiting sessions in the same block (handily-d5pcrw)
 

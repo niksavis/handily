@@ -150,6 +150,19 @@ async function herdrTabs(host: PlaceHost): Promise<ReadonlyMap<string, string>> 
   )
 }
 
+export async function terminalOf(host: PlaceHost, pid: number): Promise<string | undefined> {
+  try {
+    const found = await host.run(['ps', '-o', 'tty=', '-p', String(pid)], {
+      timeoutMs: RUN_TIMEOUT_MS,
+    })
+    const tty = found.stdout.trim()
+    return /^[a-z]+[\w/]*$/iu.test(tty) ? tty : undefined
+  } catch (error) {
+    host.debug(`handily-board: the terminal of a session was not read: ${String(error)}`)
+    return undefined
+  }
+}
+
 export async function readPlaces(
   host: PlaceHost,
   claude: readonly ClaudeSession[],
@@ -172,15 +185,8 @@ export async function readPlaces(
       places[id] = `open in the Herdr tab ${tab}`
       continue
     }
-    try {
-      const found = await host.run(['ps', '-o', 'tty=', '-p', String(pid)], {
-        timeoutMs: RUN_TIMEOUT_MS,
-      })
-      const tty = found.stdout.trim()
-      if (/^[a-z]+[\w/]*$/iu.test(tty)) places[id] = `open in the terminal ${tty}`
-    } catch (error) {
-      host.debug(`handily-board: the terminal of a session was not read: ${String(error)}`)
-    }
+    const tty = await terminalOf(host, pid)
+    if (tty !== undefined) places[id] = `open in the terminal ${tty}`
   }
   return places
 }

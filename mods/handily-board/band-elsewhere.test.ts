@@ -136,15 +136,16 @@ for (const surface of SURFACES) {
         seedTwo(seen)
         const wide = await bandLines($, seen, surface, 75)
         expect(wide.lines).toEqual([
-          '◆ 2 for you in other sessions · steerly: Release steerly 0.2.0? [ board ]'.replace(
-            ' [ board ]',
-            '   [ board ]',
-          ),
+          '◆ session steerly asks: Release steerly 0.2.0? · +1 more          [ board ]',
         ])
         const narrow = await bandLines($, seen, surface, 40)
-        expect(narrow.lines).toEqual(['◆ 2 for you in other sessions  [ board ]'])
-        const narrower = await bandLines($, seen, surface, 36)
-        expect(narrower.lines).toEqual(['◆ 2 in other sessions      [ board ]'])
+        expect(narrow.lines).toEqual(['◆ session steerly asks · +1    [ board ]'])
+        const narrower = await bandLines($, seen, surface, 34)
+        expect(narrower.lines).toEqual(['◆ session steerly asks   [ board ]'])
+        const least = await bandLines($, seen, surface, 32)
+        expect(least.lines).toEqual(['◆ session steerly asks [ board ]'])
+        const count = await bandLines($, seen, surface, 31)
+        expect(count.lines).toEqual(['◆ 2 in other sessions [ board ]'])
       },
     )
 
@@ -181,7 +182,7 @@ for (const surface of SURFACES) {
         seedTwo(seen)
         const { lines } = await bandLines($, seen, surface)
         expect(lines[0]).toMatch(
-          /^◆ 2 for you in other sessions · steerly: Release steerly 0\.2\.0\? +\[ board \]$/u,
+          /^◆ session steerly asks: Release steerly 0\.2\.0\? · \+1 more +\[ board \]$/u,
         )
         expect(lines[1]).toMatch(/^○ 1 Read the design .*\[ board \]$/u)
       },
@@ -298,7 +299,7 @@ for (const surface of SURFACES) {
         seedLanes(seen, 60)
         const { lines } = await bandLines($, seen, surface)
         expect(lines[0]).toMatch(
-          /^◆ 50\+ for you in other sessions · lane-49: Task of lane 49 +\[ board \]$/u,
+          /^◆ session lane-49 asks: Task of lane 49 · \+49\+ more +\[ board \]$/u,
         )
         expect(await tabHead($, seen, surface)).toBe('For you in other sessions  ◆ 50+ open')
       },
@@ -312,9 +313,7 @@ for (const surface of SURFACES) {
         await start($)
         seedLanes(seen, 3)
         const { lines } = await bandLines($, seen, surface)
-        expect(lines[0]).toMatch(
-          /^◆ 3 for you in other sessions · lane-2: Task of lane 2 +\[ board \]$/u,
-        )
+        expect(lines[0]).toMatch(/^◆ session lane-2 asks: Task of lane 2 · \+2 more +\[ board \]$/u)
         expect(await tabHead($, seen, surface)).toBe('For you in other sessions  ◆ 3 open')
       },
     )
@@ -343,7 +342,7 @@ describe('the band row reads 200 board files', () => {
       const { lines } = await bandLines($, seen, 'terminal')
       const tookMs = Date.now() - startedAt
       expect(lines[0]).toMatch(
-        /^◆ 50\+ for you in other sessions · lane-49: Task of lane 49 +\[ board \]$/u,
+        /^◆ session lane-49 asks: Task of lane 49 · \+49\+ more +\[ board \]$/u,
       )
       expect(tookMs).toBeLessThan(2_000)
     },

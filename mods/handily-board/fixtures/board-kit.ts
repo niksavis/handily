@@ -163,6 +163,7 @@ export type World = {
   herdrAgents: readonly unknown[]
   attach: ((argv: readonly string[]) => Promise<number>) | undefined
   processes: string
+  fileMode: string
   killed: string[]
 }
 
@@ -265,6 +266,7 @@ export function world(on: On, options: WorldOptions = {}): World {
     herdrAgents: [],
     attach: undefined,
     processes: '',
+    fileMode: '-rw-------',
     killed: [],
   }
   snapshotWorld(on, state, options.snapshot ?? {})
@@ -290,6 +292,7 @@ export function world(on: On, options: WorldOptions = {}): World {
     if (program === 'ps') {
       return done(e.argv.includes('tty=') ? 'pts/7\n' : state.processes)
     }
+    if (program === 'ls') return done(`${state.fileMode} 1 me me 10 Jan 1 00:00 board.json\n`)
     if (program === 'kill') {
       state.killed.push(e.argv.slice(1).join(' '))
       return done('')

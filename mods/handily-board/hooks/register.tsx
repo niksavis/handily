@@ -49,6 +49,7 @@ import {
   type SharedTask,
   shareKeep,
   shareTasks,
+  withoutApprovals,
 } from './shared'
 import { type StepTokens, withCost, withTokens } from './spend'
 import {
@@ -315,7 +316,8 @@ import {
   newPlaces,
 } from './moved'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
-import { answerHere, focusHerdrTab, readPlaces } from './attach'
+import { answerHere, focusHerdrTab, readPlaces, terminalOf } from './attach'
+import { type FillBox, type Jump, jumpTo, takeFill } from './jump'
 import { type ClaudeSession, readClaude, readClaudeWhole, runningSessions } from './running'
 import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
 import {
@@ -329,7 +331,10 @@ import {
   REMOTE_PLUGIN,
   type RemoteAnswer,
   canApprove,
+  type FillAsk,
+  type FillEnd,
   isRemoteText,
+  parseFillAsk,
   parseRemote,
   remotePrompt,
   remoteText,
@@ -341,6 +346,8 @@ import {
   SENT_FOR_MS,
   drawMachineForYou,
   type Opened,
+  OWN_BOARD_ID,
+  rowKey,
   type SharedHold,
   type SharedPane,
   type WaitingPane,
@@ -1041,6 +1048,8 @@ type SharedView = {
   held: Map<string, SharedHold>
   machineHeld: Map<string, SharedHold>
   hotkeys: Map<string, string>
+  jumps: Map<string, Jump>
+  presses: number
   waits: {
     at: number | undefined
     isReading: boolean
@@ -1063,6 +1072,8 @@ const sharedView: SharedView = {
   held: new Map(),
   machineHeld: new Map(),
   hotkeys: new Map(),
+  jumps: new Map(),
+  presses: 0,
   waits: {
     at: undefined,
     isReading: false,
@@ -1071,6 +1082,9 @@ const sharedView: SharedView = {
     wholeReads: [],
   },
 }
+
+const LS_TIMEOUT_MS = 2_000
+const PRIVATE_FILE = /^-r[w-]-------[ .@]/u
 
 function shareHost($: EngineInterface): ShareHost {
   return {
@@ -1082,6 +1096,14 @@ function shareHost($: EngineInterface): ShareHost {
       name: lastSegment(await $.session.cwd()),
     }),
     write: (path, text) => $.fs.write(path, text),
+    isPrivate: async (path) => {
+      try {
+        const { stdout } = await $.process.run(['ls', '-ld', path], { timeoutMs: LS_TIMEOUT_MS })
+        return PRIVATE_FILE.test(stdout)
+      } catch {
+        return false
+      }
+    },
     debug: (line) => {
       $.ui.log(line, { to: 'debug' })
     },
@@ -1128,16 +1150,18 @@ async function boardRead($: EngineInterface, isAll: boolean): Promise<string> {
   const now = await $.clock.now()
   const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
   const own = {
-    ...boardFileOf({
-      id: await $.session.id(),
-      name: sharedKeep.title ?? lastSegment(await $.session.cwd()),
-      now,
-      endedAt: null,
-      doing: doingOf(list),
-      tasks: openTasks(list),
-      beat: ownBeat.read(),
-      usage: usageFileOf(usageView.read, now),
-    }),
+    ...withoutApprovals(
+      boardFileOf({
+        id: await $.session.id(),
+        name: sharedKeep.title ?? lastSegment(await $.session.cwd()),
+        now,
+        endedAt: null,
+        doing: doingOf(list),
+        tasks: openTasks(list),
+        beat: ownBeat.read(),
+        usage: usageFileOf(usageView.read, now),
+      }),
+    ),
     liveness: 'live',
   }
   if (!isAll) return JSON.stringify({ note: BOARD_READ_NOTE, boards: [own], refused: [] })
@@ -1430,6 +1454,84 @@ async function sendRemote(
   }
 }
 
+async function jumpToSession(
+  $: EngineInterface,
+  board: SharedBoard,
+  task: SharedTask,
+): Promise<void> {
+  const key = rowKey({ board, task })
+  const { run, home, debug } = sessionsHost($)
+  const session = { tool: 'claude', id: board.id, name: board.name } as const
+  try {
+    await jumpTo(
+      {
+        now: () => $.clock.now(),
+        sleep: (ms) => $.clock.sleep(ms),
+        pressId: async () => {
+          sharedView.presses += 1
+          const at = await $.clock.now()
+          return `${await $.session.id()}-${String(at)}-${String(sharedView.presses)}`
+        },
+        isInHerdr: async () => (await $.env.get('HERDR_PANE_ID')) !== undefined,
+        focus: () => focusHerdrTab({ run, debug }, session),
+        terminal: async () => {
+          const found = (await readClaude({ run, home, debug }))?.find(({ id }) => id === board.id)
+          return found === undefined ? undefined : terminalOf({ run, debug }, found.pid)
+        },
+        send: async (to, text) =>
+          (await $.session.send({ to: { sessionId: to.id }, text })).isDelivered,
+        read: async () => {
+          sharedView.at = undefined
+          await refreshShared($, await $.clock.now())
+          return sharedView.boards
+        },
+        note: (jump) => {
+          sharedView.jumps.set(key, jump)
+          $.ui.invalidate('ui.render')
+        },
+      },
+      board,
+      task,
+    )
+  } catch (error) {
+    debug(`handily-board: the session was not opened: ${String(error)}`)
+    sharedView.jumps.delete(key)
+    showGlyphToast($, refusedParts('Session not opened', `answer in ${board.name}`))
+  }
+  $.clock.after(SENT_FOR_MS, () => {
+    $.ui.invalidate('ui.render')
+  })
+}
+
+async function takeOwnFill($: EngineInterface, ask: Omit<FillAsk, 'press'>): Promise<FillEnd> {
+  const box: FillBox = {
+    read: async () => (await $.prompt.read()).text,
+    fill: (text) => $.prompt.fill({ text, mode: 'append' }),
+  }
+  return takeFill(box, (await $.state.get(LIST)).value ?? EMPTY_LIST, ask)
+}
+
+async function jumpToOwn($: EngineInterface, board: SharedBoard, task: SharedTask): Promise<void> {
+  const { id, askedAt, approval } = task
+  const end =
+    approval === null ? 'none' : await takeOwnFill($, { task: id, askedAt, text: approval.text })
+  sharedView.jumps.set(rowKey({ board, task }), {
+    at: await $.clock.now(),
+    isOpen: true,
+    isInHerdr: true,
+    terminal: undefined,
+    end,
+  })
+  $.ui.invalidate('ui.render')
+}
+
+async function fillFromBoard($: EngineInterface, ask: FillAsk): Promise<string> {
+  const end = await takeOwnFill($, ask)
+  sharedKeep.fill = { press: ask.press, end }
+  await shareOpenTasks($)
+  return `a press on another board asked for the approval text of task ${String(ask.task)}: ${end}`
+}
+
 function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
   const { needs, places, isInHerdr, ownId } = read
   const claude = read.claude ?? []
@@ -1459,6 +1561,10 @@ function sharedPaneOf($: EngineInterface, places: RowPlaces, held = sharedView.h
       void holdShared($, held, holds)
     },
     hotkeys: sharedView.hotkeys,
+    jumps: sharedView.jumps,
+    jump: (board, task) => {
+      void jumpToSession($, board, task)
+    },
     waiting: {
       ...waitingOf(sharedView.waits.read),
       opened: sharedView.waits.opened,
@@ -2184,7 +2290,6 @@ function keepCallId(ids: Set<string>, callId: string): void {
 }
 
 const FIX_HOTKEYS = ['6', '7', '8', '9']
-const OWN_BOARD_ID = 'this-session'
 
 async function noteFix(
   $: EngineInterface,
@@ -3607,6 +3712,8 @@ export const register: Register = (on, options) => {
     const isOurs = 'plugin' in e.origin && e.origin.plugin === REMOTE_PLUGIN
     if (e.agentId !== undefined || !isOurs || !isRemoteText(e.text)) return next(e)
     try {
+      const ask = parseFillAsk(e.text)
+      if (ask !== undefined) return { consumed: await fillFromBoard($, ask) }
       return { consumed: await takeRemote($, e.text) }
     } catch (error) {
       $.ui.log(`handily-board: the remote answer failed: ${String(error)}`, { to: 'debug' })
@@ -4426,6 +4533,10 @@ export const register: Register = (on, options) => {
         send: (board, task, verb, text) => {
           if (board.id === OWN_BOARD_ID) answerOwn(task, verb, text)
           else shared.send(board, task, verb, text)
+        },
+        jump: (board, task) => {
+          if (board.id === OWN_BOARD_ID) void jumpToOwn($, board, task)
+          else shared.jump(board, task)
         },
       },
       [ownBoard, ...sharedView.boards],

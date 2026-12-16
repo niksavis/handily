@@ -1,6 +1,13 @@
 import type { BoardList, BoardResultVerb, BoardTask, BoardTaskKind } from '../types'
 import type { TaskHost } from './commands'
-import { type ForYouReply, answerRefusal, settleTask, withoutResult } from './for-you'
+import {
+  type ForYouReply,
+  answerRefusal,
+  approvingText,
+  openForPerson,
+  settleTask,
+  withoutResult,
+} from './for-you'
 import { isRecord } from './store'
 import { quoted } from './tasks'
 
@@ -8,6 +15,8 @@ export const REMOTE_LEAD = '[handily-board answer]'
 export const REMOTE_PLUGIN = 'handily-board'
 const REMOTE_FORMAT = 'handily.answer'
 const REMOTE_VERSION = 1
+const FILL_FORMAT = 'handily.fill'
+const PRESS_ID = /^[\w-]{1,80}$/u
 const ENVELOPE = /^<cross-session-message [^>]*>\n([\s\S]*)\n<\/cross-session-message>$/u
 const HERE = 'Answer it in this session.'
 const OWNER_ONLY =
@@ -48,24 +57,60 @@ export function isRemoteText(text: string): boolean {
   return (ENVELOPE.exec(text)?.[1] ?? text).startsWith(REMOTE_LEAD)
 }
 
-export function parseRemote(text: string): RemoteAnswer | undefined {
-  const body = ENVELOPE.exec(text)?.[1] ?? text
+function remoteBody(message: string): Record<string, unknown> | undefined {
+  const body = ENVELOPE.exec(message)?.[1] ?? message
   if (!body.startsWith(REMOTE_LEAD)) return undefined
-  let value: unknown
   try {
-    value = JSON.parse(body.slice(REMOTE_LEAD.length))
+    const value: unknown = JSON.parse(body.slice(REMOTE_LEAD.length))
+    return isRecord(value) ? value : undefined
   } catch {
     return undefined
   }
-  if (!isRecord(value) || value.format !== REMOTE_FORMAT || value.v !== REMOTE_VERSION) {
-    return undefined
-  }
+}
+
+export function parseRemote(message: string): RemoteAnswer | undefined {
+  const value = remoteBody(message)
+  if (value?.format !== REMOTE_FORMAT || value.v !== REMOTE_VERSION) return undefined
   const { task, askedAt, text: said } = value
   const verb = VERBS.find((one) => one === value.verb)
   if (verb === undefined || typeof task !== 'number' || !Number.isInteger(task)) return undefined
   if (askedAt !== null && typeof askedAt !== 'number') return undefined
   if (said !== null && typeof said !== 'string') return undefined
   return { task, askedAt, verb, text: said }
+}
+
+export type FillAsk = { task: number; askedAt: number | null; text: string; press: string }
+
+export const FILL_ENDS = ['filled', 'draft', 'dialog', 'answered', 'changed', 'failed'] as const
+
+export type FillEnd = (typeof FILL_ENDS)[number]
+
+export function fillAskText(ask: FillAsk): string {
+  return `${REMOTE_LEAD} ${JSON.stringify({ format: FILL_FORMAT, v: REMOTE_VERSION, ...ask })}`
+}
+
+export function isPressId(value: unknown): value is string {
+  return typeof value === 'string' && PRESS_ID.test(value)
+}
+
+export function parseFillAsk(message: string): FillAsk | undefined {
+  const value = remoteBody(message)
+  if (value?.format !== FILL_FORMAT || value.v !== REMOTE_VERSION) return undefined
+  const { task, askedAt, text, press } = value
+  if (typeof task !== 'number' || !Number.isInteger(task) || !isPressId(press)) return undefined
+  if (askedAt !== null && typeof askedAt !== 'number') return undefined
+  return typeof text === 'string' ? { task, askedAt, text, press } : undefined
+}
+
+export function fillFor(
+  list: BoardList,
+  ask: Omit<FillAsk, 'press'>,
+): { text: string } | { end: FillEnd } {
+  const task = openForPerson(list).find((one) => one.id === ask.task)
+  if (task === undefined) return { end: 'answered' }
+  const stored = needsOwnWindow(task) ? approvingText(task)?.text : undefined
+  const isSame = (task.askedAt ?? null) === ask.askedAt && stored === ask.text
+  return isSame ? { text: stored } : { end: 'changed' }
 }
 
 export async function settleRemote(

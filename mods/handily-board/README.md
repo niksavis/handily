@@ -220,9 +220,10 @@ You can press every button on both panes with the keyboard alone. A live check o
   A live check in tmux on Claude Code 2.1.336 answered a task of each kind this way
   (handily-92fe9o).
 - The keys `6` to `9` that your own tasks leave free go to the recommended options of tasks in
-  `For you in other sessions`. The button shows the key, such as `6: ★ SQLite`. A task keeps its key
-  while it is open, unless one of your own tasks takes the key. A task with no button has no key. A
-  live check in tmux on Claude Code 2.1.336 measured this (handily-wluv57).
+  `For you in other sessions`, and to the buttons that open a session. The button shows the key,
+  such as `6: ★ SQLite`. A task keeps its key while it is open, unless one of your own tasks takes
+  the key. A task with no button has no key. A live check in tmux on Claude Code 2.1.336 measured
+  this for the recommended options (handily-wluv57).
 - The keys `6` to `9` go to the recommended buttons of the open tasks in `For you`: the
   recommended option of a `decide` task and `accept` of an `answer` task. The first shown
   recommendation takes `6`. A fifth recommendation gets no key, and so does a task behind the
@@ -961,13 +962,15 @@ handily-board. A capture from the tests, docked at 60 columns:
 
 ```text
 For you in other sessions  ◆ 1 open
-◆ steerly  decide  2m
-  Release steerly 0.2.0?
-  options: release | wait
-  answer in the session steerly
+◆ session dev asks  decide  2m
+  Push the tag?
+  options: go | not now
+  fills: I approve: run git push origin v0.40.0 in the
+  handily repository, once, after CI is green on main.
+  [ 6: open dev, fill go ]
 ```
 
-That task names a release, so it has no button.
+That task names a push, so only its own session can take the answer. The button opens that session.
 
 - The newest task comes first, by the time that its session asked it.
 - You answer a task here with its button or its answer field. The answer goes to the session that
@@ -978,8 +981,9 @@ That task names a release, so it has no button.
 - The session that asked gets the answer as a message of the plugin. The message tells the session to
   take it as your answer and to go on. It also says that it approves no action.
 - A task that names a push, a tag, a release, a delete, a permission, an approval, a goal, a rule or
-  a setting has no button. Answer it in its own session. The board of that session refuses an answer
-  from another board for it.
+  a setting has one button, `open`. It approves nothing. The board of that session refuses an answer
+  from another board for such a task. See
+  [Open the session that asks](#open-the-session-that-asks).
 - An answer that can be an approval, such as `allow it`, is refused too.
 - Both sessions need this version of handily-board. A task of an older version is read-only.
 - The name is the title of the session, such as the one of `claude -n`, or else its folder. When
@@ -991,6 +995,38 @@ That task names a release, so it has no button.
   stopped with no end.
 - With no open task and no waiting session elsewhere, the block is not shown.
 - Each session writes its open tasks to its own [board file](#the-board-file).
+
+#### Open the session that asks
+
+- One press opens the Herdr tab of the session and puts the approval text in its prompt box. You
+  read the text there and press Enter. The board never presses Enter for you.
+- The row shows the full text after `fills:` before you press. It is the text that the asking board
+  wrote. The button names the option that the text approves.
+- The asking board compares the task and the text at the time of the press. When the text changed,
+  it fills nothing, the row shows the new text, and you can press again.
+- A draft in that prompt box stays as it is.
+- The session name is never cut. A long name goes on to the next line.
+- A task with no approving option, such as `release | wait`, gets a button that only opens the
+  session.
+- The row keeps its place and shows the result for 30 seconds:
+
+| Line                                                          | What to do                                   |
+| ------------------------------------------------------------- | -------------------------------------------- |
+| `dev is open and filled: press Enter there`                   | Read the text there and press Enter.         |
+| `dev is open, not filled: it has a draft`                     | Send or clear the draft, then press again.   |
+| `dev is open, not filled: a dialog is open`                   | Answer the dialog, then press again.         |
+| `already answered in dev`                                     | Nothing.                                     |
+| `not filled: the text changed. Read it above and press again` | Read the new text first.                     |
+| `dev is open: answer there`                                   | The task has no approval text.               |
+| `dev did not answer: go to its terminal`                      | The board there gave no reply in 10 seconds. |
+
+- Outside Herdr the board cannot open another terminal. It fills the text and names the terminal,
+  such as `no Herdr. dev is filled: go to the terminal pts/7 and press Enter`.
+- The approval text stands in the [board file](#the-board-file). The board writes it there only when
+  `ls` shows that no other user can read or write the file, and only when the text holds no
+  secret. Else the button only opens the session. On Windows there is no such check, so the button
+  only opens the session there.
+- Both sessions need a version of handily-board with this button.
 
 ### The board file
 
@@ -1023,6 +1059,7 @@ format.
 | `failures`    | recent failures: `kind`, `at` and `passed_at`                     |
 | `for_person`  | the open tasks for you: `id`, `kind`, `title`, `options` and more |
 | `usage`       | the Usage verdicts, or `null` when the board has no reading       |
+| `fill`        | the end of the last press from another board, or `null`           |
 
 `usage` holds `at`, the time of the newest reading in seconds since 1970, and `windows`, one
 object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `projected`,
@@ -1030,6 +1067,11 @@ object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `pro
 `projected` and `full_at` are `null` when there is no projection, and `full_at` is set only for
 `too fast`. `room` holds `of`, `per`, `share` and `windows` of the 7d room, or `null`. The raw
 readings stay in the usage snapshot file.
+
+A task in `for_person` can hold `approval` with the approving `option` and its exact `text`, as
+[Open the session that asks](#open-the-session-that-asks) explains. `fill` holds `press`, the id
+of the press, and `end`: `filled`, `draft`, `dialog`, `answered`, `changed` or `failed`.
+`board_read` leaves `approval` out.
 
 A reader derives the liveness from the file alone:
 
@@ -1935,20 +1977,21 @@ Agents  6 · no open task                                          [ board ]
 ```
 
 - While another session has an open task for you or [waits for you](#sessions-that-wait-for-you),
-  the first band row counts them and names the oldest. A capture from the tests, at 80 columns
-  (the band body is 75 columns):
+  the first band row names the session of the oldest and counts the others. A capture from the
+  tests, at 80 columns (the band body is 75 columns):
 
   ```text
-  ◆ 2 for you in other sessions · steerly: Release steerly 0.2.0?   [ board ]
+  ◆ session steerly asks: Release steerly 0.2.0? · +1 more          [ board ]
   ```
 
-  Below 50 columns the row shows only the count. When the words do not fit, the row reads
+  `+1 more` counts the others. In a narrow terminal the title goes first, then the count. The
+  session name is never cut. When the name does not fit, the row reads
   `◆ 2 in other sessions`. `[ board ]` opens the `this session` tab, where
   the block [Tasks for you in other sessions](#tasks-for-you-in-other-sessions) shows each task and
   each waiting session. The row only shows and opens. It answers no task and opens no other
   session. The band reads the board files and steerly every 10 seconds while the tab is not
   shown, and reads at most the 50 newest board files, as the tab does. When more fresh board files
-  wait, the row and the head of the tab block show the count with a plus, such as `◆ 50+`.
+  wait, the row shows `+49+ more` and the head of the tab block shows `◆ 50+`.
 
 - The current task is the first task in progress, or else the first pending task with the dim
   word `next`. After 15 minutes the time reads `stalled 16m` in the `warning` colour.

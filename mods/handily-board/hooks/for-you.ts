@@ -8,6 +8,7 @@ import type {
   BoardTask,
   BoardTaskKind,
 } from '../types'
+import { maskedCredentials } from './credentials'
 import { type TaskHost, firstWord, isTaskNumber, taskNumber, withoutFinalPeriod } from './commands'
 import { type PersonReply, refusedParts, seenText, unchangedParts } from './replies'
 import {
@@ -1435,13 +1436,30 @@ function optionRefusal(task: BoardTask, said: string, option: string): string {
 const FREE_WORDS_TEXT =
   'You can act on the words when they make a clear choice. When the choice approves an action, ask the person again.'
 
-function notApprovedText(task: BoardTask): string {
+function approvingChoice(task: BoardTask): number | undefined {
+  if (task.kind !== 'decide') return undefined
+  if (task.approve !== undefined) return 1
   const options = task.options ?? []
-  const lead = 'Nothing is approved yet. Tell the person this now in plain words, and'
   const bare = options.findIndex((option) => BARE_GO.test(option))
   const go = bare < 0 ? options.findIndex((option) => GO_OPTION.test(option)) : bare
-  const choice = task.approve === undefined ? go + 1 : 1
-  if (choice === 0) return `${lead} ask them to type the option that they choose, in full.`
+  return go < 0 ? undefined : go + 1
+}
+
+export type Approving = { option: string; text: string }
+
+export function approvingText(task: BoardTask): Approving | undefined {
+  const choice = approvingChoice(task)
+  if (choice === undefined) return undefined
+  const option = task.options?.[choice - 1]
+  const text = decisionText(task, choice)
+  if (option === undefined || text === undefined) return undefined
+  return maskedCredentials(text) === text ? { option, text } : undefined
+}
+
+function notApprovedText(task: BoardTask): string {
+  const lead = 'Nothing is approved yet. Tell the person this now in plain words, and'
+  const choice = approvingChoice(task)
+  if (choice === undefined) return `${lead} ask them to type the option that they choose, in full.`
   return `${lead} give them the exact text that approves when they send it: ${decisionText(task, choice) ?? ''}`
 }
 

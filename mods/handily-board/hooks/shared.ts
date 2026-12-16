@@ -3,7 +3,8 @@ import type { BoardList, BoardTask, BoardTaskKind } from '../types'
 import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './decisions'
 import { type FailureKind, FAILURES_KEPT } from './failures'
 import { isGoneError } from './liveness'
-import { needsOwnWindow } from './remote'
+import { type Approving, approvingText } from './for-you'
+import { FILL_ENDS, type FillEnd, isPressId, needsOwnWindow } from './remote'
 import { isRecord } from './store'
 import { isForPerson, recommendedOption } from './tasks'
 
@@ -28,7 +29,8 @@ const BYTES_AT_MOST = 64 * 1024
 const TASKS_AT_MOST = 20
 const OPTIONS_AT_MOST = 4
 const TEXT_AT_MOST = 200
-const NAME_AT_MOST = 40
+const NAME_AT_MOST = 255
+const APPROVAL_AT_MOST = 2000
 const SHORT_ID = 4
 const FILE_NAME = /^[A-Za-z0-9_-]{1,128}\.json$/u
 const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
@@ -79,7 +81,10 @@ export type SharedTask = {
   recommended: number | null
   askedAt: number | null
   takesAnswer: boolean
+  approval: Approving | null
 }
+
+export type SharedFill = { press: string; end: FillEnd }
 
 export type SharedBoard = {
   id: string
@@ -89,6 +94,7 @@ export type SharedBoard = {
   state: SharedState | null
   waitsOn: string | null
   failures: readonly SharedFailure[]
+  fill?: SharedFill | null
   updatedAt: number
 }
 
@@ -96,6 +102,7 @@ export type ShareHost = StateEnvHost<SharedVariable> & {
   now: () => Promise<number>
   session: () => Promise<{ id: string; name: string }>
   write: (path: string, text: string) => Promise<void>
+  isPrivate: (path: string) => Promise<boolean>
   debug: (line: string) => void
 }
 
@@ -108,6 +115,7 @@ export type SharedReadHost = StateEnvHost<SharedVariable> & {
 export type ShareKeep = {
   title: string | undefined
   usageOf: (nowMs: number) => Record<string, unknown> | null
+  fill: SharedFill | null
   text: string
   at: number
   hasOpen: boolean
@@ -118,6 +126,7 @@ export function shareKeep(): ShareKeep {
   return {
     title: undefined,
     usageOf: () => null,
+    fill: null,
     text: '',
     at: 0,
     hasOpen: false,
@@ -139,6 +148,7 @@ export function openTasks(list: BoardList): SharedTask[] {
     .slice(0, TASKS_AT_MOST)
     .map((task) => ({
       id: task.id,
+      approval: needsOwnWindow(task) ? (approvingText(task) ?? null) : null,
       kind: task.kind ?? 'do',
       title: task.title,
       options: task.options ?? [],
@@ -162,6 +172,7 @@ export function boardFileOf(facts: {
   tasks: readonly SharedTask[]
   beat: SharedBeat
   usage?: Record<string, unknown> | null
+  fill?: SharedFill | null
 }): Record<string, unknown> {
   const { beat } = facts
   return {
@@ -188,6 +199,7 @@ export function boardFileOf(facts: {
       takes_answer: takesAnswer,
     })),
     usage: facts.usage ?? null,
+    fill: facts.fill ?? null,
   }
 }
 
@@ -211,7 +223,8 @@ async function writeShared(
   const hasOpen = tasks.length > 0 || doing !== null
   const now = await host.now()
   const usage = keep.usageOf(now)
-  const text = JSON.stringify([doing, tasks, beat, isEnded, usage])
+  const { fill } = keep
+  const text = JSON.stringify([doing, tasks, beat, isEnded, usage, fill])
   if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) {
@@ -225,21 +238,18 @@ async function writeShared(
     host.debug('handily-board: the open tasks are not shared: the session id is not a plain name')
     return
   }
-  await host.write(
-    `${rule.folder}/${file}`,
-    JSON.stringify(
-      boardFileOf({
-        id,
-        name: keep.title ?? name,
-        now,
-        endedAt,
-        doing,
-        tasks,
-        beat,
-        usage,
-      }),
-    ),
-  )
+  const path = `${rule.folder}/${file}`
+  const facts = { id, name: keep.title ?? name, now, endedAt, doing, beat, usage, fill }
+  const hasApproval = tasks.some(({ approval }) => approval !== null)
+  const isPrivate = async () => hasApproval && (await host.isPrivate(path))
+  const writeWhole = () => host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks })))
+  if (await isPrivate()) {
+    await writeWhole()
+  } else {
+    const bare = tasks.map((task) => ({ ...task, approval: null }))
+    await host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks: bare })))
+    if (await isPrivate()) await writeWhole()
+  }
   keep.text = text
   keep.at = now
   keep.hasOpen = hasOpen
@@ -266,6 +276,27 @@ export async function shareTasks(
   await done
 }
 
+function approvalOf(value: unknown): Approving | null {
+  if (!isRecord(value)) return null
+  const { option, text } = value
+  if (typeof option !== 'string' || typeof text !== 'string' || text === '') return null
+  return text.length > APPROVAL_AT_MOST ? null : { option: cut(option, TEXT_AT_MOST), text }
+}
+
+function fillOf(value: unknown): SharedFill | null {
+  if (!isRecord(value) || !isPressId(value.press)) return null
+  const end = FILL_ENDS.find((one) => one === value.end)
+  return end === undefined ? null : { press: value.press, end }
+}
+
+export function withoutApprovals(board: Record<string, unknown>): Record<string, unknown> {
+  const tasks: readonly unknown[] = Array.isArray(board.for_person) ? board.for_person : []
+  return {
+    ...board,
+    for_person: tasks.map((task) => (isRecord(task) ? { ...task, approval: undefined } : task)),
+  }
+}
+
 function taskOf(value: unknown): SharedTask | undefined {
   if (!isRecord(value) || typeof value.title !== 'string') return undefined
   const { id, asked_at: askedAt, recommended } = value
@@ -284,6 +315,7 @@ function taskOf(value: unknown): SharedTask | undefined {
     recommended: kind === 'decide' && isOption ? Number(recommended) : null,
     askedAt: typeof askedAt === 'number' && Number.isFinite(askedAt) ? askedAt : null,
     takesAnswer: value.takes_answer === true && value.title.length <= TEXT_AT_MOST,
+    approval: approvalOf(value.approval),
   }
 }
 
@@ -322,6 +354,7 @@ export function parseShared(id: string, text: string, now: number): SharedBoard 
     state: STATES.find((one) => one === value.state) ?? null,
     waitsOn: typeof value.waits_on === 'string' ? cut(value.waits_on, WAITS_ON_AT_MOST) : null,
     failures: failuresOf(value.failures),
+    fill: fillOf(value.fill),
     updatedAt: at,
   }
 }
@@ -367,6 +400,7 @@ export async function readShared(
         (board.tasks.length > 0 ||
           board.doing !== null ||
           board.failures.length > 0 ||
+          (board.fill ?? null) !== null ||
           board.state !== null)
       )
         boards.push(board)
@@ -459,7 +493,7 @@ export async function readBoardFiles(
         now,
       )
       if (typeof board === 'string') refused.push(`${entry.name}: ${board}`)
-      else boards.push(board)
+      else boards.push(withoutApprovals(board))
     } catch (error) {
       refused.push(`${entry.name}: ${String(error)}`)
     }

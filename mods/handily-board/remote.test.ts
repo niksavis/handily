@@ -175,7 +175,7 @@ describe('When a task can ask for an approval, the board that asked refuses an a
 describe('When the person answers a task of another session on the board, the answer goes to that session', () => {
   for (const surface of SURFACES) {
     test(
-      `the key of the recommended option sends it, and a task that needs its own window has no key, on ${surface}`,
+      `the key of the recommended option sends it, and the key of a task that needs its own window only opens it, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const sent: { to: string; text: string }[] = []
@@ -214,7 +214,7 @@ describe('When the person answers a task of another session on the board, the an
         await first.unmount()
         const ui = await mountTab($, surface, PANE, 'dock', 60)
         await seen.clock.advance(MOVED_FOR_MS)
-        expect(joinedWords(await screen(ui, 60))).toContain('answer in the session steerly')
+        expect(joinedWords(await screen(ui, 60))).toContain('8: open steerly')
         const pick = (id: number) => ({
           key: `shared-pick:${OTHER_ID}:${String(id)}:${String(now)}:1`,
         })
@@ -231,7 +231,7 @@ describe('When the person answers a task of another session on the board, the an
           verb: 'chose',
           text: 'SQLite',
         })
-        expect(joinedWords(await screen(ui, 60))).toContain('◆ steerly sent')
+        expect(joinedWords(await screen(ui, 60))).toContain('◆ session steerly asks sent')
       },
     )
 
