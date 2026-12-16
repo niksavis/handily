@@ -6,6 +6,22 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.77.0 - 2026-12-16
+
+The board names the session that asks, and one press takes you to its prompt box.
+
+### Added
+
+- **`open dev, fill go` for an approval in another session.** One press opens the Herdr tab of the
+  session and puts the approval text in its prompt box. You read it there and press Enter. No press
+  approves by itself. The row shows the full text before the press and the result after it. A draft
+  in that prompt box stays as it is. Both sessions need this version. (handily-fwkt.8.39503)
+
+### Changed
+
+- **`session dev asks` names the session.** The rows of other sessions and the band use these words.
+  A long name goes on to the next line and is never cut. (handily-fwkt.8.39503)
+
 ## handily-board 0.76.5 - 2026-12-16
 
 One short reply answers only the one decision that was open when you sent it.
