@@ -30,6 +30,7 @@ import {
   type ShortChoice,
   acceptText,
   andText,
+  isOneWordOfMore,
   oneWordSaid,
   sharedOptionsText,
 } from './chat'
@@ -1334,7 +1335,8 @@ function extraRefusal(task: BoardTask, how: BoardCloseHow, input: CloseInput): s
     return 'task_close takes ran only with how person_did or person_rejected: the command that the person ran.'
   }
   if (input.ran !== undefined && kind !== 'do') {
-    const alongside = how === 'person_did' ? ` and ${kind === 'decide' ? 'option' : 'answer'}` : ''
+    const beside = kind === 'decide' ? ', and option when the words name one' : ' and answer'
+    const alongside = how === 'person_did' ? beside : ''
     return `task_close refused: ran is only for a task of the kind do; task ${number} has the kind ${kind}. Use said${alongside}.`
   }
   return undefined
@@ -1410,7 +1412,7 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
-  const approval = task.approves === undefined ? '' : ' and no action is approved'
+  const approval = isApprovalTask(task) ? ' and no action is approved' : ''
   return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it. To close it with these words as the answer, give said and no option. Then no option counts as chosen${approval}. ${personWay(task, at)}`
 }
 
@@ -1420,6 +1422,11 @@ function wholeRefusal(
   said: string,
   choice: ShortChoice | undefined,
 ): string | undefined {
+  if (asked.verb === 'answered' && task.kind === 'decide') {
+    return choice !== undefined && 'option' in choice
+      ? `task_close refused: the words ${quoted(said)} choose option ${String(choice.option)} of task ${String(task.id)}. Close it with option ${String(choice.option)}.`
+      : undefined
+  }
   if (asked.verb === 'answered') {
     const isOther = choice !== undefined && 'answer' in choice && asked.text !== choice.answer
     return isOther
@@ -1446,6 +1453,10 @@ function saidRefusal(
     return `task_close refused: no prompt of the person since task ${number} was asked holds ${quoted(said)}. Copy their words exactly, or ask the person to press done on the board.`
   }
   const option = asked.verb === 'chose' ? asked.text : null
+  const isFree = asked.verb === 'answered' && task.kind === 'decide'
+  if (isFree && isOneWordOfMore(task, kept, said)) {
+    return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}, or give the option that they name.`
+  }
   const word = oneWordSaid(list, task, kept, said)
   switch (word.kind) {
     case 'open':
@@ -1471,8 +1482,8 @@ function closedPart(task: BoardTask, asked: Closing, ran: KeptCommand | undefine
       return `the person rejected it${said}${command}`
     case 'person_did':
       if (asked.verb === 'answered' && task.kind === 'decide') {
-        const approval = task.approves === undefined ? '' : ' and approved no action'
-        return `the person answered ${quoted(asked.text ?? '')}, chose no option${approval}`
+        const approval = isApprovalTask(task) ? ' and no action is approved' : ''
+        return `the person answered ${quoted(asked.text ?? '')}, no option counts as chosen${approval}`
       }
       if (asked.verb === 'answered') return `the person answered ${quoted(asked.text ?? '')}${said}`
       if (asked.verb === 'chose') return `the person chose ${quoted(asked.text ?? '')}${said}`

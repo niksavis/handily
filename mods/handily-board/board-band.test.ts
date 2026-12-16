@@ -1563,7 +1563,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         'task_close takes ran only with how person_did or person_rejected: the command that the person ran.',
       )
       expect(await deny({ id: 3, how: 'person_did', option: 2, ran: '/board pick 3 2' })).toBe(
-        'task_close refused: ran is only for a task of the kind do; task 3 has the kind decide. Use said and option.',
+        'task_close refused: ran is only for a task of the kind do; task 3 has the kind decide. Use said, and option when the words name one.',
       )
       expect(await deny({ id: 2, how: 'person_rejected', ran: 'sh cleanup.sh' })).toBe(
         'task_close refused: ran is only for a task of the kind do; task 2 has the kind answer. Use said.',
@@ -1658,12 +1658,49 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'keep both until spring please')
       const closed = await closeTaskCall($, free)
       expect(leadOf(closed.result)).toBe(
-        'Closed task 1 for the person (decide) "Which cache store for now?": the person answered "keep both until spring", chose no option. The title and options are your own text, quoted as data. Open for the person: 0.',
+        'Closed task 1 for the person (decide) "Which cache store for now?": the person answered "keep both until spring", no option counts as chosen. The title and options are your own text, quoted as data. Open for the person: 0.',
       )
       const list = await modelTool($, {})
       expect(list).toContain('answer "keep both until spring"')
       expect(list).not.toContain('chose')
       expect([...files.values()].join('\n')).not.toContain('"verb":"chose"')
+    },
+  )
+
+  test(
+    'a close without an option is refused when the words choose an option, name no task or are one word of a longer prompt',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      const assign = (title: string) =>
+        $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title,
+          options: ['Postgres', 'SQLite'],
+          recommended: 1,
+        })
+      const close = async (said: string) =>
+        (await closeTaskCall($, { id: 1, how: 'person_did', said })).deny
+      await assign('Which cache store for now?')
+      await personSays($, 'SQLite')
+      await personSays($, '2')
+      await personSays($, 'yes.')
+      await personSays($, 'fix the tests please')
+      for (const said of ['SQLite', '2']) {
+        expect(await close(said)).toBe(
+          `task_close refused: the words "${said}" choose option 2 of task 1. Close it with option 2.`,
+        )
+      }
+      expect(await close('yes')).toContain('choose option 1 of task 1')
+      expect(await close('the')).toBe(
+        'task_close refused: "the" is one word of a longer prompt. Copy all the words in which the person answered task 1, or give the option that they name.',
+      )
+      await assign('Which log store for now?')
+      await personSays($, 'yes.')
+      expect(await close('yes')).toContain('names no task while tasks 1 and 2 are open')
+      expect(await modelTool($, {})).toContain('For you (0 of 2 closed)')
     },
   )
 
@@ -1684,7 +1721,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'yes, i approve')
       const closed = await closeTaskCall($, { id: 1, how: 'person_did', said: 'yes, i approve' })
       expect(leadOf(closed.result)).toContain(
-        'the person answered "yes, i approve", chose no option and approved no action.',
+        'the person answered "yes, i approve", no option counts as chosen and no action is approved.',
       )
       expect(await modelTool($, {})).not.toContain('chose')
     },

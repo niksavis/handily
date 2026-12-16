@@ -302,6 +302,19 @@ export type OneWordSaid =
   | { kind: 'open'; ids: readonly number[] }
   | { kind: 'whole'; choice: ShortChoice | undefined }
 
+function isWholePrompt(task: BoardTask, kept: readonly KeptPrompt[], said: string): boolean {
+  const bare = (text: string) => text.trim().replace(FINAL_PERIOD, '')
+  return kept.some((one) => isSince(one, task) && bare(one.text) === bare(said))
+}
+
+export function isOneWordOfMore(
+  task: BoardTask,
+  kept: readonly KeptPrompt[],
+  said: string,
+): boolean {
+  return !/\s/u.test(said.trim()) && !isWholePrompt(task, kept, said)
+}
+
 export function oneWordSaid(
   list: BoardList,
   task: BoardTask,
@@ -309,8 +322,7 @@ export function oneWordSaid(
   said: string,
 ): OneWordSaid {
   const reply = isDecision(task) ? shortReply(said, [task]) : undefined
-  const isWhole = kept.some((one) => isSince(one, task) && one.text.trim() === said.trim())
-  if (reply === undefined || !isWhole) return { kind: 'sentence' }
+  if (reply === undefined || !isWholePrompt(task, kept, said)) return { kind: 'sentence' }
   const open = openDecisions(list)
   if (open.length >= 2) return { kind: 'open', ids: open.map((one) => one.id) }
   return { kind: 'whole', choice: choiceOf(task, reply, said) }
