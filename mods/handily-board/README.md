@@ -718,7 +718,7 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   ✓ 3 decide  Which cache store for now?
       Claude: you chose          [ reopen ]
       "SQLite"
-      you said: "Take SQLite for now"
+      you said: "sqlite"
   ```
 
 - A row that Claude closed stays until a prompt that you type. `[ reopen ]` and
@@ -934,8 +934,16 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   "task_close refused: "go" alone names no task while tasks 1 and 3 are open for the person.
   Ask the person which task, and copy their words."
   A bare `go`, `yes` or `ok` on an answer task with a recommendation accepts only the
-  recommended answer. Words quoted from a longer prompt, such as `SQLite` from
-  `Take SQLite for now`, pass when they hold the option, as before.
+  recommended answer.
+- Claude records an option as chosen only when your whole prompt is that option: its number, its
+  full text, its short word, which is the text before the first colon, or `go`, `yes` or `ok` for
+  the recommended option. Case, outer spaces and a final `.` or `!` do not count. So `go` chooses
+  `go: land this key`, and `do not go` or `go?` chooses nothing. A short word that two options
+  share chooses nothing.
+- Every other prompt, such as `Take SQLite for now`, closes the task with your words as the
+  answer and no option as chosen. Claude can act on a clear choice, and asks again for an approval.
+- The text `Decision on task 1, "title": "option"` chooses the option when the number, the title and
+  the option are those of the open task.
 - At the end of a turn in which Claude assigned tasks, one toast names them while the
   `this session` tab is not shown.
 - A subagent cannot assign a task. At most 20 tasks for you are open at a time. The tasks for

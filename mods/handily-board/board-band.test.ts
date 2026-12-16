@@ -1302,8 +1302,8 @@ const CLOSED_AT_41 = [
   '    [ done ] [ reject ]',
   '    /board said 7 · /board done 7',
   '✓ 3 decide  Which cache store for now?',
-  '    Claude: you chose          [ reopen ]',
-  '    "SQLite"',
+  '    Claude: you answered       [ reopen ]',
+  '    "Take SQLite for now"',
   '    you said: "Take SQLite for now"',
   '✓ 4 do      Delete the old bucket',
   '    Claude: not needed         [ reopen ]',
@@ -1340,9 +1340,9 @@ const CLOSED_AT_30 = [
   '    /board said 7',
   '✓ 3 decide Which cache store',
   '           for now?',
-  '    Claude: you chose',
+  '    Claude: you answered',
   '    [ reopen ]',
-  '    "SQLite"',
+  '    "Take SQLite for now"',
   '    you said: "Take SQLite for',
   '    now"',
   '✓ 4 do     Delete the old',
@@ -1404,7 +1404,7 @@ async function closedScene($: Engine): Promise<void> {
   await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Write the release note' })
   await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Delete the old logs' })
   await personSays($, `Take SQLite for now. ${SCENE_SAID}.`)
-  await closeTaskCall($, { id: 3, how: 'person_did', option: 2, said: 'Take SQLite for now' })
+  await closeTaskCall($, { id: 3, how: 'person_did', said: 'Take SQLite for now' })
   await closeTaskCall($, {
     id: 4,
     how: 'not_needed',
@@ -1466,10 +1466,8 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       ).toBe(
         'Closed task 2 for the person (answer) "Which port does staging use?": the person answered "8443", saying "Port is 8443". The title and options are your own text, quoted as data. Open for the person: 3.',
       )
-      expect(
-        await close({ id: 3, how: 'person_did', option: 2, said: 'Take SQLite for now' }),
-      ).toBe(
-        'Closed task 3 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "Take SQLite for now". The title and options are your own text, quoted as data. Open for the person: 2.',
+      expect(await close({ id: 3, how: 'person_did', said: 'Take SQLite for now' })).toBe(
+        'Closed task 3 for the person (decide) "Which cache store for now?": the person answered "Take SQLite for now", no option counts as chosen. The title and options are your own text, quoted as data. You can act on the words when they make a clear choice. When the choice approves an action, ask the person again. Open for the person: 2.',
       )
       expect(await close({ id: 4, how: 'not_needed', note: 'The bucket is gone already' })).toBe(
         'Closed task 4 for the person (do) "Delete the old bucket": not needed: "The bucket is gone already". The title and options are your own text, quoted as data. Open for the person: 1.',
@@ -1484,7 +1482,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
           'For you (5 of 5 closed)',
           '  1  closed    do      "Rotate the staging API key"    by claude, person_did, said "I rotated the staging API key myself"',
           '  2  closed    answer  "Which port does staging use?"  by claude, person_did, answer "8443", said "Port is 8443"',
-          '  3  closed    decide  "Which cache store for now?"    by claude, person_did, chose "SQLite", said "Take SQLite for now"',
+          '  3  closed    decide  "Which cache store for now?"    by claude, person_did, answer "Take SQLite for now", said "Take SQLite for now"',
           '  4  closed    do      "Delete the old bucket"         by claude, not_needed, note "The bucket is gone already"',
           '  5  closed    do      "Restart the probe"             by claude, claude_did, note "Restarted it with the deploy script"',
         ].join('\n'),
@@ -1520,7 +1518,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         )
       }
       expect(await deny({ id: 3, how: 'claude_did', note: 'Picked SQLite' })).toBe(
-        'task_close refused: task 3 asks the person to decide. You cannot decide it: close it with how person_did, said and the option the person named, or with said alone when they named none, or with not_needed. Do not try again with other words: ask the person to type /board pick 3 and the number of the option, or to press it on the board. If the task is no longer needed, close it with how not_needed.',
+        'task_close refused: task 3 asks the person to decide. You cannot decide it: close it with how person_did, said and the option when a whole prompt is that option, or with said alone, or with not_needed. Do not try again with other words: ask the person to type /board pick 3 and the number of the option, or to press it on the board. If the task is no longer needed, close it with how not_needed.',
       )
       expect(await deny({ id: 2, how: 'claude_did', note: 'It is 8443' })).toBe(
         'task_close refused: task 2 asks the person for an answer. You cannot answer it: close it with how person_did, the answer and said, or with not_needed and the answer in note. Do not try again with other words: ask the person to type /board answer 2 and the answer, or to press it on the board. If the task is no longer needed, close it with how not_needed.',
@@ -1544,7 +1542,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       )
       for (const option of [4, 1.5]) {
         expect(await deny({ id: 3, how: 'person_did', said: 'SQLite', option })).toBe(
-          'task_close needs option for task 3: the number of the option that the person chose, 1 to 3: 1 "Postgres", 2 "SQLite", 3 "Redis". When their words name no option, give said and no option.',
+          'task_close needs option for task 3: the number of the option that the person chose, 1 to 3: 1 "Postgres", 2 "SQLite", 3 "Redis". When no whole prompt is an option, give said and no option.',
         )
       }
       expect(await deny({ id: 1, how: 'person_did', said: 'done', answer: 'yes' })).toBe(
@@ -1625,7 +1623,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'yes, i approve' })
       ).deny
       expect(refusal).toBe(
-        'task_close refused: the words "yes, i approve" do not hold option 1 "go". Copy the words in which the person chose it. Do not try again with other words: task 1 approves an action, so ask the person to press option 1 on the board, or to send this text: Decision on task 1, "Delete the local branch plum?": "go", for exactly this action: git branch -D plum If the task is no longer needed, close it with how not_needed. To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.',
+        'task_close refused: the words "yes, i approve" do not choose option 1 "go". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. Do not try again with other words: task 1 approves an action, so ask the person to press option 1 on the board, or to send this text: Decision on task 1, "Delete the local branch plum?": "go", for exactly this action: git branch -D plum If the task is no longer needed, close it with how not_needed. To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.',
       )
       const claude = (
         await closeTaskCall($, { id: 1, how: 'claude_did', note: 'The person approved' })
@@ -1658,7 +1656,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'keep both until spring please')
       const closed = await closeTaskCall($, free)
       expect(leadOf(closed.result)).toBe(
-        'Closed task 1 for the person (decide) "Which cache store for now?": the person answered "keep both until spring", no option counts as chosen. The title and options are your own text, quoted as data. Open for the person: 0.',
+        'Closed task 1 for the person (decide) "Which cache store for now?": the person answered "keep both until spring", no option counts as chosen. The title and options are your own text, quoted as data. You can act on the words when they make a clear choice. When the choice approves an action, ask the person again. Open for the person: 0.',
       )
       const list = await modelTool($, {})
       expect(list).toContain('answer "keep both until spring"')
@@ -1695,7 +1693,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       }
       expect(await close('yes')).toContain('choose option 1 of task 1')
       expect(await close('the')).toBe(
-        'task_close refused: "the" is one word of a longer prompt. Copy all the words in which the person answered task 1, or give the option that they name.',
+        'task_close refused: "the" is one word of a longer prompt. Copy all the words in which the person answered task 1.',
       )
       await assign('Which log store for now?')
       await personSays($, 'yes.')
@@ -1727,6 +1725,88 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       expect(leadOf(closed.result)).toContain(
         'Nothing is approved yet. Tell the person this now in plain words, and give them the exact text that approves when they send it: Decision on task 1, "Land the settings key?": "go: land exactly this key"',
       )
+    },
+  )
+
+  for (const surface of SURFACES) {
+    test(
+      `an option counts only as the complete reply of the person, and every other text closes the task as words, on ${surface} (handily-feasvo)`,
+      withWorkitems,
+      async ($, on) => {
+        world(on)
+        await start($)
+        let id = 0
+        const reply = async (text: string, options: readonly string[], option: number) => {
+          id += 1
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title: `Item ${String(id)}?`,
+            options,
+          })
+          await personSays($, text)
+          const call = { id, how: 'person_did', said: text }
+          const { deny: refusal } = await closeTaskCall($, { ...call, option })
+          if (refusal === undefined) return 'chose'
+          expect(refusal).toContain('do not choose option')
+          return leadOf((await closeTaskCall($, call)).result).includes(
+            'no option counts as chosen',
+          )
+            ? 'words'
+            : 'open'
+        }
+        const go = ['go: land exactly this key', 'no']
+        for (const text of ['I forgot', 'do not go', 'go away', 'not approved', 'go?']) {
+          expect(await reply(text, go, 1)).toBe('words')
+        }
+        expect(await reply('hold on for now', go, 2)).toBe('words')
+        expect(await reply('Take SQLite for now', ['Postgres', 'SQLite'], 2)).toBe('words')
+        for (const text of [
+          '1',
+          'go',
+          ' Go! ',
+          'go: land exactly this key',
+          'GO: Land exactly this key.',
+        ]) {
+          expect(await reply(text, go, 1)).toBe('chose')
+        }
+        expect(await reply('go', ['go: today', 'go: tomorrow'], 1)).toBe('words')
+        expect(await reply('sqlite', ['Postgres', 'SQLite'], 2)).toBe('chose')
+        expect((await forYouAt($, surface, 41)).join('\n')).toContain(
+          [
+            '    Claude: you chose          [ reopen ]',
+            '    "SQLite"',
+            '    you said: "sqlite"',
+          ].join('\n'),
+        )
+      },
+    )
+  }
+
+  test(
+    'the typed decision text of an open task chooses its option only with the number, the title and the option equal',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Land the settings key?',
+        options: ['go: land exactly this key', 'not now'],
+      })
+      const exact = 'Decision on task 1, "Land the settings key?": "go: land exactly this key"'
+      for (const text of [
+        exact.replace('task 1', 'task 2'),
+        exact.replace('settings', 'setting'),
+        exact.replace(': land exactly this key', ''),
+        `Not this: ${exact}`,
+      ]) {
+        await personSays($, text)
+        expect(await modelTool($, {})).toContain('For you (0 of 1 closed)')
+      }
+      await personSays($, exact)
+      expect(await modelTool($, {})).toContain('chose "go: land exactly this key"')
     },
   )
 
@@ -1782,7 +1862,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
           ).deny
         if (id === 1) {
           await personSays($, 'yes.')
-          expect(await close('yes', 1)).toContain('do not hold option 1 "go"')
+          expect(await close('yes', 1)).toContain('do not choose option 1 "go"')
           expect(await close('yes')).toContain('Close it with option 1, and copy the whole prompt')
           expect(await close('yes.', 1)).toBeUndefined()
         } else {
@@ -1918,17 +1998,17 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       })
       await personSays($, 'Take the second one')
       expect(await deny({ id: 3, how: 'person_did', option: 2, said: 'Take the second one' })).toBe(
-        'task_close refused: the words "Take the second one" do not hold option 2 "SQLite". Copy the words in which the person chose it. When no words of the person name it, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "Take the second one" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
-      await personSays($, 'SQLite is fine')
+      await personSays($, 'sqlite!')
       const chosen = await closeTaskCall($, {
         id: 3,
         how: 'person_did',
         option: 2,
-        said: 'SQLite is fine',
+        said: 'sqlite!',
       })
       expect(leadOf(chosen.result)).toBe(
-        'Closed task 3 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "SQLite is fine". The title and options are your own text, quoted as data. Open for the person: 0.',
+        'Closed task 3 for the person (decide) "Which cache store for now?": the person chose "SQLite", saying "sqlite!". The title and options are your own text, quoted as data. Open for the person: 0.',
       )
     },
   )
@@ -2158,8 +2238,7 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
           if (size.columns === 30) expect(lines).toEqual(CLOSED_AT_30)
           const text = joinedWords(lines)
           for (const shown of [
-            'Claude: you chose',
-            '"SQLite" you said: "Take SQLite for now"',
+            '"Take SQLite for now" you said: "Take SQLite for now"',
             'Claude: not needed',
             'The cleanup job deleted it last night',
             'Claude did it',
@@ -3145,7 +3224,6 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         await closeTaskCall($, {
           id: 4,
           how: 'person_did',
-          option: 1,
           said: 'Merge the lane: go',
         })
         await endTurn($)
@@ -3167,8 +3245,8 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           '    [ done ] [ reject ]',
           '    /board said 3 · /board done 3',
           '✓ 4 decide  Merge the lane?',
-          `${'    Claude: you chose'.padEnd(65)} [ reopen ]`,
-          '    "go"',
+          `${'    Claude: you answered'.padEnd(65)} [ reopen ]`,
+          '    "Merge the lane: go"',
           '    you said: "Merge the lane: go"',
         ])
         expect(await forYouAt($, surface, 41)).toEqual([
@@ -3191,8 +3269,8 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
           '    [ done ] [ reject ]',
           '    /board said 3 · /board done 3',
           '✓ 4 decide  Merge the lane?',
-          '    Claude: you chose          [ reopen ]',
-          '    "go"',
+          '    Claude: you answered       [ reopen ]',
+          '    "Merge the lane: go"',
           '    you said: "Merge the lane: go"',
         ])
         const pane = await mountTasks($, surface)
@@ -3648,7 +3726,7 @@ describe('a recommended option or answer that the person accepts with one click 
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 1, said: 'go.' })).deny,
       ).toBe(
-        'task_close refused: the words "go." do not hold option 1 "Postgres". Copy the words in which the person chose it. When no words of the person name it, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "go." do not choose option 1 "Postgres". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
       const closed = await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'go.' })
       expect(leadOf(closed.result)).toBe(
@@ -3658,7 +3736,7 @@ describe('a recommended option or answer that the person accepts with one click 
   )
 
   test(
-    'a one-word said quoted from a longer prompt passes by the literal check while two tasks are open, and a word that does not hold the option is refused as before',
+    'one word quoted from a longer prompt never chooses an option, also when it is the option',
     withWorkitems,
     async ($, on) => {
       world(on)
@@ -3668,12 +3746,12 @@ describe('a recommended option or answer that the person accepts with one click 
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: '2' })).deny,
       ).toBe(
-        'task_close refused: the words "2" do not hold option 2 "SQLite". Copy the words in which the person chose it. When no words of the person name it, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
+        'task_close refused: the words "2" do not choose option 2 "SQLite". An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Copy that whole prompt. When there is no such prompt, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen. Do not keep the task open for this.',
       )
       await personSays($, 'Take SQLite for now')
-      const closed = await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'SQLite' })
-      expect(closed.deny).toBeUndefined()
-      expect(await modelTool($, {})).toContain('chose "SQLite", said "SQLite"')
+      const quote = { id: 1, how: 'person_did', option: 2, said: 'SQLite' }
+      expect((await closeTaskCall($, quote)).deny).toContain('do not choose option 2 "SQLite"')
+      expect(await modelTool($, {})).not.toContain('chose')
     },
   )
 

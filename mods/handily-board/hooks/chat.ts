@@ -13,7 +13,8 @@ const LETTERS = /\p{L}+/gu
 const SPACES = /\s+/gu
 const ACCEPT_WORDS: ReadonlySet<string> = new Set(['go', 'yes', 'ok'])
 const OPTION_NUMBER = /^[1-9][0-9]*$/u
-const FINAL_PERIOD = /\.$/u
+const END_MARKS = /[.!]+$/u
+const SHORT_WORD_END = ':'
 
 export type KeptPrompt = BoardPersonLine
 
@@ -259,25 +260,40 @@ type ShortReply = { kind: 'accept' } | { kind: 'number'; option: number } | { ki
 
 export type ShortChoice = { option: number } | { answer: string }
 
+function bareText(text: string): string {
+  return text.trim().replace(END_MARKS, '').trim().toLocaleLowerCase()
+}
+
+function shortWord(option: string): string | undefined {
+  const end = option.indexOf(SHORT_WORD_END)
+  return end < 1 ? undefined : bareText(option.slice(0, end))
+}
+
+function optionsNamed(bare: string, options: readonly string[]): number[] {
+  if (bare === '') return []
+  const at = (name: (option: string) => string | undefined) =>
+    options.flatMap((option, index) => (name(option) === bare ? [index + 1] : []))
+  const full = at(bareText)
+  return full.length > 0 ? full : at(shortWord)
+}
+
 function shortReply(text: string, tasks: readonly BoardTask[]): ShortReply | undefined {
-  const bare = text.trim().replace(FINAL_PERIOD, '').toLocaleLowerCase()
+  const bare = bareText(text)
+  if (tasks.some((task) => optionsNamed(bare, task.options ?? []).length > 0)) {
+    return { kind: 'label' }
+  }
   if (ACCEPT_WORDS.has(bare)) return { kind: 'accept' }
   if (OPTION_NUMBER.test(bare)) return { kind: 'number', option: Number(bare) }
-  const isLabel = tasks.some((task) =>
-    (task.options ?? []).some((option) => option.toLocaleLowerCase() === bare),
-  )
-  return isLabel ? { kind: 'label' } : undefined
+  return undefined
 }
 
 function decideChoice(task: BoardTask, reply: ShortReply, text: string): ShortChoice | undefined {
   const options = task.options ?? []
-  const held = heldOptions(text, options)
-  const [index] = held
-  if (held.length === 1 && index !== undefined) return { option: index + 1 }
+  const [option, ...others] = optionsNamed(bareText(text), options)
+  if (option !== undefined) return others.length === 0 ? { option } : undefined
   if (reply.kind === 'number') {
     return reply.option <= options.length ? { option: reply.option } : undefined
   }
-  if (reply.kind === 'label') return undefined
   const { recommended } = task
   return typeof recommended === 'number' ? { option: recommended } : undefined
 }
@@ -302,10 +318,6 @@ export type OneWordSaid =
   | { kind: 'open'; ids: readonly number[] }
   | { kind: 'whole'; choice: ShortChoice | undefined }
 
-function bareText(text: string): string {
-  return text.trim().replace(FINAL_PERIOD, '')
-}
-
 export function oneWordSaid(
   list: BoardList,
   task: BoardTask,
@@ -328,12 +340,14 @@ export function freeWords(
   kept: readonly KeptPrompt[],
   said: string,
 ): FreeWords {
+  const since = kept.filter((one) => isSince(one, task))
+  const whole = since.find((one) => bareText(one.text) === bareText(said))
+  const reply = whole === undefined ? undefined : oneWordSaid(list, task, kept, whole.text)
+  if (reply !== undefined && reply.kind !== 'sentence') return reply
   if (/\s/u.test(said.trim())) return { kind: 'sentence' }
   const open = openDecisions(list)
   if (open.length >= 2) return { kind: 'open', ids: open.map((one) => one.id) }
-  const since = kept.filter((one) => isSince(one, task))
-  const whole = since.find((one) => bareText(one.text) === bareText(said))
-  if (whole !== undefined) return oneWordSaid(list, task, kept, whole.text)
+  if (reply !== undefined) return reply
   const isLine = since.some((one) =>
     one.text.split('\n').some((line) => bareText(line) === bareText(said)),
   )

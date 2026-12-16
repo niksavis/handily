@@ -1246,6 +1246,10 @@ Tasks for you (handily-9uj3n.8):
   origin `composer` or `bridge`, kept in memory only, since the oldest open task for the
   person. A said that no prompt holds is refused by name. A model can still invent a close, but
   it cannot invent the words of the person. The check is a guard against a mistake, not a gate.
+- An `option` counts only when a whole prompt of the person is its number, its full text, its
+  short word before the first colon, or `go`, `yes` or `ok` for the recommended option
+  (handily-feasvo). One rule holds for every decide task, because a list of the words that mark an
+  approval always has a gap. Before, `I forgot` held the option `go`.
 - `person_did` on a decide task takes `said` without `option` (handily-yv34jx). The words are then
   the answer, with the verb `answered`. They never count as a chosen option or as an approval, and
   the decision log leaves them out. A refused option names this way to close the task.
