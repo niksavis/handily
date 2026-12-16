@@ -6,6 +6,26 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.76.3 - 2026-12-16
+
+Your own words close a decide task, and a short pane draws faster.
+
+### Fixed
+
+- **Claude can close a decide task with your own words.** When you answered in the chat and named no
+  option, `task_close` refused, and the task stayed open on the board. Now the words are stored and
+  shown as the answer. No option counts as chosen. When the task asks for an approval, Claude tells
+  you that nothing is approved yet and gives you the text that approves. (handily-yv34jx)
+- **A short tasks pane draws faster.** When the rows did not fit the height of the pane, the board
+  drew the pane up to 16 times for one picture. Now it draws the pane at most 8 times, and the
+  picture is the same. (handily-4jvjih)
+
+### Known cases
+
+- **A short option can match inside a longer word.** When you type `hold on for now`, Claude can
+  close a task with the option `no`, because the word `now` holds it. 0.76.2 does the same.
+  (handily-feasvo)
+
 ## handily-board 0.76.2 - 2026-12-16
 
 A press on a task that just moved, or on the place of your last press, sends nothing and says so.
