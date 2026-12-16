@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test, type Plugin } from 'claude-code/testing'
+import { PANE, TOOL_ASSIGN, fakeWorkitems, mountTab, startOn, world } from './fixtures/board-kit'
 import {
   type DecisionHost,
   type DecisionSession,
@@ -155,4 +156,58 @@ describe('decisions file', () => {
     })
     expect(sessionFile(FOLDER, '../x')).toBeUndefined()
   })
+})
+
+const readResults: Plugin = {
+  name: 'read-results',
+  register(on) {
+    on('command.run', { command: 'read-results' }, async ($) => {
+      const { value } = await $.state.get({ plugin: 'handily-board', key: 'list' })
+      return { text: JSON.stringify(value?.tasks.map((task) => task.result?.at)) }
+    })
+  },
+}
+
+describe('When the person presses some seconds after the last draw, the board stores the time of the press', () => {
+  const PRESSED_AFTER_MS = 7_000
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    test(
+      `a decision, an answer and a rejection each hold the time of the press, on ${surface}`,
+      { plugins: [fakeWorkitems, readResults] },
+      async ($, on) => {
+        const seen = world(on)
+        on('session.id', () => ({ value: 'own' }))
+        await startOn($, surface)
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: 'Which port?',
+          options: ['1', '2'],
+        })
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'answer', title: 'Which name?' })
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Read the notes' })
+        const ui = await mountTab($, surface, PANE, 'dock', 60)
+        const pressedAt: number[] = []
+        const pressLater = async (press: () => Promise<unknown>) => {
+          await seen.clock.advance(PRESSED_AFTER_MS)
+          pressedAt.push(seen.clock.now())
+          await press()
+          await seen.clock.settle()
+        }
+        await pressLater(() => ui.press({ key: 'for-pick:1:2' }))
+        await pressLater(() => ui.input({ key: 'answer:2', text: 'staging' }))
+        await ui.press({ key: 'for-reject:3' })
+        await pressLater(() => ui.input({ key: 'reason:3', text: 'not now' }))
+        await ui.unmount()
+        const { text = '' } = await $.command.run({
+          command: 'read-results',
+          args: '',
+          origin: { kind: 'sdk' },
+          presentation: { isFullscreen: false, columns: 120 },
+        })
+        expect(JSON.parse(text)).toEqual([pressedAt[0], pressedAt[1], pressedAt[2]])
+      },
+    )
+  }
 })

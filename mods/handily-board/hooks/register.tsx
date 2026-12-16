@@ -2802,6 +2802,7 @@ function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id
       holds.clear()
       await notePaneChange($)
     },
+    now: () => $.clock.now(),
     panes: () => $.ui.panes(),
     fillPrompt: (text) => fillPrompt($, text),
     fillCommand: (text) => fillCommand($, text),
@@ -4527,7 +4528,7 @@ export const register: Register = (on, options) => {
     const shared = { ...sharedPaneOf($, places, sharedView.machineHeld), hotkeys: fixHotkeys }
     const waiting = shared.waiting.sessions
     const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
-    const answerOwn = ownAnswer(host, uiOf($, uiKeeps, SESSIONS_PANE.id), list, now)
+    const answerOwn = ownAnswer(host, uiOf($, uiKeeps, SESSIONS_PANE.id), list)
     const ownBoard: SharedBoard = {
       id: OWN_BOARD_ID,
       name: 'this',

@@ -1050,9 +1050,8 @@ export function ownAnswer(
   host: TaskHost,
   ui: PaneUi,
   list: BoardList,
-  now: number,
 ): (task: SharedTask, verb: RemoteVerb, text: string | null) => void {
-  const press = forYouPress(host, ui, actor(ui), { chat: ui.chat(), list }, now)
+  const press = forYouPress(host, ui, actor(ui), { chat: ui.chat(), list })
   return (task, verb, text) => {
     switch (verb) {
       case 'done':
@@ -1072,15 +1071,19 @@ function forYouPress(
   ui: PaneUi,
   act: Act,
   { chat, list }: { chat: ChatView; list: BoardList },
-  now: number,
 ) {
   const sender = { submit: ui.submitPrompt, fill: ui.fillPrompt }
-  const settle = (id: number, run: () => Promise<ForYouReply>, isSentNow = false) => {
+  const settle = (
+    id: number,
+    run: (pressedAt: number) => Promise<ForYouReply>,
+    isSentNow = false,
+  ) => {
     act(async () => {
       let isFailed = true
       try {
+        const pressedAt = await ui.now()
         if (isSentNow) await ui.drawn()
-        const reply = await run()
+        const reply = await run(pressedAt)
         ui.noteRow(id, reply.rowNote)
         isFailed = reply.rowNote !== undefined
         if (reply.rowNote === undefined) {
@@ -1111,11 +1114,11 @@ function forYouPress(
     })
   }
   const answer = (id: number, text: string) => {
-    settle(id, () => personAnswer(host, id, text, now), true)
+    settle(id, (pressedAt) => personAnswer(host, id, text, pressedAt), true)
   }
   return {
     done: (id: number) => {
-      settle(id, () => personDone(host, id, now))
+      settle(id, (pressedAt) => personDone(host, id, pressedAt))
     },
     answer,
     accept: answer,
@@ -1128,14 +1131,15 @@ function forYouPress(
     pick: (id: number, choice: number) => {
       const task = list.tasks.find((one) => one.id === id)
       const approval = task === undefined ? undefined : approvalText(task, choice)
-      if (approval === undefined) settle(id, () => personPick(host, id, choice, now), true)
-      else fillBox(id, () => approval)
+      if (approval === undefined) {
+        settle(id, (pressedAt) => personPick(host, id, choice, pressedAt), true)
+      } else fillBox(id, () => approval)
     },
     reject: (id: number, reason: string) => {
-      settle(id, () => personReject(host, id, reason, now))
+      settle(id, (pressedAt) => personReject(host, id, reason, pressedAt))
     },
     rejectNow: (id: number) => {
-      settle(id, () => personReject(host, id, '', now))
+      settle(id, (pressedAt) => personReject(host, id, '', pressedAt))
     },
     undo: (id: number) => {
       settle(id, () => personUndo(host, id))
@@ -1145,25 +1149,26 @@ function forYouPress(
     },
     keepOpen: (id: number) => {
       act(async () => {
-        await ui.keepChatOpen(id, now)
+        await ui.keepChatOpen(id, await ui.now())
         return undefined
       })
     },
     keepRan: (id: number) => {
       act(async () => {
-        await ui.keepRanOpen(id, now)
+        await ui.keepRanOpen(id, await ui.now())
         return undefined
       })
     },
     unneeded: (id: number) => {
-      settle(id, () => personUnneeded(host, id, now))
+      settle(id, (pressedAt) => personUnneeded(host, id, pressedAt))
     },
     said: (id: number) => {
-      settle(id, () => closeWithPrompt(host, id, chat, now))
+      settle(id, (pressedAt) => closeWithPrompt(host, id, chat, pressedAt))
     },
     opened: (id: number) => {
       act(async () => {
-        await host.edit((list) => openMarked(list, id, now))
+        const pressedAt = await ui.now()
+        await host.edit((list) => openMarked(list, id, pressedAt))
         return undefined
       })
     },
@@ -1243,7 +1248,7 @@ export async function drawPane(
       ? await host.isTurnRunning()
       : false,
     layout,
-    press: forYouPress(host, ui, act, { chat, list: all }, work.now),
+    press: forYouPress(host, ui, act, { chat, list: all }),
     fields,
     otherOpen: otherOpenCount(shared),
   }

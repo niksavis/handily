@@ -41,6 +41,7 @@ export type PaneOpened = { isPlaced: true } | { isPlaced: false; reason: string 
 export type OpenPane = { id: string; isShown: boolean; isPlaced: boolean }
 
 export type PaneUi = {
+  now: () => Promise<number>
   open: (pane: BoardPane, focus: boolean) => Promise<PaneOpened>
   close: (id: string) => Promise<void>
   panes: () => Promise<readonly OpenPane[]>
