@@ -1842,10 +1842,10 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
   )
 
   test(
-    'a short reply that the person sent while the task was closed never counts after the task opens again',
+    'a short reply that the person sent before the task opened again never counts for it',
     withWorkitems,
     async ($, on) => {
-      world(on)
+      const seen = world(on)
       await start($)
       await assignShip($)
       await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
@@ -1853,8 +1853,35 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       await personSays($, 'go')
       await board($, 'reopen 1')
       const call = { id: 1, how: 'person_did', option: 1, said: 'go' }
-      expect((await closeTaskCall($, call)).deny).toContain('task_close refused')
-      expect(await modelTool($, {})).not.toContain('chose "go"')
+      expect((await closeTaskCall($, call)).deny).toContain('task 1 was not open when')
+      await seen.clock.advance(MINUTE)
+      await personSays($, 'go')
+      expect((await closeTaskCall($, call)).deny).toBeUndefined()
+      await seen.clock.advance(MINUTE)
+      await board($, 'reopen 1')
+      expect((await closeTaskCall($, call)).deny).toContain('closed and opened again after it')
+      await seen.clock.advance(MINUTE)
+      await personSays($, 'go')
+      expect((await closeTaskCall($, call)).deny).toBeUndefined()
+    },
+  )
+
+  test(
+    'the question answered in chat shows for the short word of an option and goes away after do not go',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Land the key?',
+        options: ['go: land', 'no'],
+      })
+      await personTurn($, 'go')
+      expect((await forYouAt($, 'terminal', 41)).join(' ')).toContain('answered in chat?')
+      await personTurn($, 'do not go')
+      expect((await forYouAt($, 'terminal', 41)).join(' ')).not.toContain('answered in chat?')
     },
   )
 
@@ -1871,9 +1898,17 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       ]) {
         await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title: 'Ship the build?', options })
       }
+      await $.tool.call({
+        tool: TOOL_ASSIGN,
+        kind: 'decide',
+        title: 'Push the tag?',
+        options: ['go: push it', 'no'],
+        approves: 'git push origin plum',
+      })
       await personSays($, 'task 1 go')
       await personSays($, 'task 2 go')
-      await personSays($, 'task 3 go...')
+      await personSays($, 'task 3 go..')
+      await personSays($, 'task 4 go')
       const list = String(await modelTool($, {}))
       expect(list).toContain('chose "go: today"')
       expect(list.split('chose')).toHaveLength(2)
@@ -3417,7 +3452,8 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         )
         await kept.unmount()
         await seen.clock.advance(MINUTE)
-        for (const text of ['do not go', 'go or not now?']) await personTurn($, text)
+        await personTurn($, 'go')
+        await personTurn($, 'do not go')
         const both = await mountTasks($, surface)
         expect(await forKeys(both, 'for-chat')).toEqual([])
         await both.unmount()

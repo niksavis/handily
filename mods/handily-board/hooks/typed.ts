@@ -1,6 +1,6 @@
 import type { BoardList, BoardResult, BoardTask } from '../types'
 import { MAX_ANSWER_LENGTH, openForPerson } from './for-you'
-import { namedOptions } from './chat'
+import { optionsNamed } from './chat'
 import { promptAnswer } from './said'
 import { quoted } from './tasks'
 
@@ -62,10 +62,9 @@ function label(text: string): string {
 function settleOf(task: BoardTask, said: string): Pick<BoardResult, 'verb' | 'text'> {
   const options = task.options ?? []
   const full = options.filter((option) => label(option) === label(said))
-  const named =
-    full.length > 0
-      ? full
-      : namedOptions(label(said), options).flatMap((at) => options.slice(at - 1, at))
+  const isPlain = task.approve === undefined && task.approves === undefined
+  const short = isPlain ? optionsNamed(label(said), options) : []
+  const named = full.length > 0 ? full : short.flatMap((at) => options.slice(at - 1, at))
   const [option] = named
   if (task.kind === 'decide' && option !== undefined && named.length === 1) {
     return { verb: 'chose', text: option }

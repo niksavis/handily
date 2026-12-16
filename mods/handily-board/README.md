@@ -580,9 +580,9 @@ For you  ◆ 3 open
   as `task 10 go` or `Task 10: use the old port`, closes the open task 10 at once, also when the
   board does not react. Claude gets the prompt as you typed it.
   - Text that is exactly an option chooses that option. `go` also chooses `go (recommended)` and
-    `go: land this key`, when no other option has that short word. On a
-    `do` task, `done` marks it done. Any other text is stored as your answer or instruction, and
-    the board guesses no option from it.
+    `go: land this key`, when no other option has that short word. On a task with `approves` or
+    `approve` the short word chooses nothing. On a `do` task, `done` marks it done. Any other text
+    is stored as your answer or instruction, and the board guesses no option from it.
   - A small typing error in the word `task`, such as `tasl 10`, and a mark after the number, such
     as `task 10.`, do not matter. `tasks 1 and 2` is no answer.
   - A number that matches no open task for you changes nothing on the board. The first answer to a
@@ -931,7 +931,8 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   are decide or answer tasks, the line tells Claude to ask which one and to close none.
 - Such a word counts only for a task that was your one open decide or answer task when you sent
   it. When two or more were open, it counts for none of them, also after the others are closed.
-  It never counts for a task that Claude assigns later. `task_close` then refuses, such as
+  It never counts for a task that Claude assigns later, or for a task that was closed and
+  opened again after it. `task_close` then refuses, such as
   "task_close refused: "go" alone names no task, because tasks 1 and 3 were open for the person."
   To answer one of them, press its option, or type `task 1 go`.
   A bare `go`, `yes` or `ok` on an answer task with a recommendation accepts only the

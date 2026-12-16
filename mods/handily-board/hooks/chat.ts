@@ -157,6 +157,12 @@ export function promptsSince(view: PromptsView, task: BoardTask): PromptsSince |
   return { count, last }
 }
 
+function mentionsOption(text: string, options: readonly string[]): boolean {
+  return options.some(
+    (option) => holdsWord(text, option) || holdsWord(text, shortWord(option) ?? ''),
+  )
+}
+
 function replyChoice(task: BoardTask, text: string): number | undefined {
   const reply = shortReply(text, [task])
   const choice = reply === undefined ? undefined : choiceOf(task, reply, text)
@@ -169,8 +175,7 @@ function chatMarkOf(task: BoardTask, words: PersonWords): ChatMark | undefined {
     (one) =>
       isSince(one, task) &&
       one.seq > since &&
-      (replyChoice(task, one.text) !== undefined ||
-        heldOptions(one.text, task.options ?? []).length > 0),
+      (replyChoice(task, one.text) !== undefined || mentionsOption(one.text, task.options ?? [])),
   )
   if (prompt === undefined) return words.marks.get(task.id)
   const option = replyChoice(task, prompt.text)
@@ -260,11 +265,7 @@ function shortWord(option: string): string | undefined {
   return end < 1 ? undefined : bareText(option.slice(0, end))
 }
 
-export function namedOptions(text: string, options: readonly string[]): number[] {
-  return optionsNamed(bareText(text), options)
-}
-
-function optionsNamed(bare: string, options: readonly string[]): number[] {
+export function optionsNamed(bare: string, options: readonly string[]): number[] {
   if (bare === '') return []
   const at = (name: (option: string) => string | undefined) =>
     options.flatMap((option, index) => (name(option) === bare ? [index + 1] : []))
@@ -284,7 +285,7 @@ function shortReply(text: string, tasks: readonly BoardTask[]): ShortReply | und
 
 function decideChoice(task: BoardTask, reply: ShortReply, text: string): ShortChoice | undefined {
   const options = task.options ?? []
-  const named = namedOptions(text, options)
+  const named = optionsNamed(bareText(text), options)
   const isNumber = reply.kind === 'number' && reply.option <= options.length
   const [option, ...others] = new Set(isNumber ? [...named, reply.option] : named)
   if (option !== undefined) return others.length === 0 ? { option } : undefined
@@ -313,12 +314,13 @@ export function openDecisionIds(list: BoardList): number[] {
 }
 
 function isOnlyDecision(prompt: KeptPrompt, task: BoardTask): boolean {
-  return prompt.decisions?.length === 1 && prompt.decisions[0] === task.id
+  const isLater = task.closedAt === undefined || prompt.at > task.closedAt
+  return isLater && prompt.decisions?.length === 1 && prompt.decisions[0] === task.id
 }
 
 export type OneWordSaid =
   | { kind: 'sentence' }
-  | { kind: 'open'; ids: readonly number[] }
+  | { kind: 'open'; ids: readonly number[] | undefined }
   | { kind: 'whole'; choice: ShortChoice | undefined }
 
 export function oneWordSaid(
@@ -332,7 +334,7 @@ export function oneWordSaid(
   if (whole.some((one) => isOnlyDecision(one, task))) {
     return { kind: 'whole', choice: choiceOf(task, reply, said) }
   }
-  return { kind: 'open', ids: whole.at(-1)?.decisions ?? [] }
+  return { kind: 'open', ids: whole.at(-1)?.decisions }
 }
 
 export type FreeWords = { kind: 'fragment' } | OneWordSaid
@@ -343,21 +345,20 @@ export function freeWords(
   kept: readonly KeptPrompt[],
   said: string,
 ): FreeWords {
+  const bare = bareText(said)
   const since = kept.filter((one) => isSince(one, task))
   const whole =
     since.find((one) => one.text.trim() === said.trim()) ??
-    since.find((one) => bareText(one.text) === bareText(said))
+    since.find((one) => bareText(one.text) === bare)
   const reply = whole === undefined ? undefined : oneWordSaid(task, kept, whole.text)
   if (reply !== undefined && reply.kind !== 'sentence') return reply
   if (/\s/u.test(said.trim())) return { kind: 'sentence' }
-  const open = openDecisionIds(list)
-  const isSure = whole !== undefined && isOnlyDecision(whole, task)
-  if (open.length >= 2 && !isSure) return { kind: 'open', ids: open }
-  if (reply !== undefined) return reply
-  const isLine = since.some((one) =>
-    one.text.split('\n').some((line) => bareText(line) === bareText(said)),
-  )
-  return { kind: isLine ? 'sentence' : 'fragment' }
+  const sent =
+    whole ?? since.find((one) => one.text.split('\n').some((line) => bareText(line) === bare))
+  if (sent === undefined) return { kind: 'fragment' }
+  return openDecisions(list).length >= 2 && !isOnlyDecision(sent, task)
+    ? { kind: 'open', ids: sent.decisions }
+    : { kind: 'sentence' }
 }
 
 function choiceText(choice: ShortChoice): string {

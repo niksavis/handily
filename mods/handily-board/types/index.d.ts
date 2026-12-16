@@ -58,6 +58,7 @@ export type BoardTask = {
   result?: BoardResult
   isWithdrawn?: boolean
   reopened?: BoardCloseHow
+  closedAt?: number
 } & BoardSource
 
 export type BoardList = {

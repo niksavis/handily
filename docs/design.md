@@ -1253,7 +1253,8 @@ Tasks for you (handily-9uj3n.8):
 - Each kept prompt holds the ids of the decide and answer tasks that were open when the person
   sent it (handily-mk07xa). A short reply counts only for a task that was alone in that list. The
   count at the close is not enough: Claude could close one of two tasks, and the old `go` then
-  approved the other one.
+  approved the other one. A task that opens again keeps the time of its last close, and a reply
+  from before that time does not count.
 - `person_did` on a decide task takes `said` without `option` (handily-yv34jx). The words are then
   the answer, with the verb `answered`. They never count as a chosen option or as an approval, and
   the decision log leaves them out. A refused option names this way to close the task.

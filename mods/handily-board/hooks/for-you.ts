@@ -403,8 +403,9 @@ export function assignTask(
   }
 }
 
-function withoutResult(task: BoardTask): BoardTask {
+export function withoutResult(task: BoardTask): BoardTask {
   const open = { ...task }
+  if (task.result !== undefined) open.closedAt = task.result.at
   delete open.result
   return open
 }
@@ -1467,10 +1468,13 @@ function wholeRefusal(
   return isChosen ? undefined : optionRefusal(task, said, option)
 }
 
-function sentWhen(task: BoardTask, ids: readonly number[]): string {
-  return ids.length >= 2
-    ? `tasks ${andText(ids)} were open for the person`
-    : `task ${String(task.id)} was not the only open decision when the person sent it`
+function sentWhen(task: BoardTask, ids: readonly number[] | undefined): string {
+  const number = String(task.id)
+  if (ids === undefined) return 'the board does not know which tasks were open when it was sent'
+  if (ids.length >= 2) return `tasks ${andText(ids)} were open for the person`
+  return ids.includes(task.id)
+    ? `task ${number} was closed and opened again after it`
+    : `task ${number} was not open when the person sent it`
 }
 
 function saidRefusal(
@@ -1487,12 +1491,13 @@ function saidRefusal(
   }
   const option = asked.verb === 'chose' ? asked.text : null
   const isFree = asked.verb === 'answered' && task.kind === 'decide'
+  const isAction = task.approve !== undefined || task.approves !== undefined
   const word = isFree ? freeWords(list, task, kept, said) : oneWordSaid(task, kept, said)
   switch (word.kind) {
     case 'fragment':
       return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}.`
     case 'open':
-      return `task_close refused: ${quoted(said)} alone names no task, because ${sentWhen(task, word.ids)}. It never counts for task ${number} later. ${askAgainText(task.id)}`
+      return `task_close refused: ${quoted(said)} alone names no task, because ${sentWhen(task, word.ids)}. It never counts for task ${number} later. ${isAction ? personWay(task) : askAgainText(task.id)}`
     case 'whole':
       return wholeRefusal(task, asked, said, word.choice)
     case 'sentence':

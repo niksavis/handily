@@ -1,6 +1,6 @@
 import type { BoardList, BoardResultVerb, BoardTask, BoardTaskKind } from '../types'
 import type { TaskHost } from './commands'
-import { type ForYouReply, answerRefusal, settleTask } from './for-you'
+import { type ForYouReply, answerRefusal, settleTask, withoutResult } from './for-you'
 import { isRecord } from './store'
 import { quoted } from './tasks'
 
@@ -109,9 +109,7 @@ export function withRemoteBack(
 ): { list: BoardList; value: undefined } {
   const tasks = list.tasks.map((task) => {
     if (task.id !== settled.id || task.result?.at !== settled.result?.at) return task
-    const open = { ...task, status: 'pending' as const }
-    delete open.result
-    return open
+    return { ...withoutResult(task), status: 'pending' as const }
   })
   return { list: { ...list, tasks }, value: undefined }
 }
