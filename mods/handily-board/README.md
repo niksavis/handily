@@ -1004,21 +1004,23 @@ That task names a push, so only its own session can take the answer. The button 
   wrote. The button names the option that the text approves.
 - The asking board compares the task and the text at the time of the press. When the text changed,
   it fills nothing, the row shows the new text, and you can press again.
-- A draft in that prompt box stays as it is.
+- A draft in that prompt box stays as it is. When you type there in the same moment, the text can
+  land after your words. The row then says so.
 - The session name is never cut. A long name goes on to the next line.
 - A task with no approving option, such as `release | wait`, gets a button that only opens the
   session.
 - The row keeps its place and shows the result for 30 seconds:
 
-| Line                                                          | What to do                                   |
-| ------------------------------------------------------------- | -------------------------------------------- |
-| `dev is open and filled: press Enter there`                   | Read the text there and press Enter.         |
-| `dev is open, not filled: it has a draft`                     | Send or clear the draft, then press again.   |
-| `dev is open, not filled: a dialog is open`                   | Answer the dialog, then press again.         |
-| `already answered in dev`                                     | Nothing.                                     |
-| `not filled: the text changed. Read it above and press again` | Read the new text first.                     |
-| `dev is open: answer there`                                   | The task has no approval text.               |
-| `dev did not answer: go to its terminal`                      | The board there gave no reply in 10 seconds. |
+| Line                                                             | What to do                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `dev is open and filled: press Enter there`                      | Read the text there and press Enter.                   |
+| `dev is open, not filled: it has a draft`                        | Send or clear the draft, then press again.             |
+| `dev is open, not filled: a dialog is open`                      | Answer the dialog, then press again.                   |
+| `dev is open: its box holds a draft and the text. Read it there` | You typed in the same moment. Correct the text there.  |
+| `already answered in dev`                                        | The task was answered or closed there in the meantime. |
+| `not filled: the text changed. Read it above and press again`    | Read the new text first.                               |
+| `dev is open: answer there`                                      | The task has no approval text.                         |
+| `dev is open but did not answer: look at its prompt box`         | The board there gave no reply in 10 seconds.           |
 
 - Outside Herdr the board cannot open another terminal. It fills the text and names the terminal,
   such as `no Herdr. dev is filled: go to the terminal pts/7 and press Enter`.
@@ -1059,7 +1061,7 @@ format.
 | `failures`    | recent failures: `kind`, `at` and `passed_at`                     |
 | `for_person`  | the open tasks for you: `id`, `kind`, `title`, `options` and more |
 | `usage`       | the Usage verdicts, or `null` when the board has no reading       |
-| `fill`        | the end of the last press from another board, or `null`           |
+| `fills`       | the ends of the last 8 presses from other boards                  |
 
 `usage` holds `at`, the time of the newest reading in seconds since 1970, and `windows`, one
 object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `projected`,
@@ -1069,8 +1071,9 @@ object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `pro
 readings stay in the usage snapshot file.
 
 A task in `for_person` can hold `approval` with the approving `option` and its exact `text`, as
-[Open the session that asks](#open-the-session-that-asks) explains. `fill` holds `press`, the id
-of the press, and `end`: `filled`, `draft`, `dialog`, `answered`, `changed` or `failed`.
+[Open the session that asks](#open-the-session-that-asks) explains. Each entry of
+`fills` holds `press`, the id of the press, and `end`: `filled`, `draft`, `mixed`, `unsure`,
+`dialog`, `answered`, `changed` or `failed`.
 `board_read` leaves `approval` out.
 
 A reader derives the liveness from the file alone:

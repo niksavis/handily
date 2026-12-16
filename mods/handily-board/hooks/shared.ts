@@ -31,6 +31,7 @@ const OPTIONS_AT_MOST = 4
 const TEXT_AT_MOST = 200
 const NAME_AT_MOST = 255
 const APPROVAL_AT_MOST = 2000
+export const FILLS_AT_MOST = 8
 const SHORT_ID = 4
 const FILE_NAME = /^[A-Za-z0-9_-]{1,128}\.json$/u
 const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
@@ -94,7 +95,7 @@ export type SharedBoard = {
   state: SharedState | null
   waitsOn: string | null
   failures: readonly SharedFailure[]
-  fill?: SharedFill | null
+  fills?: readonly SharedFill[]
   updatedAt: number
 }
 
@@ -115,7 +116,7 @@ export type SharedReadHost = StateEnvHost<SharedVariable> & {
 export type ShareKeep = {
   title: string | undefined
   usageOf: (nowMs: number) => Record<string, unknown> | null
-  fill: SharedFill | null
+  fills: readonly SharedFill[]
   text: string
   at: number
   hasOpen: boolean
@@ -126,7 +127,7 @@ export function shareKeep(): ShareKeep {
   return {
     title: undefined,
     usageOf: () => null,
-    fill: null,
+    fills: [],
     text: '',
     at: 0,
     hasOpen: false,
@@ -172,7 +173,7 @@ export function boardFileOf(facts: {
   tasks: readonly SharedTask[]
   beat: SharedBeat
   usage?: Record<string, unknown> | null
-  fill?: SharedFill | null
+  fills?: readonly SharedFill[]
 }): Record<string, unknown> {
   const { beat } = facts
   return {
@@ -199,7 +200,7 @@ export function boardFileOf(facts: {
       takes_answer: takesAnswer,
     })),
     usage: facts.usage ?? null,
-    fill: facts.fill ?? null,
+    fills: facts.fills ?? [],
   }
 }
 
@@ -223,8 +224,8 @@ async function writeShared(
   const hasOpen = tasks.length > 0 || doing !== null
   const now = await host.now()
   const usage = keep.usageOf(now)
-  const { fill } = keep
-  const text = JSON.stringify([doing, tasks, beat, isEnded, usage, fill])
+  const { fills } = keep
+  const text = JSON.stringify([doing, tasks, beat, isEnded, usage, fills])
   if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) {
@@ -239,7 +240,7 @@ async function writeShared(
     return
   }
   const path = `${rule.folder}/${file}`
-  const facts = { id, name: keep.title ?? name, now, endedAt, doing, beat, usage, fill }
+  const facts = { id, name: keep.title ?? name, now, endedAt, doing, beat, usage, fills }
   const hasApproval = tasks.some(({ approval }) => approval !== null)
   const isPrivate = async () => hasApproval && (await host.isPrivate(path))
   const writeWhole = () => host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks })))
@@ -283,10 +284,13 @@ function approvalOf(value: unknown): Approving | null {
   return text.length > APPROVAL_AT_MOST ? null : { option: cut(option, TEXT_AT_MOST), text }
 }
 
-function fillOf(value: unknown): SharedFill | null {
-  if (!isRecord(value) || !isPressId(value.press)) return null
-  const end = FILL_ENDS.find((one) => one === value.end)
-  return end === undefined ? null : { press: value.press, end }
+function fillsOf(value: unknown): SharedFill[] {
+  const listed: readonly unknown[] = Array.isArray(value) ? value.slice(-FILLS_AT_MOST) : []
+  return listed.flatMap((one) => {
+    if (!isRecord(one) || !isPressId(one.press)) return []
+    const end = FILL_ENDS.find((known) => known === one.end)
+    return end === undefined ? [] : [{ press: one.press, end }]
+  })
 }
 
 export function withoutApprovals(board: Record<string, unknown>): Record<string, unknown> {
@@ -354,7 +358,7 @@ export function parseShared(id: string, text: string, now: number): SharedBoard 
     state: STATES.find((one) => one === value.state) ?? null,
     waitsOn: typeof value.waits_on === 'string' ? cut(value.waits_on, WAITS_ON_AT_MOST) : null,
     failures: failuresOf(value.failures),
-    fill: fillOf(value.fill),
+    fills: fillsOf(value.fills),
     updatedAt: at,
   }
 }
@@ -400,7 +404,7 @@ export async function readShared(
         (board.tasks.length > 0 ||
           board.doing !== null ||
           board.failures.length > 0 ||
-          (board.fill ?? null) !== null ||
+          (board.fills ?? []).length > 0 ||
           board.state !== null)
       )
         boards.push(board)

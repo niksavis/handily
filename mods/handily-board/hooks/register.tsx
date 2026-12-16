@@ -50,6 +50,7 @@ import {
   shareKeep,
   shareTasks,
   withoutApprovals,
+  FILLS_AT_MOST,
 } from './shared'
 import { type StepTokens, withCost, withTokens } from './spend'
 import {
@@ -1049,6 +1050,8 @@ type SharedView = {
   machineHeld: Map<string, SharedHold>
   hotkeys: Map<string, string>
   jumps: Map<string, Jump>
+  jumping: Set<string>
+  filling: Promise<unknown>
   presses: number
   waits: {
     at: number | undefined
@@ -1073,6 +1076,8 @@ const sharedView: SharedView = {
   machineHeld: new Map(),
   hotkeys: new Map(),
   jumps: new Map(),
+  jumping: new Set(),
+  filling: Promise.resolve(),
   presses: 0,
   waits: {
     at: undefined,
@@ -1460,6 +1465,8 @@ async function jumpToSession(
   task: SharedTask,
 ): Promise<void> {
   const key = rowKey({ board, task })
+  if (sharedView.jumping.has(key)) return
+  sharedView.jumping.add(key)
   const { run, home, debug } = sessionsHost($)
   const session = { tool: 'claude', id: board.id, name: board.name } as const
   try {
@@ -1497,6 +1504,8 @@ async function jumpToSession(
     debug(`handily-board: the session was not opened: ${String(error)}`)
     sharedView.jumps.delete(key)
     showGlyphToast($, refusedParts('Session not opened', `answer in ${board.name}`))
+  } finally {
+    sharedView.jumping.delete(key)
   }
   $.clock.after(SENT_FOR_MS, () => {
     $.ui.invalidate('ui.render')
@@ -1508,13 +1517,21 @@ async function takeOwnFill($: EngineInterface, ask: Omit<FillAsk, 'press'>): Pro
     read: async () => (await $.prompt.read()).text,
     fill: (text) => $.prompt.fill({ text, mode: 'append' }),
   }
-  return takeFill(box, (await $.state.get(LIST)).value ?? EMPTY_LIST, ask)
+  const run = async () => takeFill(box, (await $.state.get(LIST)).value ?? EMPTY_LIST, ask)
+  const done = sharedView.filling.then(run, run)
+  sharedView.filling = done
+  return done
 }
 
 async function jumpToOwn($: EngineInterface, board: SharedBoard, task: SharedTask): Promise<void> {
   const { id, askedAt, approval } = task
-  const end =
-    approval === null ? 'none' : await takeOwnFill($, { task: id, askedAt, text: approval.text })
+  let end: Jump['end'] = 'none'
+  try {
+    if (approval !== null) end = await takeOwnFill($, { task: id, askedAt, text: approval.text })
+  } catch (error) {
+    $.ui.log(`handily-board: the prompt box was not filled: ${String(error)}`, { to: 'debug' })
+    end = 'failed'
+  }
   sharedView.jumps.set(rowKey({ board, task }), {
     at: await $.clock.now(),
     isOpen: true,
@@ -1527,7 +1544,7 @@ async function jumpToOwn($: EngineInterface, board: SharedBoard, task: SharedTas
 
 async function fillFromBoard($: EngineInterface, ask: FillAsk): Promise<string> {
   const end = await takeOwnFill($, ask)
-  sharedKeep.fill = { press: ask.press, end }
+  sharedKeep.fills = [...sharedKeep.fills, { press: ask.press, end }].slice(-FILLS_AT_MOST)
   await shareOpenTasks($)
   return `a press on another board asked for the approval text of task ${String(ask.task)}: ${end}`
 }

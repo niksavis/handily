@@ -35,12 +35,17 @@ async function endOf(
 ): Promise<JumpEnd> {
   const press = await host.pressId()
   const ask: FillAsk = { task: task.id, askedAt: task.askedAt, text, press }
-  if (!(await host.send(board, fillAskText(ask)))) return 'lost'
+  try {
+    if (!(await host.send(board, fillAskText(ask)))) return 'lost'
+  } catch {
+    return 'lost'
+  }
   const until = (await host.now()) + JUMP_WAIT_MS
   do {
     await host.sleep(JUMP_READ_EVERY_MS)
-    const fill = (await host.read()).find((one) => one.id === board.id)?.fill
-    if (fill?.press === press) return fill.end
+    const fills = (await host.read()).find((one) => one.id === board.id)?.fills ?? []
+    const fill = fills.find((one) => one.press === press)
+    if (fill !== undefined) return fill.end
   } while ((await host.now()) < until)
   return 'silent'
 }
@@ -98,6 +103,14 @@ export function jumpText(name: string, jump: Jump): string {
         ? `${name} is open, not filled: ${why}`
         : `${herdr}${name} is not filled: ${why}; ${whereText(jump)}`
     }
+    case 'mixed':
+      return isOpen
+        ? `${name} is open: its box holds a draft and the text. Read it there`
+        : `${herdr}${name} holds a draft and the text: ${whereText(jump)} and read it`
+    case 'unsure':
+      return isOpen
+        ? `${name} is open: look if the text is in its prompt box`
+        : `${herdr}it is not sure that ${name} is filled: ${whereText(jump)}`
     case 'answered':
       return `already answered in ${name}`
     case 'changed':
@@ -107,9 +120,13 @@ export function jumpText(name: string, jump: Jump): string {
         ? `${name} is open: answer there`
         : `${herdr}answer in ${name}: ${whereText(jump)}`
     case 'lost':
-      return `not sent to ${name}: ${whereText(jump)}`
+      return isOpen
+        ? `${name} is open, not filled: it did not take the message`
+        : `not sent to ${name}: ${whereText(jump)}`
     case 'silent':
-      return `${name} did not answer: ${whereText(jump)}`
+      return isOpen
+        ? `${name} is open but did not answer: look at its prompt box`
+        : `${name} did not answer: ${whereText(jump)}`
   }
 }
 
@@ -135,5 +152,6 @@ export async function takeFill(
   const { isFilled, refusal } = await box.fill(found.text)
   if (refusal === 'dialog') return 'dialog'
   if ((await box.read()).trim() === found.text.trim()) return 'filled'
-  return isFilled ? 'draft' : 'failed'
+  if (isFilled) return 'mixed'
+  return refusal === 'unanswered' ? 'unsure' : 'failed'
 }

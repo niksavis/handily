@@ -81,7 +81,16 @@ export function parseRemote(message: string): RemoteAnswer | undefined {
 
 export type FillAsk = { task: number; askedAt: number | null; text: string; press: string }
 
-export const FILL_ENDS = ['filled', 'draft', 'dialog', 'answered', 'changed', 'failed'] as const
+export const FILL_ENDS = [
+  'filled',
+  'draft',
+  'mixed',
+  'unsure',
+  'dialog',
+  'answered',
+  'changed',
+  'failed',
+] as const
 
 export type FillEnd = (typeof FILL_ENDS)[number]
 

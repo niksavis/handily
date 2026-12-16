@@ -2564,10 +2564,12 @@ presses Enter there. No press approves by itself.
   (`fillFor` in `hooks/remote.ts`). It fills its own stored text, never the text of the message.
 - **Trust.** Any program of the same user can forge the message. The worst result is that the prompt
   box holds an approval text that this session wrote itself. Only Enter of the person sends it.
-- **Reply.** The asking board writes `fill` with the press id and the end in its board file. The
-  pressing board reads it every 0.5 seconds for at most 10 seconds.
+- **Reply.** The asking board writes the press id and the end to `fills` in its board file, which
+  keeps the last 8. The pressing board reads it every 0.5 seconds for at most 10 seconds.
+- **Double press.** One row sends one message at a time. The asking board fills one after the other.
 - **Draft.** The box must be empty. The fill uses the mode `append`, so a draft that the person
-  types in the same moment is not lost. The board reads the box again before it says `filled`.
+  types in the same moment is not lost. The board reads the box again before it says `filled`,
+  and says `mixed` when both stand there.
 - **File.** `$.fs.stat` gives no file mode. So the board reads it with `ls -ld` and writes the text
   only to a file that no other user can read or write. `approvingText` gives no text when
   `maskedCredentials` finds a secret. `board_read` never shows the text to a model.

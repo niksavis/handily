@@ -95,12 +95,29 @@ describe('When another board asks for the approval text, the asking session fill
       expect((await receive($, seen, pushAsk(seen))).consumed).toContain('task 1: filled')
       expect(box.draft).toBe(APPROVE_TEXT)
       expect(entered).toEqual([])
-      expect(ownFile(seen)?.fill).toEqual({ press: 'press-1', end: 'filled' })
+      expect(ownFile(seen)?.fills).toEqual([{ press: 'press-1', end: 'filled' }])
       expect(JSON.stringify(await $.tool.call({ tool: TOOL_LIST }))).toContain('Push the tag?')
       expect(ownFile(seen)?.tasks).toHaveLength(1)
       expect(decisionCount(seen)).toBe(0)
       await receive($, seen, pushAsk(seen))
       expect(box.fills).toEqual([APPROVE_TEXT])
+    },
+  )
+
+  test(
+    'two messages at the same time fill the text once and both get a reply',
+    withWorkitems,
+    async ($, on) => {
+      const { seen, box } = askingWorld(on)
+      await start($)
+      await $.tool.call(PUSH)
+      const ask = { task: 1, askedAt: seen.clock.now(), text: APPROVE_TEXT }
+      await Promise.all(
+        ['one', 'two'].map((press) => receive($, seen, fillAskText({ ...ask, press }))),
+      )
+      expect(box.draft).toBe(APPROVE_TEXT)
+      expect(ownFile(seen)?.fills).toHaveLength(2)
+      expect(ownFile(seen)?.fills?.every(({ end }) => end === 'filled')).toBe(true)
     },
   )
 
@@ -110,7 +127,7 @@ describe('When another board asks for the approval text, the asking session fill
     await $.tool.call(PUSH)
     await receive($, seen, pushAsk(seen))
     expect(box).toMatchObject({ draft: 'my half sentence', fills: [] })
-    expect(ownFile(seen)?.fill).toEqual({ press: 'press-1', end: 'draft' })
+    expect(ownFile(seen)?.fills).toEqual([{ press: 'press-1', end: 'draft' }])
   })
 
   test('a refused fill answers failed', withWorkitems, async ($, on) => {
@@ -119,7 +136,7 @@ describe('When another board asks for the approval text, the asking session fill
     await $.tool.call(PUSH)
     await receive($, seen, pushAsk(seen))
     expect(box.draft).toBe('')
-    expect(ownFile(seen)?.fill).toEqual({ press: 'press-1', end: 'failed' })
+    expect(ownFile(seen)?.fills).toEqual([{ press: 'press-1', end: 'failed' }])
   })
 
   test(
@@ -133,7 +150,7 @@ describe('When another board asks for the approval text, the asking session fill
       await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'The tag exists.' })
       await receive($, seen, ask)
       expect(box.fills).toEqual([])
-      expect(ownFile(seen)?.fill).toEqual({ press: 'press-1', end: 'answered' })
+      expect(ownFile(seen)?.fills).toEqual([{ press: 'press-1', end: 'answered' }])
     },
   )
 
@@ -159,7 +176,7 @@ describe('When another board asks for the approval text, the asking session fill
       ]
       for (const one of asks) {
         await receive($, seen, fillAskText(one))
-        expect(ownFile(seen)?.fill).toEqual({ press: 'press-2', end: 'changed' })
+        expect(ownFile(seen)?.fills?.at(-1)).toEqual({ press: 'press-2', end: 'changed' })
       }
       expect(ownFile(seen)?.tasks.find(({ id }) => id === 2)).toMatchObject({
         takesAnswer: true,
@@ -238,7 +255,7 @@ function putOther(seen: World, shared: Shared = {}, fill: unknown = null, isOpen
       name,
       updated_at: seen.clock.now(),
       for_person: isOpen ? [task] : [],
-      fill,
+      fills: fill === null ? [] : [{ press: 'older', end: 'draft' }, fill],
     }),
   )
 }
@@ -303,6 +320,20 @@ for (const surface of SURFACES) {
         expect(text).toContain(`fills: ${APPROVE_TEXT}`)
         expect(text).toContain('6: open dev, fill go')
         expect((await ui.find({ key: JUMP_KEY }))?.props).toMatchObject({ hotkey: '6' })
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `two presses on one drawn row send one message, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const { seen, sent, ui } = await pressingBoard($, on, surface, {}, () => undefined)
+        inHerdr(seen)
+        await Promise.all([ui.press({ key: JUMP_KEY }), ui.press({ key: JUMP_KEY })])
+        await seen.clock.advance(600)
+        await seen.clock.settle()
+        expect(sent).toHaveLength(1)
         await ui.unmount()
       },
     )
@@ -419,7 +450,7 @@ describe('When the press cannot fill or open, the row says what to do', () => {
     expect(await words()).toContain('opening dev')
     await seen.clock.advance(10_000)
     await seen.clock.settle()
-    expect(await words()).toContain('dev did not answer: go to its terminal')
+    expect(await words()).toContain('dev is open but did not answer: look at its prompt box')
     await ui.unmount()
   })
 
@@ -459,8 +490,9 @@ describe('the prompt box of the asking session', () => {
     const cases: readonly (readonly [string, boolean, string | undefined, FillEnd])[] = [
       ['', false, 'dialog', 'dialog'],
       [text, false, 'unanswered', 'filled'],
+      ['', false, 'unanswered', 'unsure'],
       ['', false, 'no_composer', 'failed'],
-      [`typed${text}`, true, undefined, 'draft'],
+      [`typed${text}`, true, undefined, 'mixed'],
     ]
     for (const [after, isFilled, refusal, end] of cases) {
       const reads = ['', after]
@@ -480,6 +512,9 @@ describe('the result line of a press', () => {
     const cases: readonly (readonly [Jump, string])[] = [
       [open, 'opening dev'],
       [{ ...open, end: 'failed' }, 'dev is open, not filled: its prompt box did not take the text'],
+      [{ ...open, end: 'mixed' }, 'dev is open: its box holds a draft and the text. Read it there'],
+      [{ ...open, end: 'unsure' }, 'dev is open: look if the text is in its prompt box'],
+      [{ ...open, end: 'lost' }, 'dev is open, not filled: it did not take the message'],
       [{ ...closed, end: 'filled' }, 'dev is filled: go to its terminal and press Enter'],
       [{ ...closed, end: 'draft' }, 'dev is not filled: it has a draft; go to its terminal'],
       [{ ...closed, end: 'none' }, 'answer in dev: go to its terminal'],
