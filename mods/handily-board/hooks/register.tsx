@@ -300,6 +300,7 @@ import {
   MOVED_AT_MOST_MS,
   MOVED_FOR_MS,
   MOVED_TICK_MS,
+  REFUSED_AGAIN_MS,
   REFUSED_FOR_MS,
   type RowGuard,
   type RowPlaces,
@@ -1314,6 +1315,8 @@ function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
         refuse(key)
         return false
       }
+      places.refused.delete(key)
+      places.unseen.delete(key)
       note(key)
       return true
     },
@@ -1333,6 +1336,9 @@ function notePlaces($: EngineInterface, places: RowPlaces, spans: RowSpans): voi
   if (places.unseen.size === 0) return
   const end = markRows(places.refused, [...places.unseen])
   places.unseen.clear()
+  $.clock.after(REFUSED_AGAIN_MS, () => {
+    $.ui.invalidate('ui.render')
+  })
   $.clock.after(REFUSED_FOR_MS, () => {
     if (end()) $.ui.invalidate('ui.render')
   })

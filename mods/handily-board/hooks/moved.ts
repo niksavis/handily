@@ -3,7 +3,8 @@ import type { RowSpan } from './fit'
 export const MOVED_FOR_MS = 700
 export const MOVED_TICK_MS = 100
 export const MOVED_AT_MOST_MS = 10_000
-export const REFUSED_FOR_MS = 10_000
+export const REFUSED_FOR_MS = 30_000
+export const REFUSED_AGAIN_MS = 5000
 export const PRESSED_FOR_MS = 30_000
 export const MOVED_SIGN = 'moved, not sent, press again'
 export const MOVED_SIGN_SHORT = 'moved, press again'
