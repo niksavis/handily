@@ -100,7 +100,7 @@ export function taskSpans(tree: RenderElement, columns: number): Map<string, Row
   return spans
 }
 
-function fitSteps(): { shrinking: PaneFit[]; folding: PaneFit[] } {
+function fitSteps(): { logs: PaneFit[]; items: PaneFit[]; folding: PaneFit[] } {
   const logs = Array.from({ length: LOG_ROWS_AT_MOST - LOG_ROWS_AT_LEAST }, (_, index) => ({
     ...WHOLE,
     logRows: LOG_ROWS_AT_MOST - 1 - index,
@@ -115,7 +115,7 @@ function fitSteps(): { shrinking: PaneFit[]; folding: PaneFit[] } {
     ...fewest,
     forYouShown: FOR_YOU_SHOWN - 1 - index,
   }))
-  return { shrinking: [...logs, ...items], folding }
+  return { logs, items, folding }
 }
 
 export function overText(count: number): string {
@@ -132,21 +132,22 @@ export function fitTree(
     tree.filter(isElement).reduce((sum, child) => sum + treeRows(child, bodyColumns), 0)
   let tree = draw(WHOLE)
   if (rowsOf(tree) <= bodyRows) return [...tree]
-  const { shrinking, folding } = fitSteps()
+  const { logs, items, folding } = fitSteps()
   const fitsAt = (fit: PaneFit) => {
     tree = draw(fit)
     return rowsOf(tree) <= bodyRows
   }
-  let fits = shrinking.length - 1
-  if (fitsAt(shrinking[fits] ?? WHOLE)) {
+  for (const steps of [logs, items]) {
+    let fits = steps.length - 1
+    if (!fitsAt(steps[fits] ?? WHOLE)) continue
     let tooTall = -1
     let drawn = fits
     while (fits - tooTall > 1) {
       drawn = Math.floor((tooTall + fits) / 2)
-      if (fitsAt(shrinking[drawn] ?? WHOLE)) fits = drawn
+      if (fitsAt(steps[drawn] ?? WHOLE)) fits = drawn
       else tooTall = drawn
     }
-    return [...(drawn === fits ? tree : draw(shrinking[fits] ?? WHOLE))]
+    return [...(drawn === fits ? tree : draw(steps[fits] ?? WHOLE))]
   }
   for (const fit of folding) if (fitsAt(fit)) return [...tree]
   const over = rowsOf(tree) + 1 - bodyRows

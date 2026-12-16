@@ -5,8 +5,9 @@ import { type PaneFit, fitTree } from './hooks/fit'
 import { LOG_ROWS_AT_MOST } from './hooks/log'
 import type { PaneElements } from './hooks/pane'
 
-const DRAWS_AT_MOST = 7
+const DRAWS_AT_MOST = 8
 const TASKS = 6
+const ITEMS = 5
 const TASKS_SHOWN = 3
 
 function line(text: string): RenderElement {
@@ -29,9 +30,14 @@ function elementsAt(bodyRows: number): PaneElements {
   } as unknown as PaneElements
 }
 
-function rowsAt({ logRows, itemsShown, forYouShown }: PaneFit): number {
+function closedItems({ logRows, itemsShown, forYouShown }: PaneFit): number {
   const foldRows = forYouShown < TASKS_SHOWN ? 2 : 1
   return logRows + itemsShown + forYouShown + foldRows + TASKS
+}
+
+function openItems(fit: PaneFit): number {
+  const stackedButton = fit.itemsShown < ITEMS ? 1 : 0
+  return closedItems({ ...fit, itemsShown: ITEMS }) + stackedButton
 }
 
 function inOrder(): PaneFit[] {
@@ -44,7 +50,7 @@ function inOrder(): PaneFit[] {
   return fits
 }
 
-test('at each pane height the pane draws the first fit that has room, in at most 7 draws', () => {
+function expectFirstFit(rowsAt: (fit: PaneFit) => number): void {
   for (let bodyRows = 1; bodyRows <= 40; bodyRows += 1) {
     const drawn: PaneFit[] = []
     const tree = fitTree(elementsAt(bodyRows), (fit) => {
@@ -59,4 +65,12 @@ test('at each pane height the pane draws the first fit that has room, in at most
     expect(tree.length).toBe(rowsAt(expected) + (first < 0 ? 1 : 0))
     expect(drawn.length).toBeLessThanOrEqual(DRAWS_AT_MOST)
   }
+}
+
+test('at each pane height the pane draws the first fit that has room, in few draws', () => {
+  expectFirstFit(closedItems)
+})
+
+test('when fewer items add a row, the pane still draws the first fit that has room', () => {
+  expectFirstFit(openItems)
 })
