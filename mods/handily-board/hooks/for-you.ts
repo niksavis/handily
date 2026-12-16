@@ -29,6 +29,7 @@ import {
   type KeptPrompt,
   type ShortChoice,
   acceptText,
+  askAgainText,
   andText,
   freeWords,
   oneWordSaid,
@@ -1184,7 +1185,7 @@ export async function personReopen(host: TaskHost, id: number): Promise<ForYouRe
   }
 }
 
-export type PromptSaid = { text: string; at: number; seq: number }
+export type PromptSaid = Omit<KeptPrompt, 'after'>
 
 export function keptSinceAsked(
   kept: readonly KeptPrompt[],
@@ -1466,6 +1467,12 @@ function wholeRefusal(
   return isChosen ? undefined : optionRefusal(task, said, option)
 }
 
+function sentWhen(task: BoardTask, ids: readonly number[]): string {
+  return ids.length >= 2
+    ? `tasks ${andText(ids)} were open for the person`
+    : `task ${String(task.id)} was not the only open decision when the person sent it`
+}
+
 function saidRefusal(
   list: BoardList,
   task: BoardTask,
@@ -1480,12 +1487,12 @@ function saidRefusal(
   }
   const option = asked.verb === 'chose' ? asked.text : null
   const isFree = asked.verb === 'answered' && task.kind === 'decide'
-  const word = (isFree ? freeWords : oneWordSaid)(list, task, kept, said)
+  const word = isFree ? freeWords(list, task, kept, said) : oneWordSaid(task, kept, said)
   switch (word.kind) {
     case 'fragment':
       return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}.`
     case 'open':
-      return `task_close refused: ${quoted(said)} alone names no task while tasks ${andText(word.ids)} are open for the person. Ask the person which task, and copy their words.`
+      return `task_close refused: ${quoted(said)} alone names no task, because ${sentWhen(task, word.ids)}. It never counts for task ${number} later. ${askAgainText(task.id)}`
     case 'whole':
       return wholeRefusal(task, asked, said, word.choice)
     case 'sentence':

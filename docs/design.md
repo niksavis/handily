@@ -1250,6 +1250,10 @@ Tasks for you (handily-9uj3n.8):
   short word before the first colon, or `go`, `yes` or `ok` for the recommended option
   (handily-feasvo). One rule holds for every decide task, because a list of the words that mark an
   approval always has a gap. Before, `I forgot` held the option `go`.
+- Each kept prompt holds the ids of the decide and answer tasks that were open when the person
+  sent it (handily-mk07xa). A short reply counts only for a task that was alone in that list. The
+  count at the close is not enough: Claude could close one of two tasks, and the old `go` then
+  approved the other one.
 - `person_did` on a decide task takes `said` without `option` (handily-yv34jx). The words are then
   the answer, with the verb `answered`. They never count as a chosen option or as an approval, and
   the decision log leaves them out. A refused option names this way to close the task.

@@ -1696,8 +1696,10 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
         'task_close refused: "the" is one word of a longer prompt. Copy all the words in which the person answered task 1.',
       )
       await assign('Which log store for now?')
-      await personSays($, 'yes.')
-      expect(await close('yes')).toContain('names no task while tasks 1 and 2 are open')
+      await personSays($, 'ok')
+      expect(await close('ok')).toContain(
+        'names no task, because tasks 1 and 2 were open for the person',
+      )
       expect(await modelTool($, {})).toContain('For you (0 of 2 closed)')
     },
   )
@@ -1793,6 +1795,90 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       },
     )
   }
+
+  test(
+    'a short reply chooses only for the one decision that was open when the person sent it (handily-mk07xa)',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      const assign = (title: string) =>
+        $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title,
+          options: ['go: delete exactly this', 'no'],
+        })
+      const close = async (id: number, said: string, option?: number) =>
+        (
+          await closeTaskCall($, {
+            id,
+            how: 'person_did',
+            said,
+            ...(option === undefined ? {} : { option }),
+          })
+        ).deny
+      await assign('Delete the draft?')
+      await assign('Delete the bucket?')
+      for (const said of ['go', '1']) {
+        await personSays($, said)
+        expect(await close(2, said, 1)).toContain('because tasks 1 and 2 were open')
+      }
+      await closeTaskCall($, { id: 1, how: 'not_needed', note: 'The draft is gone' })
+      for (const said of ['go', '1']) {
+        expect(await close(2, said, 1)).toContain('It never counts for task 2 later')
+        expect(await close(2, said)).toContain('type task 2 and the answer in one prompt')
+      }
+      expect(await modelTool($, {})).toContain('For you (1 of 2 closed)')
+      await personSays($, 'go!')
+      expect(await close(2, 'go!', 1)).toBeUndefined()
+      await assign('Delete the branch?')
+      expect(await close(3, 'go!', 1)).toContain('no prompt of the person since task 3')
+      await personSays($, 'go')
+      await assign('Delete the tag?')
+      expect(await close(4, 'go', 1)).toContain('no prompt of the person since task 4')
+      expect(await close(3, 'go', 1)).toBeUndefined()
+    },
+  )
+
+  test(
+    'a short reply that the person sent while the task was closed never counts after the task opens again',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      await assignShip($)
+      await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
+      await closeTaskCall($, { id: 1, how: 'not_needed', note: 'No build today' })
+      await personSays($, 'go')
+      await board($, 'reopen 1')
+      const call = { id: 1, how: 'person_did', option: 1, said: 'go' }
+      expect((await closeTaskCall($, call)).deny).toContain('task_close refused')
+      expect(await modelTool($, {})).not.toContain('chose "go"')
+    },
+  )
+
+  test(
+    'a typed task number with the short word of an option chooses it, and a short word of two options chooses none',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      for (const options of [
+        ['go: today', 'no'],
+        ['go: today', 'go: tomorrow'],
+        ['go', 'no'],
+      ]) {
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'decide', title: 'Ship the build?', options })
+      }
+      await personSays($, 'task 1 go')
+      await personSays($, 'task 2 go')
+      await personSays($, 'task 3 go...')
+      const list = String(await modelTool($, {}))
+      expect(list).toContain('chose "go: today"')
+      expect(list.split('chose')).toHaveLength(2)
+    },
+  )
 
   test(
     'the typed decision text of an open task chooses its option only with the number, the title and the option equal',
@@ -3331,12 +3417,12 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         )
         await kept.unmount()
         await seen.clock.advance(MINUTE)
-        await personTurn($, 'go or not now?')
+        for (const text of ['do not go', 'go or not now?']) await personTurn($, text)
         const both = await mountTasks($, surface)
-        expect(await forKeys(both, 'for-chat')).toEqual(['for-chat-close:2', 'for-chat-open:2'])
+        expect(await forKeys(both, 'for-chat')).toEqual([])
         await both.unmount()
         await seen.clock.advance(MINUTE)
-        await personTurn($, 'the lane is red\nNot now, wait\u{202e}')
+        await personTurn($, 'Not now.')
         const again = await mountTasks($, surface)
         expect(await forKeys(again, 'for-chat')).toEqual([
           'for-chat-close:1',
@@ -3347,7 +3433,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
         expect((await again.find({ key: 'for-chat-close:1' }))?.text).toBe('close as not now')
         expect((await again.find({ key: 'for-chat-close:2' }))?.text).toBe('close as not now')
         expect(joinedWords(forYouLines(unframed(await screen(again, 41))))).toContain(
-          'answered in chat? you said "Not now, wait\\u202e" · 18:14',
+          'answered in chat? you said "Not now." · 18:14',
         )
         await seen.clock.advance(MOVED_FOR_MS)
         await again.press({ key: 'for-chat-close:2' })
@@ -3463,7 +3549,7 @@ describe('decide tasks answered in the chat and tasks for the person that wait t
       const listed =
         '1 (decide) "Ship the build?"; 2 (decide) "Which cache store?"; 3 (decide) "Merge the lane?"'
       expect(openNotes(await personSays($, 'go'))).toEqual([
-        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt could accept tasks 1, 2 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
+        `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt could accept tasks 1, 2 and 3: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt. The titles are your own text, quoted as data.`,
       ])
       expect(openNotes(await personSays($, 'go ahead'))).toEqual([
         `${OPEN_LINE} ${listed}. When this prompt says the person did, answered or decided one, close it with task_close and copy their words into said. Keep a task that stays open with task_keep_open and a reason. Each open task is due until you close it or keep it open. This prompt holds "go", an option of tasks 1 and 3: ask which one; close none. The titles are your own text, quoted as data.`,
@@ -3694,12 +3780,13 @@ describe('a recommended option or answer that the person accepts with one click 
         kind: 'answer',
         title: 'Which port does staging use?',
       })
-      const ask = 'This prompt could accept tasks 1 and 3: ask which one; close none.'
+      const ask =
+        'This prompt could accept tasks 1 and 3: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.'
       for (const word of ['go', ' Yes. ', '2', 'sqlite']) {
         expect(acceptNotes(await personSays($, word))).toEqual([ask])
       }
-      const refusal = (said: string) =>
-        `task_close refused: "${said}" alone names no task while tasks 1 and 3 are open for the person. Ask the person which task, and copy their words.`
+      const refusal = (said: string, id = 1) =>
+        `task_close refused: "${said}" alone names no task, because tasks 1 and 3 were open for the person. It never counts for task ${String(id)} later. Ask the person which task they mean: they press the answer on the board, or type task ${String(id)} and the answer in one prompt.`
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 2, said: 'go' })).deny,
       ).toBe(refusal('go'))
@@ -3708,7 +3795,7 @@ describe('a recommended option or answer that the person accepts with one click 
       ).toBe(refusal('sqlite'))
       expect(
         (await closeTaskCall($, { id: 3, how: 'person_did', answer: '8443', said: 'Yes.' })).deny,
-      ).toBe(refusal('Yes.'))
+      ).toBe(refusal('Yes.', 3))
       expect(
         (await closeTaskCall($, { id: 2, how: 'person_did', said: 'go' })).deny,
       ).toBeUndefined()
@@ -3788,12 +3875,12 @@ describe('a recommended option or answer that the person accepts with one click 
         title: 'Which port does staging use?',
       })
       expect(acceptNotes(await personSays($, 'Redis.'))).toEqual([
-        'This prompt could accept tasks 1 and 3: ask which one; close none.',
+        'This prompt could accept tasks 1 and 3: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.',
       ])
       expect(
         (await closeTaskCall($, { id: 1, how: 'person_did', option: 3, said: 'Redis.' })).deny,
       ).toBe(
-        'task_close refused: "Redis." alone names no task while tasks 1 and 3 are open for the person. Ask the person which task, and copy their words.',
+        'task_close refused: "Redis." alone names no task, because tasks 1 and 3 were open for the person. It never counts for task 1 later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.',
       )
       expect(await modelTool($, {})).toContain('For you (0 of 3 closed)')
     },
@@ -3847,7 +3934,7 @@ describe('a recommended option or answer that the person accepts with one click 
         options: ['go', 'later'],
       })
       expect(acceptNotes(await personSays($, 'go'))).toEqual([
-        'This prompt could accept tasks 1 and 2: ask which one; close none.',
+        'This prompt could accept tasks 1 and 2: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.',
       ])
     },
   )
@@ -3875,10 +3962,10 @@ describe('a recommended option or answer that the person accepts with one click 
         options: ['now', 'later'],
       })
       expect(acceptNotes(await personSays($, '2'))).toEqual([
-        'This prompt could accept tasks 1 and 2: ask which one; close none.',
+        'This prompt could accept tasks 1 and 2: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.',
       ])
       expect(acceptNotes(await personSays($, '5'))).toEqual([
-        'This prompt could accept tasks 1 and 2: ask which one; close none.',
+        'This prompt could accept tasks 1 and 2: close none, now or later. Ask the person which task they mean: they press the answer on the board, or type task 1 and the answer in one prompt.',
       ])
       expect(acceptNotes(await personSays($, 'go on'))).toEqual([''])
       expect(acceptNotes(await personSays($, 'yes please'))).toEqual([''])

@@ -65,7 +65,13 @@ export type BoardList = {
   nextId: number
 }
 
-export type BoardPersonLine = { text: string; after: number; at: number; seq: number }
+export type BoardPersonLine = {
+  text: string
+  after: number
+  at: number
+  seq: number
+  decisions?: readonly number[]
+}
 
 export type BoardPersonWords = {
   kept: readonly BoardPersonLine[]

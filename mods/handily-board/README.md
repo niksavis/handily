@@ -579,7 +579,8 @@ For you  ◆ 3 open
 - You can also answer in the chat. A prompt that starts with `task`, the number and any text, such
   as `task 10 go` or `Task 10: use the old port`, closes the open task 10 at once, also when the
   board does not react. Claude gets the prompt as you typed it.
-  - Text that is exactly an option chooses that option. `go` also chooses `go (recommended)`. On a
+  - Text that is exactly an option chooses that option. `go` also chooses `go (recommended)` and
+    `go: land this key`, when no other option has that short word. On a
     `do` task, `done` marks it done. Any other text is stored as your answer or instruction, and
     the board guesses no option from it.
   - A small typing error in the word `task`, such as `tasl 10`, and a mark after the number, such
@@ -730,10 +731,10 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   holds an option that 2 or more open decide tasks share, such as `go` in `go ahead`, the line
   names those tasks and tells Claude to ask which one and to close none. The line also tells
   Claude to keep a task that stays open with `task_keep_open` and a reason.
-- When a prompt that you type holds an option of an open decide task, and the turn of Claude
-  ends with the task still open, the row asks `answered in chat?`. The line quotes the line of
-  your prompt that holds the option, and the time of the prompt. The option counts only as a
-  whole word, in any case. Docked at 41 columns:
+- When your whole prompt is an option of an open decide task, and the turn of Claude ends with
+  the task still open, the row asks `answered in chat?`. The line quotes your prompt and its
+  time. A prompt such as `do not go` is no option, so the row shows only the buttons of the
+  options. Docked at 41 columns:
 
   ```text
   ◆ 1 decide  Ship the build?
@@ -745,10 +746,10 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   ```
 
 - `[ close as go ]` is the same press as the option `[ go ]`, so the board sends your choice to
-  Claude at once. `[ still open ]` removes the question until a later prompt holds an option of
-  the task again, and keeps the task open by you until your next prompt, as `/board keep` does.
-  A prompt that holds two options of one task asks nothing. An `answer` or
-  `do` task never gets the question. The question is kept in memory only, and `/clear`
+  Claude at once. `[ still open ]` removes the question until a later prompt is an option of the
+  task again, and keeps the task open by you until your next prompt, as `/board keep` does. A
+  later prompt that only holds an option, such as `do not go`, also removes the question. An
+  `answer` or `do` task never gets the question. The question is kept in memory only, and `/clear`
   removes it.
 - The board keeps the commands that you run, next to your prompts, in memory only: at most 20,
   since the oldest open task for you. It keeps a slash command that you send from the prompt box
@@ -928,11 +929,11 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   that the word accepts, so Claude closes the task with `task_close`. `go`, `yes` and `ok`
   accept the recommendation, and an option label beats it. When two or more open tasks for you
   are decide or answer tasks, the line tells Claude to ask which one and to close none.
-- When a prompt of yours was exactly such a word, `task_close` takes it as `said` only while
-  exactly one open task for you is a decide or answer task. With two or more, it refuses by
-  name, such as
-  "task_close refused: "go" alone names no task while tasks 1 and 3 are open for the person.
-  Ask the person which task, and copy their words."
+- Such a word counts only for a task that was your one open decide or answer task when you sent
+  it. When two or more were open, it counts for none of them, also after the others are closed.
+  It never counts for a task that Claude assigns later. `task_close` then refuses, such as
+  "task_close refused: "go" alone names no task, because tasks 1 and 3 were open for the person."
+  To answer one of them, press its option, or type `task 1 go`.
   A bare `go`, `yes` or `ok` on an answer task with a recommendation accepts only the
   recommended answer.
 - Claude records an option as chosen only when your whole prompt is that option: its number, its

@@ -291,6 +291,7 @@ import {
   restoreWords,
   storedWords,
   noteChatMarks,
+  openDecisionIds,
 } from './chat'
 import { personSaid } from './said'
 import { bashLine, keepRanOpen, ranCommands, slashLine } from './ran'
@@ -676,7 +677,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
   {
     name: 'task_close',
     description: [
-      'Close one task that you assigned to the person. how claude_did: you did it yourself, with a note that says what you did; only for the kind do. how person_did: the person said in the chat that they did, answered or decided it, or ran the command of a do task; copy their words exactly into said, or the command into ran, and add the answer for the kind answer or the option number for the kind decide. Give an option only when a whole prompt of the person is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. Else give no option: the words are then the answer, and no option counts as chosen. how person_rejected: the person said in the chat that they reject the task, or ran a command that rejects a do task; copy their words into said, or the command into ran. how not_needed: the task is no longer needed, with a note that says why.',
+      'Close one task that you assigned to the person. how claude_did: you did it yourself, with a note that says what you did; only for the kind do. how person_did: the person said in the chat that they did, answered or decided it, or ran the command of a do task; copy their words exactly into said, or the command into ran, and add the answer for the kind answer or the option number for the kind decide. Give an option only when a whole prompt of the person is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option when no option has that name, and the person sent it while this was the only open decide or answer task. Else give no option: the words are then the answer, and no option counts as chosen. how person_rejected: the person said in the chat that they reject the task, or ran a command that rejects a do task; copy their words into said, or the command into ran. how not_needed: the task is no longer needed, with a note that says why.',
       'Never close an answer or decide task by your own choice. The board checks said against the recent prompts of the person and ran against the commands that the person ran, and shows the person who closed the task. Only the main loop can close a task. Returns the closed task.',
     ].join(' '),
     inputSchema: {
@@ -3279,8 +3280,9 @@ async function reopenTyped($: EngineInterface, closed: TypedClose | undefined): 
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
   try {
     words.seq += 1
-    const said = { text, at: await $.clock.now(), seq: words.seq }
+    const at = await $.clock.now()
     const list = await readList(hostOf($))
+    const said = { text, at, seq: words.seq, decisions: openDecisionIds(list) }
     countPrompt(words, list)
     words.kept = keptSinceAsked(words.kept, said, list)
     await storeWords($, words)

@@ -1,5 +1,6 @@
 import type { BoardList, BoardResult, BoardTask } from '../types'
 import { MAX_ANSWER_LENGTH, openForPerson } from './for-you'
+import { namedOptions } from './chat'
 import { promptAnswer } from './said'
 import { quoted } from './tasks'
 
@@ -26,7 +27,7 @@ const TYPED_ANSWER =
   /^\s*(\p{L}{3,5})\s*#?(\d{1,6})(?:\s*[-:;,!?…=>→)\]–—]+\s*|\s*\.+(?!\d)\s*|\s+)(\S[\s\S]*)$/u
 const UNSAFE = /[\p{Cc}\p{Bidi_Control}]/gu
 const RECOMMENDED = /\s*\(recommended\)$/iu
-const EDGE_MARKS = /^["'“”‘’`]+|["'“”‘’`.!]+$/gu
+const EDGE_MARKS = /^["'“”‘’`]+|["'“”‘’`]*[.!]?["'“”‘’`]*$/gu
 const DONE = 'done'
 
 function isOneLetterMore(long: string, short: string): boolean {
@@ -59,7 +60,12 @@ function label(text: string): string {
 }
 
 function settleOf(task: BoardTask, said: string): Pick<BoardResult, 'verb' | 'text'> {
-  const named = (task.options ?? []).filter((option) => label(option) === label(said))
+  const options = task.options ?? []
+  const full = options.filter((option) => label(option) === label(said))
+  const named =
+    full.length > 0
+      ? full
+      : namedOptions(label(said), options).flatMap((at) => options.slice(at - 1, at))
   const [option] = named
   if (task.kind === 'decide' && option !== undefined && named.length === 1) {
     return { verb: 'chose', text: option }
