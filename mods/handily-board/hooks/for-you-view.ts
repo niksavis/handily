@@ -169,26 +169,42 @@ function headParts(
   return parts
 }
 
+const HEAD_TITLE = 'For you'
+const HEAD_GAP = '  '
+const OTHER_WORDS = ['in other sessions', 'elsewhere', 'other'] as const
+
+function fittedHead(
+  parts: readonly { text: string; style: TextStyle }[],
+  otherOpen: number,
+  columns: number,
+): { text: string; style: TextStyle }[] {
+  let room = columns - displayWidth(`${HEAD_TITLE}${HEAD_GAP}`)
+  const fits = parts.filter((part, index) => {
+    const isShown = index === 0 || displayWidth(part.text) <= room
+    if (isShown) room -= displayWidth(part.text)
+    return isShown
+  })
+  if (otherOpen === 0 || fits.length < parts.length) return fits
+  const other = OTHER_WORDS.map((words) => ` · ${String(otherOpen)} ${words}`).find(
+    (text) => displayWidth(text) <= room,
+  )
+  return other === undefined ? fits : [...fits, { text: other, style: { dimColor: true } }]
+}
+
 function drawHead(
   elements: PaneElements,
   asked: readonly BoardTask[],
   otherOpen: number,
 ): RenderElement {
   const { Box, Text } = elements
-  const other =
-    otherOpen > 0
-      ? [Text({ dimColor: true, children: ` · ${String(otherOpen)} in other sessions` })]
-      : []
+  const parts = fittedHead(headParts(asked, elements.signals), otherOpen, elements.bodyColumns)
   return Box({
     key: 'for-you-head',
     flexDirection: 'row',
     children: [
-      Text({ bold: true, children: 'For you' }),
-      Text({ children: '  ' }),
-      ...headParts(asked, elements.signals).map((part) =>
-        Text({ ...part.style, children: part.text }),
-      ),
-      ...other,
+      Text({ bold: true, children: HEAD_TITLE }),
+      Text({ children: HEAD_GAP }),
+      ...parts.map((part) => Text({ ...part.style, children: part.text })),
     ],
   })
 }

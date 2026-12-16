@@ -440,7 +440,9 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   in view. A fold that you opened stays open. These rows never fold: a task for you from another
   session, a waiting agent and a permission ask. The tasks of the list do not fold either.
 - The head of `For you` also counts the open tasks for you of other sessions, such as
-  `For you  ◆ 7 open · 1 in other sessions`. So a short pane always shows that they exist.
+  `For you  ◆ 7 open · 1 in other sessions`. So a short pane always shows that they exist. When the
+  head is wider than the pane, it says `1 elsewhere` or `1 other`. The narrowest pane shows only
+  the open count.
 - When the smallest board is still taller than the pane, the first row is dim and says how
   many rows do not fit, such as `3 rows do not fit`. Tab or down moves the view to them. The
   board counts the rows of its own drawing. Tests cover this; no live check has confirmed it

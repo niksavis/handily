@@ -711,6 +711,41 @@ describe('When this board has 7 open decide tasks and the pane is short, a task 
   }
 })
 
+describe('When the head line of For you is longer than the pane, it is shortened to fit', () => {
+  const heads = [
+    { columns: 42, head: 'For you  ◆ 2 open · 1 to send · 1 other' },
+    { columns: 50, head: 'For you  ◆ 2 open · 1 to send · 1 elsewhere' },
+    { columns: 60, head: 'For you  ◆ 2 open · 1 to send · 1 in other sessions' },
+    { columns: 30, head: 'For you  ◆ 2 open · 1 to send' },
+    { columns: 24, head: 'For you  ◆ 2 open' },
+  ]
+  for (const surface of SURFACES) {
+    for (const { columns, head } of heads) {
+      test(
+        `with open, unsent and other tasks at ${String(columns)} columns, on ${surface}`,
+        withWorkitems,
+        async ($, on) => {
+          const seen = sharedWorld(on)
+          await start($)
+          for (const title of ['Rotate the key', 'Read the notes', 'Call the bank']) {
+            await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title })
+          }
+          await board($, 'done 3')
+          putOther(seen, otherFile(seen.clock.now()))
+          await pane($, seen, surface)
+          const ui = await mountTab($, surface, PANE, 'dock', columns)
+          const root = drawnOf(await ui.find({ key: 'for-you-head' }))
+          await ui.unmount()
+          if (root === null) throw new Error('the pane drew no head line')
+          const [line = ''] = screenOf(root, columns)
+          expect(line).toBe(head)
+          expect(line.length).toBeLessThanOrEqual(columns)
+        },
+      )
+    }
+  }
+})
+
 describe('When other sessions have several open tasks for the person, the newest shows first', () => {
   test(
     'a task asked 1 minute ago comes before a task asked 9 minutes ago',
