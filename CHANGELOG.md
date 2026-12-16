@@ -6,6 +6,22 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.77.1 - 2026-12-16
+
+A first press can no longer answer another task on the place of your last press in the cases that
+0.76.2 named as known.
+
+### Fixed
+
+- **An old refusal no longer lets a task answer on a pressed place.** A task that refused a press
+  earlier could take the place of your last press, and the first press on it counted. Now only a
+  refusal after that press counts. (handily-fwkt.8.39755)
+- **A press on an answered or closed task counts for its place.** Another task that comes there
+  within 30 seconds refuses its first press. This also holds for `[ reopen ]` and `[ undo ]`.
+  (handily-fwkt.8.39755)
+- **A press on a closed task of another session no longer says `press again`.** The row says
+  `closed`, and no later press could answer it. (handily-fwkt.8.39755)
+
 ## handily-board 0.77.0 - 2026-12-16
 
 The board names the session that asks, and one press takes you to its prompt box.
