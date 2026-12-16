@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { RESET_DROP, mergedWindow } from './hooks/usage-snapshot'
+import { RESET_DROP, mergedWindow, validWindow, windowReadings } from './hooks/usage-snapshot'
 
 const RESETS_AT = 2_000_000
 const AT = 1_000_000
@@ -49,5 +49,52 @@ describe('a manual weekly reset in the usage snapshot', () => {
     expect(mergedWindow(weekAt(10), reading(70, AT + 60), AT + 60)).toMatchObject({
       used_percentage: 70,
     })
+  })
+})
+
+describe('When a used percent is above 100, the usage snapshot reads it as 100', () => {
+  const limit = (percentUsed: number) => ({
+    kind: 'five_hour',
+    percentUsed,
+    resetsAt: new Date(RESETS_AT * 1000).toISOString(),
+  })
+
+  test('a reading of the host above 100 is stored as 100', () => {
+    const [found] = windowReadings([limit(104)], AT * 1000)
+    expect(found).toEqual({ kind: 'five_hour', percent: 100, resetsAt: RESETS_AT, at: AT })
+    if (found === undefined) throw new Error('the reading was dropped')
+    const stored = { ...found, at: AT + 60 }
+    expect(mergedWindow(weekAt(98), stored, AT + 60)).toMatchObject({
+      used_percentage: 100,
+      read_at: AT + 60,
+    })
+  })
+
+  test('a stored window and its readings above 100 are read as 100', () => {
+    const stored = {
+      used_percentage: 104,
+      resets_at: RESETS_AT,
+      read_at: AT,
+      readings: [
+        [AT - 60, 99],
+        [AT, 104],
+      ],
+    }
+    expect(validWindow(stored)).toEqual({
+      used_percentage: 100,
+      resets_at: RESETS_AT,
+      read_at: AT,
+      readings: [
+        [AT - 60, 99],
+        [AT, 100],
+      ],
+    })
+  })
+
+  test('a percent below 0 or one that is not a finite number is still refused', () => {
+    for (const percent of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(windowReadings([limit(percent)], AT * 1000)).toEqual([])
+      expect(validWindow(weekAt(percent))).toBeUndefined()
+    }
   })
 })

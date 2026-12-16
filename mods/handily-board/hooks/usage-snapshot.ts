@@ -66,6 +66,7 @@ export type WindowPlan = { kind: WindowKind; projected: number | undefined; word
 
 export type Plan = { windows: readonly WindowPlan[]; word: PlanWord }
 
+const FULL_PERCENT = 100
 const PLAN_WORDS: readonly PlanWord[] = ['close idle', 'hold', 'start']
 
 export function epochSeconds(ms: number): number {
@@ -77,7 +78,11 @@ function isKind(kind: string): kind is WindowKind {
 }
 
 function isPercent(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function capped(percent: number): number {
+  return Math.min(percent, FULL_PERCENT)
 }
 
 function isTime(value: unknown): value is number {
@@ -134,7 +139,7 @@ export function windowReadings(limits: readonly SessionRateLimit[], atMs: number
     if (!Number.isFinite(resetMs)) continue
     byKind.set(limit.kind, {
       kind: limit.kind,
-      percent: limit.percentUsed,
+      percent: capped(limit.percentUsed),
       resetsAt: epochSeconds(resetMs),
       at: epochSeconds(atMs),
     })
@@ -171,10 +176,10 @@ export function validWindow(value: unknown): SnapshotWindow | undefined {
     readings.every(isReading)
   if (!isValid) return undefined
   return {
-    used_percentage: used,
+    used_percentage: capped(used),
     resets_at: resetsAt,
     read_at: readAt,
-    readings,
+    readings: readings.map(([at, percent]) => [at, capped(percent)] as const),
     ...(isTime(resetAt) ? { reset_at: resetAt } : {}),
   }
 }
