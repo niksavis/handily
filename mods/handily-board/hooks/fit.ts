@@ -100,7 +100,7 @@ export function taskSpans(tree: RenderElement, columns: number): Map<string, Row
   return spans
 }
 
-function fitSteps(): PaneFit[] {
+function fitSteps(): { shrinking: PaneFit[]; folding: PaneFit[] } {
   const logs = Array.from({ length: LOG_ROWS_AT_MOST - LOG_ROWS_AT_LEAST }, (_, index) => ({
     ...WHOLE,
     logRows: LOG_ROWS_AT_MOST - 1 - index,
@@ -111,11 +111,11 @@ function fitSteps(): PaneFit[] {
     itemsShown: OPEN_ITEMS_SHOWN - 1 - index,
   }))
   const fewest = { ...least, itemsShown: ITEMS_AT_LEAST }
-  const forYou = Array.from({ length: FOR_YOU_SHOWN - 1 }, (_, index) => ({
+  const folding = Array.from({ length: FOR_YOU_SHOWN - 1 }, (_, index) => ({
     ...fewest,
     forYouShown: FOR_YOU_SHOWN - 1 - index,
   }))
-  return [WHOLE, ...logs, ...items, ...forYou]
+  return { shrinking: [...logs, ...items], folding }
 }
 
 export function overText(count: number): string {
@@ -130,11 +130,25 @@ export function fitTree(
   if (bodyRows === undefined) return [...draw(WHOLE)]
   const rowsOf = (tree: readonly (RenderElement | null)[]) =>
     tree.filter(isElement).reduce((sum, child) => sum + treeRows(child, bodyColumns), 0)
-  let tree: readonly (RenderElement | null)[] = []
-  for (const fit of fitSteps()) {
+  let tree = draw(WHOLE)
+  if (rowsOf(tree) <= bodyRows) return [...tree]
+  const { shrinking, folding } = fitSteps()
+  const fitsAt = (fit: PaneFit) => {
     tree = draw(fit)
-    if (rowsOf(tree) <= bodyRows) return [...tree]
+    return rowsOf(tree) <= bodyRows
   }
+  let fits = shrinking.length - 1
+  if (fitsAt(shrinking[fits] ?? WHOLE)) {
+    let tooTall = -1
+    let drawn = fits
+    while (fits - tooTall > 1) {
+      drawn = Math.floor((tooTall + fits) / 2)
+      if (fitsAt(shrinking[drawn] ?? WHOLE)) fits = drawn
+      else tooTall = drawn
+    }
+    return [...(drawn === fits ? tree : draw(shrinking[fits] ?? WHOLE))]
+  }
+  for (const fit of folding) if (fitsAt(fit)) return [...tree]
   const over = rowsOf(tree) + 1 - bodyRows
   const note = elements.Box({
     key: 'rows-over',
