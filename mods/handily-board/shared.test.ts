@@ -339,6 +339,73 @@ describe('When a session needs the person, the Fix block of the machine tab show
   }
 })
 
+describe('When claude agents lists a session as idle and it asks nothing, the session is not for the person', () => {
+  const blocked = { state: 'blocked', id: 'f00dfeed' }
+  const idle = { ...runs('s-1', 'lane-a', 'background', 'idle'), ...blocked }
+  const asksNothing = { text: 'your next message' }
+
+  for (const surface of SURFACES) {
+    test(
+      `an idle blocked session shows as idle under Other sessions and on the machine tab, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = sharedWorld(on)
+        await start($)
+        seen.claude = JSON.stringify([idle])
+        seen.needs = needs(waits(seen.clock.now(), 's-1', 'lane-a', asksNothing))
+        const lines = await pane($, seen, surface)
+        expect(lines.join('\n')).not.toContain(HEAD)
+        expect(lines).toContain('○ [ lane-a ]  idle  your next message')
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const ui = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.settle()
+        await seen.clock.advance(1_000)
+        await seen.clock.settle()
+        await ui.unmount()
+        const again = await mountTab($, surface, MACHINE, 'dock', 60)
+        const machine = (await screen(again, 60)).join('\n')
+        await again.unmount()
+        expect(machine).toContain('lane-a')
+        expect(machine).not.toContain('needs you')
+        expect(machine).not.toContain('1 blocked')
+      },
+    )
+  }
+
+  const asking = [
+    { name: 'an open dialog', claude: [{ ...idle, status: 'waiting' }] },
+    { name: 'a waitingFor text', claude: [{ ...idle, waitingFor: 'input needed' }] },
+    { name: 'no entry in claude agents', claude: [] },
+  ]
+  for (const { name, claude } of asking) {
+    test(`a session with ${name} stays for the person`, withWorkitems, async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      seen.claude = JSON.stringify(claude)
+      seen.needs = needs(waits(seen.clock.now(), 's-1', 'lane-a', asksNothing))
+      const lines = await pane($, seen)
+      expect(lines).toContain(`${HEAD}  ◆ 1 open`)
+      expect(lines).toContain('◆ lane-a  waits  2m')
+    })
+  }
+
+  test(
+    'a session with a task for the person keeps the task for the person while it is idle',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      seen.claude = JSON.stringify([{ ...idle, sessionId: OTHER_ID }])
+      seen.needs = needs(waits(now, OTHER_ID, 'lane-a', asksNothing))
+      putOther(seen, otherFile(now))
+      const lines = await pane($, seen)
+      expect(lines).toContain(`${HEAD}  ◆ 1 open`)
+      expect(lines).toContain('  Release steerly 0.2.0?')
+    },
+  )
+})
+
 describe('When other sessions run, the Agents part shows each one and opens a background one on a press', () => {
   for (const surface of SURFACES) {
     test(

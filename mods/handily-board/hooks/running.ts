@@ -36,9 +36,10 @@ function textOf(value: unknown): string {
 }
 
 function stateOf(entry: Record<string, unknown>): RunningState {
+  if (entry.status === 'idle' && textOf(entry.waitingFor).trim() === '') return 'idle'
   if (entry.status === 'waiting' || entry.state === 'blocked') return 'waiting'
   if (entry.status === 'busy') return 'working'
-  return entry.status === 'idle' ? 'idle' : 'unknown'
+  return 'unknown'
 }
 
 function claudeSession(entry: unknown): ClaudeSession[] {

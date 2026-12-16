@@ -150,7 +150,7 @@ required. A missing source shows one dim line that names it (mock 3.18).
 | A failure that passed again | a later call of the same kind in the same session with no error | new |
 | A failure that a session reported itself | the store session file `last` and `last_ok` (`orch state set --last`; `hooks/store.ts`). `last_ok: false` gives a row `last failed` with the text | built source, new row |
 | Red CI that no session watched | no source today (open question 3) | none |
-| A session needs you | `claude agents --json` `status` `waiting` or `state` `blocked` (`hooks/running.ts`); `steerly needs --json` `waiting` (`hooks/steerly.ts`); store `state` `needs-you` (`hooks/store.ts`); for this session, a `tool.check` `ask` with no `tool_decision` within 3 s (design 4.9) | built |
+| A session needs you | `claude agents --json` `status` `waiting` or `state` `blocked`, but not `status` `idle` with no `waitingFor` (`hooks/running.ts`); `steerly needs --json` `waiting` (`hooks/steerly.ts`); store `state` `needs-you` (`hooks/store.ts`); for this session, a `tool.check` `ask` with no `tool_decision` within 3 s (design 4.9) | built |
 | What it waits for | `waitingFor` of `claude agents --json`; `text` of steerly; `waiting_on` of the store | built |
 | A session is dead | store `pid` and `pid_start` against `/proc/<pid>/stat` (`hooks/liveness.ts`); only on Linux and only with the setting `store` | built |
 | Open a blocked session | `claude attach` (`hooks/attach.ts`), a Herdr tab or a copied command (`hooks/waiting.ts`) | built |
@@ -194,7 +194,7 @@ The state map. The cockpit word wins in this order: `dead`, `needs you`, `unsure
 | Cockpit word | Store (`hooks/store.ts`) | `claude agents --json` | steerly | orch status (not read in v1) | Shared board file |
 | --- | --- | --- | --- | --- | --- |
 | `dead` ■ | pid gone | - | - | `dead` | - |
-| `needs you` ◆ | `state` `needs-you` | `status` `waiting`, `state` `blocked` | `waiting` | `needs-you` | - |
+| `needs you` ◆ | `state` `needs-you` | `status` `waiting`, or `state` `blocked` and not idle without `waitingFor` | `waiting` | `needs-you` | - |
 | `unsure` ? | `working` under 15 min, but `claude agents` read whole and lists no such id twice in a row (vendor `claude` only) | absent | - | - | - |
 | `waiting` ◷ | - | - | - | - | new `state` `waiting` |
 | `working` ▶ | `working`, under 15 min | `status` `busy` | `working` | `working` | `doing` set, or new `state` `working` |

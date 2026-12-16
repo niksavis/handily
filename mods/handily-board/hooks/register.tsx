@@ -4483,9 +4483,9 @@ export const register: Register = (on, options) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const host = hostOf($)
     const expanded = new Set(await host.expanded())
-    const read = await readMachine(sessionsHost($), machine, storeOptions)
-    const { now } = read
     const claude = sharedView.waits.read.claude ?? []
+    const read = await readMachine(sessionsHost($), machine, storeOptions, claude)
+    const { now } = read
     const ownId = await $.session.id()
     const join = (rows: readonly StoreRow[]) =>
       withLive(rows, claude, sharedView.boards, now, ownId, sharedView.waits.wholeReads)

@@ -1125,6 +1125,8 @@ For you in other sessions  ◆ 1 open
 - A session of Codex or Copilot has no button.
 - The board asks steerly every 15 seconds while the tab is shown. A session that you answered leaves
   the block at the next read.
+- A Claude Code session that is idle, with no open dialog and no reason to wait, is not in this block.
+  It shows as `idle` under `Other sessions`. Its last reply can still hold a question in its text.
 - With no steerly, the block shows only the tasks.
 
 ### Questions of background sessions

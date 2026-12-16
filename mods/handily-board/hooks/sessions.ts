@@ -11,7 +11,9 @@ import {
   type StoreOutcome,
   type StoreRow,
 } from './store'
+import type { ClaudeSession } from './running'
 import { needsNote, readNeeds, withNeeds, type NeedsOutcome } from './steerly'
+import { withoutIdle } from './waiting'
 
 export type SessionsHost = {
   now: () => Promise<number>
@@ -203,10 +205,10 @@ function emptySnapshot(at: number): Snapshot {
 function mergedView(
   machine: Machine,
   view: MachineView,
-  read: { now: number; ownId: string },
+  read: { now: number; ownId: string; claude: readonly ClaudeSession[] },
 ): { view: MachineView; needs: NeedsView } {
   const { needs } = machine
-  const sessions = needs?.kind === 'read' ? needs.sessions : []
+  const sessions = needs?.kind === 'read' ? withoutIdle(needs.sessions, read.claude) : []
   const note = needsNote(needs)
   if (view.kind === 'rows') {
     const rows = withNeeds(view.rows, sessions, read.now, read.ownId)
@@ -225,6 +227,7 @@ export async function readMachine(
   host: SessionsHost,
   machine: Machine,
   options: StoreOptions,
+  claude: readonly ClaudeSession[],
 ): Promise<MachineRead> {
   const now = await host.now()
   if (!(await host.surfaces()).includes('terminal')) {
@@ -237,6 +240,7 @@ export async function readMachine(
   const read = {
     now,
     ownId: await host.sessionId(),
+    claude,
     answerWindow: answerWindowOf(options.answerWindow),
   }
   const view = setting.kind === 'set' ? shownView(machine, setting.shown, read) : setting
