@@ -1246,6 +1246,9 @@ Tasks for you (handily-9uj3n.8):
   origin `composer` or `bridge`, kept in memory only, since the oldest open task for the
   person. A said that no prompt holds is refused by name. A model can still invent a close, but
   it cannot invent the words of the person. The check is a guard against a mistake, not a gate.
+- `person_did` on a decide task takes `said` without `option` (handily-yv34jx). The words are then
+  the answer, with the verb `answered`. They never count as a chosen option or as an approval, and
+  the decision log leaves them out. A refused option names this way to close the task.
 - A close of a task that the person closed, before the next prompt sent the result, gives
   Claude the result once, changes nothing, and marks the result as sent (review of 2026-10-29).
   A refused close was the other choice. It would block Claude on a task that it no longer needs,

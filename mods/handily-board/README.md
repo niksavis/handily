@@ -620,12 +620,14 @@ For you  ◆ 3 open
 - Claude closes a task for you with `task_close`: when it did the task itself (`claude_did`,
   only for `do`), when you say in the chat that you did, answered or decided it, or ran its
   command (`person_did`), when you say that you reject it (`person_rejected`), or when the task
-  is no longer needed (`not_needed`). It never closes an answer or decide task
-  by its own choice. `task_update` refuses a task for you and names `task_close` with
-  `not_needed`, so a withdraw has one path. A new title for a task for you is refused by name:
-  Claude closes the task with `not_needed` and assigns the new text with `task_assign`, so you
-  see the old task closed and the new one. `task_move`, `/board edit` and `/board mv` leave the
-  task in place. `task_add` and `task_move` refuse a task for you as `before`.
+  is no longer needed (`not_needed`). It never closes an answer or decide task by its own choice.
+  When your words name no option of a decide task, Claude closes the task with your words as the
+  answer. Then no option counts as chosen, and no action is approved. `task_update` refuses a task
+  for you and names `task_close` with `not_needed`, so a withdraw has one path. A new title for a
+  task for you is refused by name: Claude closes the task with `not_needed` and assigns the new
+  text with `task_assign`, so you see the old task closed and the new one. `task_move`, `/board
+edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse a task for you
+  as `before`.
 - A `person_did` or `person_rejected` close copies your words into `said`, or the command that
   you ran into `ran`. The mod checks `said` literally against your last prompts: at most 20,
   typed by you, kept in memory only, since the oldest open task for you. It checks `ran` against

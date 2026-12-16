@@ -1306,7 +1306,7 @@ function howRefusal(task: BoardTask, how: BoardCloseHow): string | undefined {
   const number = String(task.id)
   switch (task.kind) {
     case 'decide':
-      return `task_close refused: task ${number} asks the person to decide. You cannot decide it: close it with how person_did and the option the person named, or with not_needed. ${personWay(task)}`
+      return `task_close refused: task ${number} asks the person to decide. You cannot decide it: close it with how person_did, said and the option the person named, or with said alone when they named none, or with not_needed. ${personWay(task)}`
     case 'answer':
       return `task_close refused: task ${number} asks the person for an answer. You cannot answer it: close it with how person_did, the answer and said, or with not_needed and the answer in note. ${personWay(task)}`
     case 'do':
@@ -1356,7 +1356,11 @@ function optionsText(options: readonly string[]): string {
 
 type Choice = { verb: BoardResultVerb; text: string | null }
 
-function closedChoice(task: BoardTask, input: CloseInput): Choice | { deny: string } {
+function closedChoice(
+  task: BoardTask,
+  input: CloseInput,
+  said: string | undefined,
+): Choice | { deny: string } {
   const number = String(task.id)
   if (task.kind === 'answer') {
     const needed = `task_close needs answer for task ${number}: the answer of the person as one line of at most ${String(MAX_ANSWER_LENGTH)} characters.`
@@ -1367,11 +1371,12 @@ function closedChoice(task: BoardTask, input: CloseInput): Choice | { deny: stri
   if (task.kind === 'decide') {
     const options = task.options ?? []
     const { option } = input
+    if (option === undefined && said !== undefined) return { verb: 'answered', text: said }
     const chosen =
       typeof option === 'number' && Number.isInteger(option) ? options[option - 1] : undefined
     if (chosen === undefined) {
       return {
-        deny: `task_close needs option for task ${number}: the number of the option that the person chose, 1 to ${String(options.length)}: ${optionsText(options)}.`,
+        deny: `task_close needs option for task ${number}: the number of the option that the person chose, 1 to ${String(options.length)}: ${optionsText(options)}. When their words name no option, give said and no option.`,
       }
     }
     return { verb: 'chose', text: chosen }
@@ -1398,14 +1403,15 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
   if (said.text === undefined && ran.text === undefined) return { deny: needed }
   const heard = { note: note.text, said: said.text, ran: ran.text }
   if (how === 'person_rejected') return { how, verb: 'rejected', text: null, ...heard }
-  const choice = closedChoice(task, input)
+  const choice = closedChoice(task, input, said.text)
   if ('deny' in choice) return choice
   return { how, ...choice, ...heard }
 }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
-  return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it. ${personWay(task, at)}`
+  const approval = task.approves === undefined ? '' : ' and no action is approved'
+  return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it. To close it with these words as the answer, give said and no option. Then no option counts as chosen${approval}. ${personWay(task, at)}`
 }
 
 function wholeRefusal(
@@ -1453,7 +1459,7 @@ function saidRefusal(
   }
 }
 
-function closedPart(asked: Closing, ran: KeptCommand | undefined): string {
+function closedPart(task: BoardTask, asked: Closing, ran: KeptCommand | undefined): string {
   const said = asked.said === undefined ? '' : `, saying ${quoted(asked.said)}`
   const command = ran === undefined ? '' : `, running ${quoted(shownCommand(ran))}`
   switch (asked.how) {
@@ -1464,6 +1470,10 @@ function closedPart(asked: Closing, ran: KeptCommand | undefined): string {
     case 'person_rejected':
       return `the person rejected it${said}${command}`
     case 'person_did':
+      if (asked.verb === 'answered' && task.kind === 'decide') {
+        const approval = task.approves === undefined ? '' : ' and approved no action'
+        return `the person answered ${quoted(asked.text ?? '')}, chose no option${approval}`
+      }
       if (asked.verb === 'answered') return `the person answered ${quoted(asked.text ?? '')}${said}`
       if (asked.verb === 'chose') return `the person chose ${quoted(asked.text ?? '')}${said}`
       return `the person did it${said}${command}`
@@ -1537,7 +1547,7 @@ export function closeTask(
       : { ran: { text: shownCommand(ran.command), at: ran.command.at } }),
   }
   const next: BoardTask = { ...withoutCopied(withoutReopened(task)), status: 'completed', result }
-  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}) ${quoted(task.title)}: ${closedPart(asked, ran.command)}. The title and options are your own text, quoted as data.`
+  const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}) ${quoted(task.title)}: ${closedPart(task, asked, ran.command)}. The title and options are your own text, quoted as data.`
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
     value: { lead, row: closedRow(next) },
