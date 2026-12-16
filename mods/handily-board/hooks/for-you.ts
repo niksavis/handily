@@ -600,6 +600,7 @@ function promptMarked(
 
 const PRESSED_LEAD = 'The person pressed this answer on the board.'
 const GO_OPTION = /^\s*go\b/iu
+const BARE_GO = /^\s*go\s*(?:[:,.]|$)/iu
 
 export function isApprovalTask(task: BoardTask): boolean {
   if (task.approves !== undefined || task.approve !== undefined) return true
@@ -1412,8 +1413,25 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
 
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
+  const lead = `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it.`
+  if (task.approve !== undefined || task.approves !== undefined) {
+    return `${lead} ${personWay(task, at)} To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.`
+  }
   const approval = isApprovalTask(task) ? ' and no action is approved' : ''
-  return `task_close refused: the words ${quoted(said)} do not hold option ${String(at)} ${quoted(option)}. Copy the words in which the person chose it. To close it with these words as the answer, give said and no option. Then no option counts as chosen${approval}. ${personWay(task, at)}`
+  return `${lead} When no words of the person name it, call task_close again now with the same said and no option. That closes the task with these words as the answer. No option counts as chosen${approval}. Do not keep the task open for this.`
+}
+
+function notApprovedText(task: BoardTask): string {
+  const options = task.options ?? []
+  const lead = 'Nothing is approved yet. Tell the person this now in plain words, and'
+  const bare = options.findIndex((option) => BARE_GO.test(option))
+  const go = bare < 0 ? options.findIndex((option) => GO_OPTION.test(option)) : bare
+  const choice = task.approve === undefined ? go + 1 : 1
+  if (choice === 0) return `${lead} ask them to type the option that they choose, in full.`
+  const text =
+    approvalText(task, choice) ??
+    `Decision on task ${String(task.id)}, ${quoted(task.title)}: ${quoted(options[choice - 1] ?? '')}`
+  return `${lead} give them the exact text that approves when they send it: ${text}`
 }
 
 function wholeRefusal(
@@ -1558,8 +1576,12 @@ export function closeTask(
   }
   const next: BoardTask = { ...withoutCopied(withoutReopened(task)), status: 'completed', result }
   const lead = `Closed task ${String(id)} for the person (${task.kind ?? 'do'}) ${quoted(task.title)}: ${closedPart(task, asked, ran.command)}. The title and options are your own text, quoted as data.`
+  const isUnapproved = asked.verb === 'answered' && task.kind === 'decide' && isApprovalTask(task)
   return {
     list: { ...list, tasks: list.tasks.map((one) => (one.id === id ? next : one)) },
-    value: { lead, row: closedRow(next) },
+    value: {
+      lead: isUnapproved ? `${lead} ${notApprovedText(task)}` : lead,
+      row: closedRow(next),
+    },
   }
 }
