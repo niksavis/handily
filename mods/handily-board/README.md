@@ -939,7 +939,7 @@ edit` and `/board mv` leave the task in place. `task_add` and `task_move` refuse
   full text, its short word, which is the text before the first colon, or `go`, `yes` or `ok` for
   the recommended option. Case, outer spaces and one final `.` or `!` do not count. So `go` chooses
   `go: land this key`, and `do not go`, `go?` or `go...` chooses nothing. A prompt that fits two
-  options chooses nothing.
+  options chooses nothing, but a full text beats a short word.
 - Every other prompt, such as `Take SQLite for now`, closes the task with your words as the
   answer and no option as chosen. Claude can act on a clear choice, and asks again for an approval.
 - The text `Decision on task 1, "title": "option"` chooses the option when the number, the title and
