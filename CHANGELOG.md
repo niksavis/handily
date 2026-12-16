@@ -6,6 +6,24 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.77.2 - 2026-12-16
+
+`For you` lists no idle session that asks nothing, and its head line fits a narrow pane.
+
+### Fixed
+
+- **An idle session that asks nothing is no longer listed under `For you`.** Claude
+  Code marks a background session as blocked after many turns that only end in text, and the board
+  listed it with `your next message`. Such a session now shows as `idle` under `Other sessions` and
+  on the machine tab. A session with an open dialog, a reason to wait or a task for you stays
+  listed. (handily-q3l706)
+- **The head line of `For you` fits the pane.** With open tasks, closed tasks to send
+  and tasks in other sessions, the line was 51 columns wide and did not fit a pane of 42 or 50
+  columns. It now says `1 elsewhere` or `1 other` in a narrow pane. (handily-toam9n)
+- **A decision holds the time of your press.** The board stored the time of its last
+  draw for an option, an answer, a rejection and a done task. On a slow or idle session that time
+  was many seconds too early. (handily-s7puxw)
+
 ## handily-board 0.77.1 - 2026-12-16
 
 A first press can no longer answer another task on the place of your last press in the cases that
