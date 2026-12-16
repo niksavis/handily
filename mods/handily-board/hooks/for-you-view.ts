@@ -1221,7 +1221,7 @@ function drawTask(
   const { Box, Text } = elements
   const held = heldRow(task, view.holds)
   const asked = held?.task ?? task
-  const shown = held === undefined ? view : inertView(held.view)
+  const shown = pressableView(task, view)
   const line = rowLine(elements, task, idWidth, shown)
   const inner = held === undefined ? elements : dimButtons(elements)
   const ran = asked.result === undefined ? ranLines(inner, asked, shown) : []
@@ -1272,38 +1272,79 @@ function hintsOrMoved(
 }
 
 const RECEIVED = 'received'
-const IGNORED: ForYouPress = {
-  done: () => undefined,
-  answer: () => undefined,
-  accept: () => undefined,
-  typed: () => undefined,
-  write: () => undefined,
-  pick: () => undefined,
-  reject: () => undefined,
-  rejectNow: () => undefined,
-  undo: () => undefined,
-  reopen: () => undefined,
-  keepOpen: () => undefined,
-  keepRan: () => undefined,
-  unneeded: () => undefined,
-  said: () => undefined,
-  copy: () => Promise.resolve(),
-  copyTask: () => Promise.resolve(),
-  opened: () => undefined,
-  clear: () => undefined,
+
+function ignoredPress(note: () => void): ForYouPress {
+  const copy = () => {
+    note()
+    return Promise.resolve()
+  }
+  return {
+    done: note,
+    answer: note,
+    accept: note,
+    typed: () => undefined,
+    write: note,
+    pick: note,
+    reject: note,
+    rejectNow: note,
+    undo: note,
+    reopen: note,
+    keepOpen: note,
+    keepRan: note,
+    unneeded: note,
+    said: note,
+    copy,
+    copyTask: copy,
+    opened: note,
+    clear: () => undefined,
+  }
 }
 
 function dimButtons(elements: PaneElements): PaneElements {
   return { ...elements, Button: (props) => elements.Button({ ...props, dimColor: true }) }
 }
 
-function inertView(view: ForYouView): ForYouView {
+function inertView(view: ForYouView, note: () => void): ForYouView {
   const { expanded } = view.layout
   return {
     ...view,
-    press: IGNORED,
-    layout: { expanded, toggle: () => undefined, toggleAmong: () => undefined },
+    press: ignoredPress(note),
+    layout: { expanded, toggle: note, toggleAmong: note },
   }
+}
+
+function settledView(view: ForYouView, note: () => void): ForYouView {
+  const { press, layout } = view
+  return {
+    ...view,
+    press: {
+      ...press,
+      undo: (id) => {
+        note()
+        press.undo(id)
+      },
+      reopen: (id) => {
+        note()
+        press.reopen(id)
+      },
+    },
+    layout: {
+      ...layout,
+      toggle: (key, focus) => {
+        note()
+        layout.toggle(key, focus)
+      },
+    },
+  }
+}
+
+function pressableView(task: BoardTask, view: ForYouView): ForYouView {
+  const held = heldRow(task, view.holds)
+  const note = () => {
+    view.guard.note(rowKey(task.id))
+  }
+  if (held !== undefined) return inertView(held.view, note)
+  return isOpen(task) ? view : settledView(view, note)
 }
 
 function signLines(

@@ -56,13 +56,16 @@ function isSamePlace(a: RowSpan, b: RowSpan): boolean {
 
 export function isPlaceTaken(log: Iterable<PressEntry>, key: string, span: RowSpan): boolean {
   const entries = [...log]
-  const refusals = entries.filter((one) => one.what === 'refusal' && one.key === key)
+  const isRefusedAfter = (index: number, place: RowSpan) =>
+    entries
+      .slice(index + 1)
+      .some((one) => one.what === 'refusal' && one.key === key && isSamePlace(one.place, place))
   return entries.some(
-    ({ what, key: pressed, place }) =>
+    ({ what, key: pressed, place }, index) =>
       what === 'press' &&
       pressed !== key &&
       isSamePlace(place, span) &&
-      !refusals.some((refusal) => isSamePlace(refusal.place, place)),
+      !isRefusedAfter(index, place),
   )
 }
 

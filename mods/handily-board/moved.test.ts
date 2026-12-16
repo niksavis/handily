@@ -23,6 +23,7 @@ import {
   MOVED_SIGN,
   MOVED_SIGN_SHORT,
   MOVED_TICK_MS,
+  PRESSED_FOR_MS,
   isPlaceTaken,
   REFUSED_FOR_MS,
   movedLeft,
@@ -30,6 +31,7 @@ import {
 } from './hooks/moved'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
+const KEEP_REASON = 'The question is open until the team has read the long report about the costs.'
 const PICK = { kind: 'decide', options: ['Postgres', 'SQLite'] }
 
 type Engine = Parameters<typeof start>[0]
@@ -160,6 +162,11 @@ describe('Which places a press log keeps for 30 seconds', () => {
     expect(isPlaceTaken([press('a'), refusal('b')], 'c', at(0))).toBe(true)
   })
 
+  test('a refusal from before the press does not count', () => {
+    expect(isPlaceTaken([refusal('b'), press('a')], 'b', at(0))).toBe(true)
+    expect(isPlaceTaken([refusal('b'), press('a'), refusal('b')], 'b', at(0))).toBe(false)
+  })
+
   test('a refusal at another place does not count', () => {
     expect(isPlaceTaken([press('a'), refusal('b', at(9))], 'b', at(0))).toBe(true)
   })
@@ -279,6 +286,109 @@ for (const surface of SURFACES) {
         await own.ui.press(own.sharedPick(4))
         await own.seen.clock.settle()
         expect(own.sent).toHaveLength(1)
+        await own.ui.unmount()
+      },
+    )
+  })
+
+  describe(`When another task comes to a pressed place, on ${surface}`, () => {
+    test(
+      `a refusal from before the press does not free the place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, { surface, own: ['Own one?'], shared: [3, 4, 5] })
+        await own.assign('Own two?')
+        await own.lines()
+        await own.ui.press(own.sharedPick(3))
+        await own.seen.clock.settle()
+        expect(own.sent).toEqual([])
+        await own.close(2)
+        await own.lines()
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        const third = await own.rowOf('Shared 3?')
+        const pressed = await own.rowOf('Shared 4?')
+        await own.ui.press(own.sharedPick(4))
+        await own.seen.clock.settle()
+        expect(own.sent).toHaveLength(1)
+        await $.tool.call({ tool: TOOL_KEEP, id: 1, reason: KEEP_REASON })
+        expect(await own.rowOf('Shared 3?')).toBeGreaterThan(third)
+        expect(pressed - (await own.rowOf('Shared 3?'))).toBeLessThan(pressed - third)
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press(own.sharedPick(3))
+        await own.seen.clock.settle()
+        expect(own.sent).toHaveLength(1)
+        expect((await own.lines())[(await own.rowOf('Shared 3?')) - 1]).toContain(MOVED_SIGN_SHORT)
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press(own.sharedPick(3))
+        await own.seen.clock.settle()
+        expect(own.sent).toHaveLength(2)
+        await own.ui.unmount()
+      },
+    )
+
+    test(
+      `a press on an answered task counts for its place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, { surface, own: OWN.slice(0, 2) })
+        await own.ui.press({ key: 'for-pick:2:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toHaveLength(1)
+        await own.seen.clock.advance(PRESSED_FOR_MS)
+        await own.ui.press({ key: 'for-pick:2:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toHaveLength(1)
+        await $.tool.call({ tool: TOOL_KEEP, id: 1, reason: KEEP_REASON })
+        await own.lines()
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press({ key: 'for-pick:1:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toHaveLength(1)
+        expect((await own.lines()).join('\n')).toContain(MOVED_SIGN)
+        await own.ui.unmount()
+      },
+    )
+
+    test(
+      `a press on a task that Claude closed counts for its place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, { surface, own: OWN.slice(0, 2) })
+        await own.close(1)
+        await own.lines()
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        const pressed = await own.rowOf('Own one?')
+        await own.ui.press({ key: 'open:for:1' })
+        await own.seen.clock.settle()
+        await own.assign('Own five?')
+        expect(Math.abs((await own.rowOf('Own five?')) - pressed)).toBeLessThan(2)
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press({ key: 'for-pick:3:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toEqual([])
+        expect((await own.lines()).join('\n')).toContain(MOVED_SIGN)
+        await own.ui.unmount()
+      },
+    )
+
+    test(
+      `a press on a moved task that is closed asks for no other press, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, { surface, own: ['Own one?'], shared: [3, 4] })
+        await own.ui.press(own.sharedPick(4))
+        await own.seen.clock.settle()
+        own.share([4])
+        await own.seen.clock.advance(60_000)
+        await own.seen.clock.settle()
+        const before = await own.rowOf('Shared 3?')
+        expect((await own.lines())[before - 1]).toContain('closed')
+        await $.tool.call({ tool: TOOL_KEEP, id: 1, reason: KEEP_REASON })
+        expect(await own.rowOf('Shared 3?')).toBeGreaterThan(before)
+        await own.ui.press(own.sharedPick(3))
+        await own.seen.clock.settle()
+        expect(own.sent).toHaveLength(1)
+        expect(own.seen.toasts.join('\n')).not.toContain('press again')
         await own.ui.unmount()
       },
     )

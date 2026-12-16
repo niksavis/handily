@@ -226,7 +226,7 @@ function answerRows(
     elements.Button(isPressed ? { ...props, dimColor: true } : props)
   const send = (verb: RemoteVerb, text: string | null) => {
     const at = rowKey({ board, task })
-    if (verb === 'answered') pane.guard.note(at)
+    if (isPressed || verb === 'answered') pane.guard.note(at)
     else if (!pane.guard.take(at)) return
     const old = holdsOf(pane, now).get(key)
     const isBusy = isPressed || (old?.isPressed === true && !old.isSettled)

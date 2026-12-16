@@ -30,8 +30,8 @@ const BLOCKED_AT_LEAST = 2
 const NEAR_THE_END_MS = 1000
 const PANE_ROWS = [24, 28, 36, 48, 200]
 const SEEDS = {
-  terminal: [5, 7, 12, 21, 26, 28, 33, 48, 52],
-  desktop: [12, 15, 18, 26, 28, 33, 41, 48, 52],
+  terminal: [1, 7, 12, 15, 21, 48, 52, 120, 126],
+  desktop: [1, 12, 21, 37, 48, 52, 108, 120, 126],
 }
 const ANSWER = /^(?:for-(?:pick|accept|done|reject-now|unneeded|said)|shared-(?:pick|done)):/u
 const SETTLED = /\b(?:received|answered|closed|not needed)\b|(?<!not )\bsent\b/u
@@ -42,7 +42,7 @@ type Surface = (typeof SURFACES)[number]
 type Ui = { find: (query: { type: string }) => Promise<unknown> }
 type Place = { top: number; rows: number; hotkeys: string[] }
 type TaskRow = Place & { key: string; buttons: string[]; text: string }
-type Press = Place & { key: string; at: number }
+type Press = Place & { key: string; at: number; order: number }
 
 function randomOf(seed: number): (below: number) => number {
   let state = seed * 7919 + 17
@@ -158,30 +158,45 @@ async function attacked($: Engine, on: On, surface: Surface, pane: string, seed:
       (press) =>
         press.key !== row.key &&
         isSamePlace(press, row) &&
-        !refusals.some((refusal) => refusal.key === row.key && isSamePlace(refusal, press)),
+        !refusals.some(
+          (refusal) =>
+            refusal.key === row.key && refusal.order > press.order && isSamePlace(refusal, press),
+        ),
     )
   const steady = async () => {
-    await rowsOf(ui)
-    await seen.clock.advance(MOVED_FOR_MS)
-    await seen.clock.settle()
+    let before: TaskRow[]
+    let after = await rowsOf(ui)
+    do {
+      before = after
+      await seen.clock.advance(MOVED_FOR_MS)
+      await seen.clock.settle()
+      after = await rowsOf(ui)
+    } while (!after.every((row) => isStill(row, before)))
   }
   const hit = async (row: TaskRow, isMoved: boolean) => {
-    const isRefused = isMoved || isBlocked(row)
+    const isSettled = SETTLED.test(row.text)
+    const isRefused = !isSettled && (isMoved || isBlocked(row))
     if (!isMoved && isRefused) blockedCount += 1
     const fault = (what: string) => {
       wrong.push(`${what}: ${row.key} at line ${String(row.top)} after ${trace.join(', ')}`)
     }
     const before = board.answers()
+    const toastsBefore = seen.toasts.length
     await ui.press({ key: one(row.buttons) ?? '' })
     await seen.clock.settle()
     const isAnswered = board.answers() > before
-    const entry = { ...row, at: seen.clock.now() }
+    const entry = { ...row, at: seen.clock.now(), order: presses.length + refusals.length }
     if (isRefused) refusals.push(entry)
     else presses.push(entry)
     trace.push(`${isRefused ? 'refused' : 'press'} ${row.key} at ${String(row.top)}`)
     if (isRefused && isAnswered)
       fault(isMoved ? 'answered a moved row' : 'answered a pressed place')
-    if (SETTLED.test(row.text)) return
+    if (isSettled) {
+      if (isAnswered) fault('answered a settled row')
+      const toasts = seen.toasts.slice(toastsBefore).join()
+      if (toasts.includes('press again')) fault('asked for another press on a settled row')
+      return
+    }
     if (!isRefused && !isAnswered) fault('refused with no cause')
     const now = (await rowsOf(ui)).find(({ key }) => key === row.key)
     if (isRefused && now?.text.includes('press again') !== true) fault('no reason in the row')
