@@ -1859,6 +1859,8 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       expect((await closeTaskCall($, call)).deny).toBeUndefined()
       await seen.clock.advance(MINUTE)
       await board($, 'reopen 1')
+      await endTurn($)
+      expect((await forYouAt($, 'terminal', 41)).join(' ')).not.toContain('answered in chat?')
       expect((await closeTaskCall($, call)).deny).toContain('closed and opened again after it')
       await seen.clock.advance(MINUTE)
       await personSays($, 'go')
@@ -1882,6 +1884,32 @@ describe('tasks that Claude closes for the person (handily-fybumg)', () => {
       expect((await forYouAt($, 'terminal', 41)).join(' ')).toContain('answered in chat?')
       await personTurn($, 'do not go')
       expect((await forYouAt($, 'terminal', 41)).join(' ')).not.toContain('answered in chat?')
+    },
+  )
+
+  test(
+    'a short reply to one of two tasks that approve an action is refused with no option named',
+    withWorkitems,
+    async ($, on) => {
+      world(on)
+      await start($)
+      for (const approves of ['git push origin plum', 'git push origin pear']) {
+        await $.tool.call({
+          tool: TOOL_ASSIGN,
+          kind: 'decide',
+          title: 'Push the tag?',
+          options: ['go', 'not now'],
+          approves,
+        })
+      }
+      const ask =
+        'Ask the person which option they mean, and to press it on the board. A short text in the chat never approves the action of such a task.'
+      const [note] = acceptNotes(await personSays($, 'not now'))
+      expect(note).toBe(`This prompt could accept tasks 1 and 2: close none, now or later. ${ask}`)
+      const call = { id: 1, how: 'person_did', option: 2, said: 'not now' }
+      const { deny: refusal = '' } = await closeTaskCall($, call)
+      expect(refusal).toContain(ask)
+      expect(refusal).not.toContain('git push')
     },
   )
 

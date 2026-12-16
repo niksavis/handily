@@ -30,6 +30,7 @@ import {
   type ShortChoice,
   acceptText,
   askAgainText,
+  asksForAction,
   andText,
   freeWords,
   oneWordSaid,
@@ -532,7 +533,7 @@ export function approvalText(task: BoardTask, choice: number): string | undefine
 
 export function decisionText(task: BoardTask, choice: number): string | undefined {
   const option = task.options?.[choice - 1]
-  if (task.approve !== undefined || task.approves !== undefined || option === undefined) {
+  if (asksForAction(task) || option === undefined) {
     return approvalText(task, choice)
   }
   return `Decision on task ${String(task.id)}, ${quoted(task.title)}: ${quoted(option)}`
@@ -1424,7 +1425,7 @@ function closing(task: BoardTask, input: CloseInput): Closing | { deny: string }
 function optionRefusal(task: BoardTask, said: string, option: string): string {
   const at = (task.options ?? []).indexOf(option) + 1
   const lead = `task_close refused: the words ${quoted(said)} do not choose option ${String(at)} ${quoted(option)}. An option counts only when a whole prompt is its number, its full text, its short word before a colon, or go, yes or ok for the recommended option. A prompt that fits two options chooses none. Copy that whole prompt.`
-  if (task.approve !== undefined || task.approves !== undefined) {
+  if (asksForAction(task)) {
     return `${lead} ${personWay(task, at)} To close it with these words as the answer, give said and no option. Then no option counts as chosen and no action is approved.`
   }
   const approval = isApprovalTask(task) ? ' and no action is approved' : ''
@@ -1491,13 +1492,12 @@ function saidRefusal(
   }
   const option = asked.verb === 'chose' ? asked.text : null
   const isFree = asked.verb === 'answered' && task.kind === 'decide'
-  const isAction = task.approve !== undefined || task.approves !== undefined
   const word = isFree ? freeWords(list, task, kept, said) : oneWordSaid(task, kept, said)
   switch (word.kind) {
     case 'fragment':
       return `task_close refused: ${quoted(said)} is one word of a longer prompt. Copy all the words in which the person answered task ${number}.`
     case 'open':
-      return `task_close refused: ${quoted(said)} alone names no task, because ${sentWhen(task, word.ids)}. It never counts for task ${number} later. ${isAction ? personWay(task) : askAgainText(task.id)}`
+      return `task_close refused: ${quoted(said)} alone names no task, because ${sentWhen(task, word.ids)}. It never counts for task ${number} later. ${askAgainText([task])}`
     case 'whole':
       return wholeRefusal(task, asked, said, word.choice)
     case 'sentence':

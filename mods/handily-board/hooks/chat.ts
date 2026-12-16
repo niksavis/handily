@@ -174,6 +174,7 @@ function chatMarkOf(task: BoardTask, words: PersonWords): ChatMark | undefined {
   const prompt = words.kept.findLast(
     (one) =>
       isSince(one, task) &&
+      isAfterClose(one, task) &&
       one.seq > since &&
       (replyChoice(task, one.text) !== undefined || mentionsOption(one.text, task.options ?? [])),
   )
@@ -313,9 +314,13 @@ export function openDecisionIds(list: BoardList): number[] {
   return openDecisions(list).map((task) => task.id)
 }
 
+function isAfterClose(prompt: KeptPrompt, task: BoardTask): boolean {
+  return task.closedAt === undefined || prompt.at > task.closedAt
+}
+
 function isOnlyDecision(prompt: KeptPrompt, task: BoardTask): boolean {
-  const isLater = task.closedAt === undefined || prompt.at > task.closedAt
-  return isLater && prompt.decisions?.length === 1 && prompt.decisions[0] === task.id
+  const [first, ...others] = prompt.decisions ?? []
+  return isAfterClose(prompt, task) && first === task.id && others.length === 0
 }
 
 export type OneWordSaid =
@@ -365,8 +370,15 @@ function choiceText(choice: ShortChoice): string {
   return 'option' in choice ? `option ${String(choice.option)}` : `answer ${quoted(choice.answer)}`
 }
 
-export function askAgainText(id: number): string {
-  return `Ask the person which task they mean: they press the answer on the board, or type task ${String(id)} and the answer in one prompt.`
+export function asksForAction(task: BoardTask): boolean {
+  return task.approve !== undefined || task.approves !== undefined
+}
+
+export function askAgainText(tasks: readonly BoardTask[]): string {
+  const plain = tasks.find((task) => !asksForAction(task))
+  return plain === undefined
+    ? 'Ask the person which option they mean, and to press it on the board. A short text in the chat never approves the action of such a task.'
+    : `Ask the person which task they mean: they press the answer on the board, or type task ${String(plain.id)} and the answer in one prompt.`
 }
 
 export function acceptText(list: BoardList, text: string): string | undefined {
@@ -374,7 +386,7 @@ export function acceptText(list: BoardList, text: string): string | undefined {
   const reply = shortReply(text, open)
   if (reply === undefined) return undefined
   if (open.length >= 2) {
-    return `This prompt could accept tasks ${andText(open.map((one) => one.id))}: close none, now or later. ${askAgainText(open[0]?.id ?? 0)}`
+    return `This prompt could accept tasks ${andText(open.map((one) => one.id))}: close none, now or later. ${askAgainText(open)}`
   }
   const [task] = open
   const choice = task === undefined ? undefined : choiceOf(task, reply, text)
