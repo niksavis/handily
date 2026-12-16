@@ -17,11 +17,10 @@ A press on a task that just moved, or on the place of your last press, sends not
   a change of the digit key, the board now sends nothing. The row says
   `moved, not sent, press again`. On a machine under heavy load the row can say it some seconds
   later, and a toast says it first. (handily-6p5bcy)
-- **A second press on the same place refuses another task.** For 30 seconds after a press,
-  another task that comes into that place or digit key refuses its first press and says so. Your
-  next typed prompt ends this. The tasks of this session also keep their rows and digit keys. A
-  pressed task of another session keeps its place until your next typed prompt, at most 5 minutes.
-  (handily-6p5bcy)
+- **Another task that comes to the place of your last press refuses its first press.** This holds
+  for 30 seconds or until your next typed prompt, also for the digit key, and the row says so. The
+  tasks of this session also keep their rows and digit keys. A pressed task of another session keeps
+  its place until your next typed prompt, at most 5 minutes. (handily-6p5bcy)
 - **A failed send keeps the height of its row and says `not sent`.** In a narrow pane the reason
   made the row grow, and the machine pane said `answered`. (handily-6p5bcy)
 - **`+N more for you` works again after a press on a task of another session.** (handily-6p5bcy)
