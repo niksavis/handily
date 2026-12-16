@@ -1325,8 +1325,8 @@ function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
     $.ui.invalidate('ui.render')
     showGlyphToast($, NOT_PRESSED)
   }
-  const write = (what: PressEntry['what'], key: string) => {
-    const place = places.spans?.get(key)
+  const write = (what: PressEntry['what'], key: string, at = key) => {
+    const place = places.spans?.get(at)
     if (place === undefined) return
     const entry = { what, key, place }
     places.log = new Set([...places.log, entry])
@@ -1334,8 +1334,8 @@ function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
       places.log = new Set([...places.log].filter((one) => one !== entry))
     })
   }
-  const note = (key: string) => {
-    write('press', key)
+  const note = (key: string, at?: string) => {
+    write('press', key, at)
   }
   return {
     isRefused: (key) => places.refused.has(key),

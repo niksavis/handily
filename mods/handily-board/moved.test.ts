@@ -372,6 +372,60 @@ for (const surface of SURFACES) {
     )
 
     test(
+      `a press on reopen in a held row counts for its place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, { surface, own: OWN.slice(0, 3) })
+        await own.ui.press({ key: 'for-pick:3:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toHaveLength(1)
+        await own.seen.clock.advance(PRESSED_FOR_MS)
+        await own.close(2)
+        await own.lines()
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press({ key: 'for-reopen:2' })
+        await own.seen.clock.settle()
+        await $.tool.call({ tool: TOOL_KEEP, id: 1, reason: KEEP_REASON })
+        await own.lines()
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press({ key: 'for-pick:1:1' })
+        await own.seen.clock.settle()
+        expect(own.entered).toHaveLength(1)
+        expect((await own.lines()).join('\n')).toContain(MOVED_SIGN)
+        await own.ui.unmount()
+      },
+    )
+
+    test(
+      `a press on undo below the list counts for its place, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const own = await boardOf($, on, {
+          surface,
+          own: ['Own one?'],
+          shared: [3, 4],
+          columns: 41,
+          held: 'the session is paused.',
+        })
+        await own.ui.press({ key: 'for-pick:1:1' })
+        await own.seen.clock.settle()
+        await own.lines()
+        await own.seen.clock.advance(PRESSED_FOR_MS)
+        const pressed = await own.rowOf('undo')
+        expect(pressed).toBeGreaterThan(await own.rowOf('More of task 1:'))
+        await own.ui.press({ key: 'for-undo:1' })
+        await own.seen.clock.settle()
+        const third = await own.rowOf('Shared 3?')
+        expect((await own.lines()).slice(third, third + 3)).toContain((await own.lines())[pressed])
+        await own.seen.clock.advance(MOVED_FOR_MS)
+        await own.ui.press(own.sharedPick(3))
+        await own.seen.clock.settle()
+        expect(own.sent).toEqual([])
+        await own.ui.unmount()
+      },
+    )
+
+    test(
       `a press on a moved task that is closed asks for no other press, on ${surface}`,
       withWorkitems,
       async ($, on) => {

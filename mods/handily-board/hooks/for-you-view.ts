@@ -1239,7 +1239,7 @@ function drawTask(
             ...(ran.length > 0 ? ran : openActions(inner, asked, shown, hotkey)),
             ...(held === undefined
               ? hintsOrMoved(elements, task, view, hints())
-              : heldSign(elements, task, view, {
+              : heldSign(elements, task, settledView(view, noteOf(task, view)), {
                   isBusy: held.isBusy,
                   most: hints().length,
                 })),
@@ -1338,11 +1338,15 @@ function settledView(view: ForYouView, note: () => void): ForYouView {
   }
 }
 
+function noteOf(task: BoardTask, view: ForYouView, at = rowKey(task.id)): () => void {
+  return () => {
+    view.guard.note(rowKey(task.id), at)
+  }
+}
+
 function pressableView(task: BoardTask, view: ForYouView): ForYouView {
   const held = heldRow(task, view.holds)
-  const note = () => {
-    view.guard.note(rowKey(task.id))
-  }
+  const note = noteOf(task, view)
   if (held !== undefined) return inertView(held.view, note)
   return isOpen(task) ? view : settledView(view, note)
 }
@@ -1412,12 +1416,13 @@ function overflowLines(elements: PaneElements, task: BoardTask, view: ForYouView
   if (held === undefined || held.isBusy || task.isWithdrawn === true) return []
   if (task.result?.isSent === true && !isClosedByClaude(task)) return []
   const most = hintLines(elements, held.task, held.view).length
-  const lines = settledRows(elements, task, view)
+  const key = `${rowKey(task.id)}:more`
+  const lines = settledRows(elements, task, settledView(view, noteOf(task, view, key)))
   const rest = lines.length > most && hasNote(task, view) ? lines : lines.slice(most)
   if (rest.length === 0) return []
   return [
     Text({ dimColor: true, children: `More of task ${String(task.id)}:` }),
-    Box({ flexDirection: 'column', paddingLeft: UNDER_INDENT, children: rest }),
+    Box({ key, flexDirection: 'column', paddingLeft: UNDER_INDENT, children: rest }),
   ]
 }
 

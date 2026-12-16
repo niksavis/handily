@@ -13,7 +13,7 @@ export type RowSpans = ReadonlyMap<string, RowSpan>
 
 export type RowGuard = {
   take: (key: string) => boolean
-  note: (key: string) => void
+  note: (key: string, at?: string) => void
   isRefused: (key: string) => boolean
 }
 
