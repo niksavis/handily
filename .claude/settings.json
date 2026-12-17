@@ -186,12 +186,10 @@
       "Bash(git * clean -*f*)"
     ]
   },
-  "subagentPromptCacheTtl": "1h",
   "skillListingBudgetFraction": 0.02,
   "worktree": {
     "bgIsolation": "none"
   },
-  "promptCacheTtl": "1h",
   "attribution": {
     "commit": "",
     "pr": "",
