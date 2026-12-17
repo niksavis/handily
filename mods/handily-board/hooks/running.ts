@@ -80,6 +80,20 @@ export async function readClaudeWhole(host: NeedsHost): Promise<ClaudeRead | nul
   }
 }
 
+export function updatedByNeeds(
+  claude: readonly ClaudeSession[],
+  needs: readonly NeedsSession[],
+): readonly ClaudeSession[] {
+  const states = new Map(
+    needs.filter(({ tool }) => tool === 'claude').map(({ id, state }) => [id, state]),
+  )
+  return claude.flatMap((one) => {
+    const state = states.get(one.id)
+    if (one.state !== 'waiting' || state === undefined || state === 'waiting') return [one]
+    return state === 'stopped' ? [] : [{ ...one, state, hasDialog: false, text: '' }]
+  })
+}
+
 export function lastListText(at: number, now: number): string {
   return `claude agents: last list ${elapsedText(now - at)} ago.`
 }

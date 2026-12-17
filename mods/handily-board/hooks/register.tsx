@@ -325,7 +325,13 @@ import {
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, focusHerdrTab, readPlaces, terminalOf } from './attach'
 import { type FillBox, type Jump, jumpTo, takeFill } from './jump'
-import { readClaude, readClaudeWhole, runningSessions } from './running'
+import {
+  type ClaudeSession,
+  readClaude,
+  readClaudeWhole,
+  runningSessions,
+  updatedByNeeds,
+} from './running'
 import { needsNote, readNeeds } from './steerly'
 import {
   type Attachable,
@@ -1063,7 +1069,7 @@ type SharedView = {
     read: WaitingRead
     opened: Map<string, Opened>
     wholeReads: readonly (readonly string[])[]
-    claudeAt: number | undefined
+    lastList: { sessions: readonly ClaudeSession[]; at: number } | undefined
   }
 }
 
@@ -1097,7 +1103,7 @@ const sharedView: SharedView = {
     },
     opened: new Map(),
     wholeReads: [],
-    claudeAt: undefined,
+    lastList: undefined,
   },
 }
 
@@ -1224,9 +1230,12 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
       readNeeds({ run, home, debug }),
       readClaudeWhole({ run, home, debug }),
     ])
-    if (claudeRead !== null) waits.claudeAt = startedAt
-    const claude = claudeRead?.sessions ?? waits.read.claude
-    const claudeOldAt = claudeRead === null ? waits.claudeAt : undefined
+    if (claudeRead !== null) waits.lastList = { sessions: claudeRead.sessions, at: startedAt }
+    const kept = claudeRead === null ? waits.lastList : undefined
+    const listed = needs.kind === 'read' ? needs.sessions : []
+    const claude =
+      kept === undefined ? (claudeRead?.sessions ?? null) : updatedByNeeds(kept.sessions, listed)
+    const claudeOldAt = kept?.at
     waits.wholeReads =
       claudeRead?.isWhole === true
         ? [...waits.wholeReads, claudeRead.sessions.map(({ id }) => id)].slice(-UNSURE_AFTER_READS)

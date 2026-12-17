@@ -32,7 +32,7 @@ export function withoutIdle(
 ): readonly NeedsSession[] {
   const idle = new Set(claude.flatMap(({ id, state }) => (state === 'idle' ? [id] : [])))
   const isNewer = ({ since }: NeedsSession) =>
-    claudeOldAt !== undefined && since !== null && since > claudeOldAt
+    claudeOldAt !== undefined && (since === null || since > claudeOldAt)
   return sessions.filter((one) => one.tool !== 'claude' || !idle.has(one.id) || isNewer(one))
 }
 

@@ -515,7 +515,11 @@ export function drawRunning(
 ): RenderElement[] {
   const { Box, Text } = elements
   const { running, claudeOldAt } = pane.waiting
-  if (running.length === 0) return []
+  const oldList =
+    claudeOldAt === undefined
+      ? []
+      : [Text({ dimColor: true, children: lastListText(claudeOldAt, now) })]
+  if (running.length === 0) return oldList
   const hidden = running.length - RUNNING_AT_MOST
   return [
     Box({
@@ -530,8 +534,6 @@ export function drawRunning(
       .slice(0, RUNNING_AT_MOST)
       .map((session) => drawRunningRow(elements, session, pane, now)),
     ...(hidden > 0 ? [Text({ dimColor: true, children: `+${String(hidden)} more sessions` })] : []),
-    ...(claudeOldAt === undefined
-      ? []
-      : [Text({ dimColor: true, children: lastListText(claudeOldAt, now) })]),
+    ...oldList,
   ]
 }

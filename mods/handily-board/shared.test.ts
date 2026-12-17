@@ -27,6 +27,7 @@ import { SHARED_FOR_MS, SHARE_EVERY_MS, parseShared } from './hooks/shared'
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const OWN_FILE = `${TEST_BOARDS_DIR}/${OWN_SESSION_ID}.json`
 const HEAD = 'For you in other sessions'
+const OLD_LIST = /^claude agents: last list \d+s ago\.$/u
 const SURFACES = ['terminal', 'desktop'] as const
 
 function otherFile(now: number, name = 'steerly', title = 'Release steerly 0.2.0?'): string {
@@ -467,7 +468,22 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
       await seen.clock.advance(16_000)
       const lines = await pane($, seen)
       expect(lines).toContain('▶ front  working')
-      expect(lines.some((line) => /^claude agents: last list \d+s ago\.$/u.test(line))).toBe(true)
+      expect(lines.some((line) => OLD_LIST.test(line))).toBe(true)
+    },
+  )
+
+  test(
+    'the age of an empty list shows when claude agents gives none',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      seen.needs = needs()
+      seen.claude = '[]'
+      expect((await pane($, seen)).some((line) => OLD_LIST.test(line))).toBe(false)
+      seen.claude = 'no list'
+      await seen.clock.advance(16_000)
+      expect((await pane($, seen)).some((line) => OLD_LIST.test(line))).toBe(true)
     },
   )
 

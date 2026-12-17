@@ -1780,6 +1780,29 @@ describe('When claude agents gives no list, the machine tab keeps its last list 
       expect(good.some((line) => note.test(line))).toBe(false)
     })
 
+    test(`an answered session that steerly lists as working leaves needs you, on ${surface}`, async ($, on) => {
+      const asking = { ...idle, status: 'waiting', waitingFor: 'input needed' }
+      const agents = agentsOf([asking])
+      const seen = world(on, { agents, needs: needsOf([needing(MINUTE)]), files: [] })
+      const before = await liveScreen($, seen, surface)
+      expect(before.some((line) => line.startsWith('◆ lane-c  needs you'))).toBe(true)
+      seen.agents = ''
+      seen.needs = needsOf([needing(0, { state: 'working' })])
+      const lines = await afterOneMoreRead($, seen, surface)
+      expect(lines.some((line) => line.startsWith('▶ lane-c  working'))).toBe(true)
+      expect(lines.join('\n')).not.toContain('needs you')
+      expect(lines.join('\n')).not.toContain('blocked')
+    })
+
+    test(`a waiting session with no start time shows needs you, on ${surface}`, async ($, on) => {
+      const seen = world(on, { agents: agentsOf([idle]), files: [] })
+      await liveScreen($, seen, surface)
+      seen.agents = ''
+      seen.needs = needsOf([needing(0, { since: null })])
+      const lines = await afterOneMoreRead($, seen, surface)
+      expect(lines.some((line) => line.startsWith('◆ lane-c  needs you'))).toBe(true)
+    })
+
     test(`a dialog that steerly dates after the last list shows needs you, on ${surface}`, async ($, on) => {
       const seen = world(on, { agents: agentsOf([idle]), files: [] })
       await liveScreen($, seen, surface)
