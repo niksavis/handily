@@ -1158,7 +1158,8 @@ Other sessions  3 open
 ```
 
 - The list comes from `claude agents --json`, and from [steerly](#sessions-from-steerly) for Codex
-  and Copilot. The board reads it every 15 seconds while the tab is shown.
+  and Copilot. The board reads it every 15 seconds while the tab is shown. When `claude agents`
+  gives no list, the rows stay and one line gives the age of the last list.
 - A row shows the name, the state and what the session does: the task in progress on its board, the
   reason why it waits, or its last line. The task needs this version of handily-board in that session.
 - Click a background session, or press Tab to reach it and Enter, to open it in its Herdr tab, or
@@ -2255,6 +2256,9 @@ Sessions  2 · 1 needs you · 0s
 - The tab reads steerly and `claude agents` together. A session that opens a dialog shows
   `needs you` at the first read of steerly that lists it, and a session that you answer loses it at
   the next read, within 15 seconds.
+- When `claude agents` fails or takes over 10 seconds, the board keeps the rows of its last list and
+  adds one line with the age of that list, such as `claude agents: last list 45s ago.` A session
+  that steerly lists as waiting since a later time still shows `needs you`.
 - When steerly does not work, the store rows stay as they are, and one line at the end says why:
   `steerly is not installed.`, `steerly is too old for this board.` or
   `steerly gave no list of sessions.` A tool that steerly could not read shows after `steerly:`.

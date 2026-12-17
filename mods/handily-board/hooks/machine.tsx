@@ -1257,16 +1257,14 @@ export function drawMachine(
     ...(usage === undefined ? [] : usageBlock(elements, usage, layout, isUsageFolded)),
     ...bodyOf(elements, withoutOpenAsks(view), now),
     ...rowLines(elements, needs.rows, layout),
-    ...(needs.note === null
-      ? []
-      : [
-          lineOf(
-            elements,
-            'steerly',
-            [{ text: escaped(needs.note), dimColor: true }],
-            layout.columns,
-          ),
-        ]),
+    ...needs.notes.map((note, index) =>
+      lineOf(
+        elements,
+        `note:${String(index)}`,
+        [{ text: escaped(note), dimColor: true }],
+        layout.columns,
+      ),
+    ),
   ]
   const whole = draw(false)
   const { bodyRows } = elements

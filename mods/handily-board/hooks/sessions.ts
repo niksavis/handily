@@ -11,7 +11,7 @@ import {
   type StoreOutcome,
   type StoreRow,
 } from './store'
-import type { ClaudeSession } from './running'
+import { type ClaudeSession, lastListText } from './running'
 import { needsNote, withNeeds, type NeedsOutcome } from './steerly'
 import { withoutIdle } from './waiting'
 
@@ -32,6 +32,7 @@ export type SessionsHost = {
 export type WaitingLists = {
   needs: NeedsOutcome | undefined
   claude: readonly ClaudeSession[] | null
+  claudeOldAt: number | undefined
 }
 
 type MachineHost = SessionsHost & { readWaiting: () => Promise<void> }
@@ -79,7 +80,7 @@ export type MachineView =
       canAnswer: boolean
     }
 
-export type NeedsView = { rows: readonly StoreRow[]; note: string | null }
+export type NeedsView = { rows: readonly StoreRow[]; notes: readonly string[] }
 
 export type MachineRead = { view: MachineView; now: number; needs: NeedsView }
 
@@ -212,19 +213,21 @@ function mergedView(
   view: MachineView,
   read: { now: number; ownId: string; waiting: WaitingLists },
 ): { view: MachineView; needs: NeedsView } {
-  const { needs, claude } = read.waiting
-  const sessions = needs?.kind === 'read' ? withoutIdle(needs.sessions, claude ?? []) : []
-  const note = needsNote(needs)
+  const { needs, claude, claudeOldAt } = read.waiting
+  const sessions =
+    needs?.kind === 'read' ? withoutIdle(needs.sessions, claude ?? [], claudeOldAt) : []
+  const oldNote = claudeOldAt === undefined ? null : lastListText(claudeOldAt, read.now)
+  const notes = [needsNote(needs), oldNote].filter((note) => note !== null)
   if (view.kind === 'rows') {
     const rows = withNeeds(view.rows, sessions, read.now, read.ownId)
-    return { view: { ...view, rows }, needs: { rows: [], note } }
+    return { view: { ...view, rows }, needs: { rows: [], notes } }
   }
   const rows = withNeeds([], sessions, read.now, read.ownId)
-  if (view.kind !== 'unset' || rows.length === 0) return { view, needs: { rows, note } }
+  if (view.kind !== 'unset' || rows.length === 0) return { view, needs: { rows, notes } }
   const snapshot = emptySnapshot(machine.readAt ?? read.now)
   return {
     view: { kind: 'rows', snapshot, rows, failure: null, canAnswer: false },
-    needs: { rows: [], note },
+    needs: { rows: [], notes },
   }
 }
 
@@ -236,7 +239,7 @@ export async function readMachine(
 ): Promise<MachineRead> {
   const now = await host.now()
   if (!(await host.surfaces()).includes('terminal')) {
-    return { view: { kind: 'desktop' }, now, needs: { rows: [], note: null } }
+    return { view: { kind: 'desktop' }, now, needs: { rows: [], notes: [] } }
   }
   const setting = storeSetting(options.store, await homeFor(host, options.store))
   keepPath(machine, setting.kind === 'set' ? setting.path : undefined)

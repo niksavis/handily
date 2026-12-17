@@ -9,7 +9,7 @@ import type { RemoteVerb } from './remote'
 import type { SharedBoard, SharedTask } from './shared'
 import { escaped } from './tasks'
 import { countText } from './band'
-import type { RunningSession, RunningState } from './running'
+import { type RunningSession, type RunningState, lastListText } from './running'
 import { type Attachable, type WaitingSession, attachCommand, waitingKey } from './waiting'
 import type { Signal } from './signals'
 import { displayWidth, fitted } from './width'
@@ -40,6 +40,7 @@ export type WaitingPane = {
   sessions: readonly WaitingSession[]
   running: readonly RunningSession[]
   note: string | null
+  claudeOldAt: number | undefined
   isInHerdr: boolean
   opened: ReadonlyMap<string, Opened>
   open: (session: Attachable, key: string, surface: RenderSurface) => void
@@ -513,7 +514,7 @@ export function drawRunning(
   now: number,
 ): RenderElement[] {
   const { Box, Text } = elements
-  const { running } = pane.waiting
+  const { running, claudeOldAt } = pane.waiting
   if (running.length === 0) return []
   const hidden = running.length - RUNNING_AT_MOST
   return [
@@ -529,5 +530,8 @@ export function drawRunning(
       .slice(0, RUNNING_AT_MOST)
       .map((session) => drawRunningRow(elements, session, pane, now)),
     ...(hidden > 0 ? [Text({ dimColor: true, children: `+${String(hidden)} more sessions` })] : []),
+    ...(claudeOldAt === undefined
+      ? []
+      : [Text({ dimColor: true, children: lastListText(claudeOldAt, now) })]),
   ]
 }

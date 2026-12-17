@@ -1753,6 +1753,44 @@ describe('When a session changes between two reads, the machine tab judges it by
   }
 })
 
+describe('When claude agents gives no list, the machine tab keeps its last list and says how old it is', () => {
+  const idle = { sessionId: 'wait-1', name: 'lane-c', status: 'idle' }
+  const busy = { sessionId: 'busy-1', name: 'lane-d', status: 'busy' }
+  const note = /^claude agents: last list \d+s ago\.$/u
+
+  async function afterOneMoreRead($: Engine, seen: World, surface: RenderSurface) {
+    await seen.clock.advance(16 * SECOND)
+    await seen.clock.settle()
+    return screenAt($, surface, 'dock', 41)
+  }
+
+  for (const surface of SURFACES) {
+    test(`the rows stay, an idle session stays idle, and the note goes at the next good read, on ${surface}`, async ($, on) => {
+      const agents = agentsOf([idle, busy])
+      const seen = world(on, { agents, needs: needsOf([needing(MINUTE)]), files: [] })
+      expect((await liveScreen($, seen, surface)).some((line) => note.test(line))).toBe(false)
+      seen.agents = ''
+      const old = await afterOneMoreRead($, seen, surface)
+      expect(old.some((line) => line.startsWith('▶ lane-d  working'))).toBe(true)
+      expect(old.some((line) => line.startsWith('○ lane-c  idle'))).toBe(true)
+      expect(old.join('\n')).not.toContain('needs you')
+      expect(old.filter((line) => note.test(line))).toHaveLength(1)
+      seen.agents = agents
+      const good = await afterOneMoreRead($, seen, surface)
+      expect(good.some((line) => note.test(line))).toBe(false)
+    })
+
+    test(`a dialog that steerly dates after the last list shows needs you, on ${surface}`, async ($, on) => {
+      const seen = world(on, { agents: agentsOf([idle]), files: [] })
+      await liveScreen($, seen, surface)
+      seen.agents = ''
+      seen.needs = needsOf([needing(0, { since: seen.clock.now() / SECOND })])
+      const lines = await afterOneMoreRead($, seen, surface)
+      expect(lines.some((line) => line.startsWith('◆ lane-c  needs you'))).toBe(true)
+    })
+  }
+})
+
 describe('When a session is in the store and in the steerly report, the tab shows it once', () => {
   test(
     'a waiting state of steerly wins over working, and an idle one changes nothing',

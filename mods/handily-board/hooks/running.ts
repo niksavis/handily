@@ -1,3 +1,4 @@
+import { elapsedText } from './activity'
 import type { SharedBoard } from './shared'
 import { type NeedsHost, type NeedsSession, NEEDS_SESSIONS_AT_MOST } from './steerly'
 import { isRecord } from './store'
@@ -77,6 +78,10 @@ export async function readClaudeWhole(host: NeedsHost): Promise<ClaudeRead | nul
     host.debug(`handily-board: the running sessions were not read: ${String(error)}`)
     return null
   }
+}
+
+export function lastListText(at: number, now: number): string {
+  return `claude agents: last list ${elapsedText(now - at)} ago.`
 }
 
 export async function readClaude(host: NeedsHost): Promise<readonly ClaudeSession[] | null> {

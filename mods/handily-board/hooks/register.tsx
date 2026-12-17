@@ -1063,6 +1063,7 @@ type SharedView = {
     read: WaitingRead
     opened: Map<string, Opened>
     wholeReads: readonly (readonly string[])[]
+    claudeAt: number | undefined
   }
 }
 
@@ -1086,9 +1087,17 @@ const sharedView: SharedView = {
   waits: {
     at: undefined,
     isReading: false,
-    read: { needs: undefined, claude: null, places: {}, isInHerdr: false, ownId: '' },
+    read: {
+      needs: undefined,
+      claude: null,
+      claudeOldAt: undefined,
+      places: {},
+      isInHerdr: false,
+      ownId: '',
+    },
     opened: new Map(),
     wholeReads: [],
+    claudeAt: undefined,
   },
 }
 
@@ -1210,18 +1219,22 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
   const { run, home, surfaces, debug } = sessionsHost($)
   try {
     if (!(await surfaces()).includes('terminal')) return
+    const startedAt = await $.clock.now()
     const [needs, claudeRead] = await Promise.all([
       readNeeds({ run, home, debug }),
       readClaudeWhole({ run, home, debug }),
     ])
-    const claude = claudeRead?.sessions ?? null
+    if (claudeRead !== null) waits.claudeAt = startedAt
+    const claude = claudeRead?.sessions ?? waits.read.claude
+    const claudeOldAt = claudeRead === null ? waits.claudeAt : undefined
     waits.wholeReads =
       claudeRead?.isWhole === true
         ? [...waits.wholeReads, claudeRead.sessions.map(({ id }) => id)].slice(-UNSURE_AFTER_READS)
         : []
     const isInHerdr = (await $.env.get('HERDR_PANE_ID')) !== undefined
     const places = await readPlaces({ run, debug }, claude ?? [], isInHerdr)
-    const read = { needs, claude, places, ownId: await $.session.id(), isInHerdr }
+    const ownId = await $.session.id()
+    const read = { needs, claude, claudeOldAt, places, ownId, isInHerdr }
     const isChanged = JSON.stringify(read) !== JSON.stringify(waits.read)
     waits.read = read
     if (isChanged) $.ui.invalidate('ui.render')
@@ -1562,17 +1575,18 @@ async function fillFromBoard($: EngineInterface, ask: FillAsk): Promise<string> 
 }
 
 function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
-  const { needs, places, isInHerdr, ownId } = read
+  const { needs, claudeOldAt, places, isInHerdr, ownId } = read
   const claude = read.claude ?? []
   const listed = needs?.kind === 'read' ? needs.sessions : []
   return {
-    sessions: waitingSessions(needs, ownId, claude, places).filter(
+    sessions: waitingSessions(needs, ownId, claude, places, claudeOldAt).filter(
       (one) =>
         !sharedView.boards.some(({ id, tasks }) => id === one.id && tasks.length > 0) ||
         claude.some(({ id, hasDialog }) => id === one.id && hasDialog),
     ),
     running: runningSessions(claude, listed, sharedView.boards, ownId),
     note: isNeedsFault(needs) ? needsNote(needs) : null,
+    claudeOldAt,
     isInHerdr,
   }
 }

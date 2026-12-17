@@ -28,9 +28,12 @@ export type WaitingSession = NeedsSession & {
 export function withoutIdle(
   sessions: readonly NeedsSession[],
   claude: readonly ClaudeSession[],
+  claudeOldAt?: number,
 ): readonly NeedsSession[] {
   const idle = new Set(claude.flatMap(({ id, state }) => (state === 'idle' ? [id] : [])))
-  return sessions.filter((one) => one.tool !== 'claude' || !idle.has(one.id))
+  const isNewer = ({ since }: NeedsSession) =>
+    claudeOldAt !== undefined && since !== null && since > claudeOldAt
+  return sessions.filter((one) => one.tool !== 'claude' || !idle.has(one.id) || isNewer(one))
 }
 
 export function waitingSessions(
@@ -38,9 +41,10 @@ export function waitingSessions(
   ownId: string,
   claude: readonly ClaudeSession[],
   places: Readonly<Record<string, string>>,
+  claudeOldAt?: number,
 ): readonly WaitingSession[] {
   if (outcome?.kind !== 'read') return []
-  return withoutIdle(outcome.sessions, claude)
+  return withoutIdle(outcome.sessions, claude, claudeOldAt)
     .filter((one) => one.state === 'waiting' && one.id !== ownId)
     .map((one) => {
       const known = one.tool === 'claude' ? claude.find(({ id }) => id === one.id) : undefined

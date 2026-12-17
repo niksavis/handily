@@ -455,6 +455,23 @@ describe('When other sessions run, the Agents part shows each one and opens a ba
   }
 
   test(
+    'the rows stay with the age of the list when claude agents gives none',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      seen.needs = needs()
+      seen.claude = JSON.stringify([runs('s-2', 'front', 'interactive', 'busy')])
+      expect(await pane($, seen)).toContain('▶ front  working')
+      seen.claude = 'no list'
+      await seen.clock.advance(16_000)
+      const lines = await pane($, seen)
+      expect(lines).toContain('▶ front  working')
+      expect(lines.some((line) => /^claude agents: last list \d+s ago\.$/u.test(line))).toBe(true)
+    },
+  )
+
+  test(
     'a session with no open task keeps its board file fresh with its state and its failures',
     withWorkitems,
     async ($, on) => {
