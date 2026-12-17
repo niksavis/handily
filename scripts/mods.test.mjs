@@ -980,15 +980,60 @@ function callKeys(call) {
   return call.testFiles.map((file) => `${mod}/${file}`)
 }
 
-test('test --shard runs every test file of every mod in exactly one shard', () => {
-  for (const { result } of shardRuns) assert.equal(result.status, 0, result.stdout + result.stderr)
-  const keys = shardRuns.flatMap(({ calls }) => calls.flatMap(callKeys))
-  assert.deepEqual(keys.toSorted(), [
-    'second/second.test.ts',
+const mostShards = 8
+const scriptRunsName = 'script-runs.txt'
+
+function makeManyFilesRepo() {
+  const repo = makeShardedRepo()
+  for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    writeFileSync(
+      join(repo.root, 'mods', 'second', `${name}.test.ts`),
+      "import { test } from 'claude-code/testing'\ntest('one more file', async () => {})\n",
+    )
+  }
+  for (const name of ['passing.test.mjs', 'second.test.mjs']) {
+    writeFileSync(
+      join(repo.root, 'scripts', name),
+      `import { appendFileSync } from 'node:fs'\nimport { test } from 'node:test'\ntest('passes', () => appendFileSync('${scriptRunsName}', 'scripts/${name}\\n'))\n`,
+    )
+  }
+  return repo
+}
+
+function ranFiles(repo, args) {
+  const bin = makeTimedClaude([quickOutput])
+  const scriptRunsPath = join(repo.root, scriptRunsName)
+  rmSync(scriptRunsPath, { force: true })
+  const result = runShardGate(repo, bin, args)
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  const scripts = existsSync(scriptRunsPath)
+    ? readFileSync(scriptRunsPath, 'utf8').split('\n').filter(Boolean)
+    : []
+  return [...readCalls(bin).flatMap(callKeys), ...scripts]
+}
+
+test(`test runs the same files as all shards of 1 to ${String(mostShards)} plus test-scripts, each file once`, () => {
+  const repo = makeManyFilesRepo()
+  const modFiles = [
+    ...['a', 'b', 'c', 'd', 'e', 'f', 'second'].map((name) => `second/${name}.test.ts`),
     'timed/hooks/inner.test.ts',
     'timed/other.test.ts',
     'timed/timed.test.ts',
-  ])
+  ]
+  const scriptFiles = ranFiles(repo, ['test-scripts'])
+  assert.deepEqual(scriptFiles.toSorted(), ['scripts/passing.test.mjs', 'scripts/second.test.mjs'])
+  const whole = ranFiles(repo, ['test']).toSorted()
+  for (let count = 1; count <= mostShards; count += 1) {
+    const sharded = Array.from({ length: count }, (_, index) =>
+      ranFiles(repo, ['test', '--shard', `${String(index + 1)}/${String(count)}`]),
+    ).flat()
+    assert.deepEqual(sharded.toSorted(), modFiles, `the shards of ${String(count)}`)
+    assert.deepEqual(
+      whole,
+      [...sharded, ...scriptFiles].toSorted(),
+      `test against the shards of ${String(count)} plus test-scripts`,
+    )
+  }
 })
 
 test('test --shard runs a mod in its own folder when the shard holds all its test files', () => {
