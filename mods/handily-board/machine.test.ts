@@ -11,6 +11,7 @@ import {
 import { isEnded, startOfStat } from './hooks/liveness'
 import { refusalText } from './hooks/machine'
 import { readAsk, readSession, sessionRow, storeSetting, type FiledSession } from './hooks/store'
+import { AGENTS_ARGV } from './hooks/running'
 import { NEEDS_ARGV, parseNeeds } from './hooks/steerly'
 import { displayWidth } from './hooks/width'
 
@@ -1682,6 +1683,10 @@ describe('When steerly reports a session that waits for the person, the this mac
       expect(await screenAt($, surface, 'dock', 41)).toEqual(
         withNoUsage(
           [
+            'Fix  ◆ 1 blocked',
+            '◆ lane-c  waits  2m',
+            '  input needed',
+            '  [ 6: copy steerly attach lane-c ]',
             'Sessions  2 · 1 needs you · 0s',
             '◆ lane-c  needs you                    2m',
             '  handily · claude',
@@ -1693,7 +1698,7 @@ describe('When steerly reports a session that waits for the person, the this mac
           41,
         ),
       )
-      expect(seen.runs).toEqual([NEEDS_ARGV])
+      expect(seen.runs).toEqual([NEEDS_ARGV, AGENTS_ARGV])
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
     })
@@ -1708,6 +1713,46 @@ describe('When steerly reports a session that waits for the person, the this mac
   })
 })
 
+describe('When a session changes between two reads, the machine tab judges it by steerly and claude agents of the same read', () => {
+  const idle = { sessionId: 'wait-1', name: 'lane-c', status: 'idle' }
+  const asking = { ...idle, status: 'waiting', waitingFor: 'input needed' }
+  const isNeeds = (argv: readonly string[]) => argv[0] === NEEDS_ARGV[0]
+
+  async function atNextNeedsRead($: Engine, seen: World, surface: RenderSurface): Promise<string> {
+    const before = seen.runs.filter(isNeeds).length
+    for (let step = 0; step < 40; step += 1) {
+      await seen.clock.advance(SECOND / 2)
+      await seen.clock.settle()
+      const lines = await screenAt($, surface, 'dock', 41)
+      if (seen.runs.filter(isNeeds).length > before) return lines.join('\n')
+    }
+    throw new Error('steerly was not read again')
+  }
+
+  for (const surface of SURFACES) {
+    test(`a session that opens a dialog shows needs you at the read of steerly that lists it, on ${surface}`, async ($, on) => {
+      const seen = world(on, { agents: agentsOf([idle]), files: [] })
+      await liveScreen($, seen, surface)
+      seen.agents = agentsOf([asking])
+      seen.needs = needsOf([needing(0)])
+      expect(await atNextNeedsRead($, seen, surface)).toContain('◆ lane-c  needs you')
+    })
+
+    test(`a session that goes idle with no waitingFor text leaves needs you at the same read, on ${surface}`, async ($, on) => {
+      const seen = world(on, {
+        agents: agentsOf([asking]),
+        needs: needsOf([needing(0)]),
+        files: [],
+      })
+      expect((await liveScreen($, seen, surface)).join('\n')).toContain('◆ lane-c  needs you')
+      seen.agents = agentsOf([idle])
+      const shown = await atNextNeedsRead($, seen, surface)
+      expect(shown).toContain('lane-c')
+      expect(shown).not.toContain('needs you')
+    })
+  }
+})
+
 describe('When a session is in the store and in the steerly report, the tab shows it once', () => {
   test(
     'a waiting state of steerly wins over working, and an idle one changes nothing',
@@ -1720,11 +1765,10 @@ describe('When a session is in the store and in the steerly report, the tab show
         ]),
       })
       await showMachine($, seen)
-      const lines = await screenAt($, 'terminal', 'dock', 41)
-      expect(lines.find((line) => line.startsWith('Sessions'))).toBe(
-        'Sessions  6 · 2 need you · 1 dead · 0s',
-      )
-      expectAskOnce(lines, 'handily-s3yqhr')
+      const drawn = await screenAt($, 'terminal', 'dock', 41)
+      expectAskOnce(drawn, 'handily-s3yqhr')
+      const lines = drawn.slice(drawn.findIndex((line) => line.startsWith('Sessions')))
+      expect(lines[0]).toBe('Sessions  6 · 2 need you · 1 dead · 0s')
       expect(lines.filter((line) => line.includes('lane-b'))).toEqual([
         '◆ lane-b  needs you                    1m',
       ])

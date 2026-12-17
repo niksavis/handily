@@ -227,7 +227,8 @@ The shared file carries the readings of the sessions that still work.
 ### 2.5 Read rhythm and cost
 
 - **While the cockpit is shown:**
-  - the store, steerly and `claude agents --json` every 15 s (`POLL_INTERVAL_MS`, built);
+  - the store, steerly and `claude agents --json` every 15 s (`POLL_INTERVAL_MS`, built). One read
+    starts steerly and `claude agents` together, so the board never joins two reads;
   - the shared board files every 5 s (built);
   - the usage snapshot file every 15 s (new, one `$.fs.read`).
 - **On open,** a read starts at once (`isDue` in `hooks/sessions.ts`, built).

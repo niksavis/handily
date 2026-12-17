@@ -12,7 +12,7 @@ import {
   type StoreRow,
 } from './store'
 import type { ClaudeSession } from './running'
-import { needsNote, readNeeds, withNeeds, type NeedsOutcome } from './steerly'
+import { needsNote, withNeeds, type NeedsOutcome } from './steerly'
 import { withoutIdle } from './waiting'
 
 export type SessionsHost = {
@@ -29,6 +29,13 @@ export type SessionsHost = {
   debug: (line: string) => void
 }
 
+export type WaitingLists = {
+  needs: NeedsOutcome | undefined
+  claude: readonly ClaudeSession[] | null
+}
+
+type MachineHost = SessionsHost & { readWaiting: () => Promise<void> }
+
 export type StoreOptions = { store: unknown; answerWindow: unknown }
 
 export type FillShown = { text: string; refusal: string | null }
@@ -41,7 +48,6 @@ export type Machine = {
   readAt: number | undefined
   outcome: StoreOutcome | undefined
   snapshot: Snapshot | undefined
-  needs: NeedsOutcome | undefined
   fills: Map<string, FillShown>
 }
 
@@ -54,7 +60,6 @@ export function newMachine(paneId: string): Machine {
     readAt: undefined,
     outcome: undefined,
     snapshot: undefined,
-    needs: undefined,
     fills: new Map(),
   }
 }
@@ -97,7 +102,7 @@ async function readPath(
   host.redraw()
 }
 
-async function readShownPane(host: SessionsHost, machine: Machine): Promise<void> {
+async function readShownPane(host: MachineHost, machine: Machine): Promise<void> {
   const pane = (await host.panes()).find((open) => open.id === machine.paneId)
   if (!pane) {
     stopPolling(machine)
@@ -107,11 +112,11 @@ async function readShownPane(host: SessionsHost, machine: Machine): Promise<void
   const now = await host.now()
   machine.readAt = now
   if (machine.path !== undefined) await readPath(host, machine, machine.path, now)
-  machine.needs = await readNeeds(host)
+  await host.readWaiting()
   host.redraw()
 }
 
-function readOnce(host: SessionsHost, machine: Machine): Promise<void> {
+function readOnce(host: MachineHost, machine: Machine): Promise<void> {
   if (machine.inFlight) return machine.inFlight
   const running = readShownPane(host, machine).finally(() => {
     machine.inFlight = undefined
@@ -120,7 +125,7 @@ function readOnce(host: SessionsHost, machine: Machine): Promise<void> {
   return running
 }
 
-function readTick(host: SessionsHost, machine: Machine): () => void {
+function readTick(host: MachineHost, machine: Machine): () => void {
   return () => {
     readOnce(host, machine).catch((error: unknown) => {
       host.debug(`handily-board: the read of the session store failed: ${String(error)}`)
@@ -128,7 +133,7 @@ function readTick(host: SessionsHost, machine: Machine): () => void {
   }
 }
 
-function startPolling(host: SessionsHost, machine: Machine): void {
+function startPolling(host: MachineHost, machine: Machine): void {
   if (machine.poll) return
   machine.poll = host.every(POLL_INTERVAL_MS, readTick(host, machine))
 }
@@ -205,10 +210,10 @@ function emptySnapshot(at: number): Snapshot {
 function mergedView(
   machine: Machine,
   view: MachineView,
-  read: { now: number; ownId: string; claude: readonly ClaudeSession[] },
+  read: { now: number; ownId: string; waiting: WaitingLists },
 ): { view: MachineView; needs: NeedsView } {
-  const { needs } = machine
-  const sessions = needs?.kind === 'read' ? withoutIdle(needs.sessions, read.claude) : []
+  const { needs, claude } = read.waiting
+  const sessions = needs?.kind === 'read' ? withoutIdle(needs.sessions, claude ?? []) : []
   const note = needsNote(needs)
   if (view.kind === 'rows') {
     const rows = withNeeds(view.rows, sessions, read.now, read.ownId)
@@ -224,10 +229,10 @@ function mergedView(
 }
 
 export async function readMachine(
-  host: SessionsHost,
+  host: MachineHost,
   machine: Machine,
   options: StoreOptions,
-  claude: readonly ClaudeSession[],
+  waiting: WaitingLists,
 ): Promise<MachineRead> {
   const now = await host.now()
   if (!(await host.surfaces()).includes('terminal')) {
@@ -240,7 +245,7 @@ export async function readMachine(
   const read = {
     now,
     ownId: await host.sessionId(),
-    claude,
+    waiting,
     answerWindow: answerWindowOf(options.answerWindow),
   }
   const view = setting.kind === 'set' ? shownView(machine, setting.shown, read) : setting

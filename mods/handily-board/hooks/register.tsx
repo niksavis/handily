@@ -194,7 +194,13 @@ import { DEFAULT_PALETTE } from './palette'
 import { type FailureEntry, failureKind, shownFailures, withOutcome } from './failures'
 import { UNSURE_AFTER_READS, withLive } from './live'
 import { drawMachine, drawMachineGlance, openAskCards } from './machine'
-import { type Machine, type SessionsHost, newMachine, readMachine } from './sessions'
+import {
+  type Machine,
+  type SessionsHost,
+  type WaitingLists,
+  newMachine,
+  readMachine,
+} from './sessions'
 import { POLL_INTERVAL_MS, type StoreRow } from './store'
 import {
   type WarnHost,
@@ -319,8 +325,8 @@ import {
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, focusHerdrTab, readPlaces, terminalOf } from './attach'
 import { type FillBox, type Jump, jumpTo, takeFill } from './jump'
-import { type ClaudeSession, readClaude, readClaudeWhole, runningSessions } from './running'
-import { type NeedsOutcome, needsNote, readNeeds } from './steerly'
+import { readClaude, readClaudeWhole, runningSessions } from './running'
+import { needsNote, readNeeds } from './steerly'
 import {
   type Attachable,
   attachCommand,
@@ -1030,9 +1036,7 @@ async function keepDecisions($: EngineInterface): Promise<void> {
   }
 }
 
-type WaitingRead = {
-  needs: NeedsOutcome | undefined
-  claude: readonly ClaudeSession[] | null
+type WaitingRead = WaitingLists & {
   places: Readonly<Record<string, string>>
   isInHerdr: boolean
   ownId: string
@@ -1226,6 +1230,14 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
   } finally {
     waits.isReading = false
   }
+}
+
+async function readWaitingNow($: EngineInterface): Promise<void> {
+  const { waits } = sharedView
+  if (waits.isReading) return
+  waits.isReading = true
+  waits.at = await $.clock.now()
+  await refreshWaiting($)
 }
 
 function readWaitingWhenDue($: EngineInterface, now: number): void {
@@ -4484,12 +4496,13 @@ export const register: Register = (on, options) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const host = hostOf($)
     const expanded = new Set(await host.expanded())
-    const claude = sharedView.waits.read.claude ?? []
-    const read = await readMachine(sessionsHost($), machine, storeOptions, claude)
+    const { read: waitingRead, wholeReads } = sharedView.waits
+    const machineHost = { ...sessionsHost($), readWaiting: () => readWaitingNow($) }
+    const read = await readMachine(machineHost, machine, storeOptions, waitingRead)
     const { now } = read
     const ownId = await $.session.id()
     const join = (rows: readonly StoreRow[]) =>
-      withLive(rows, claude, sharedView.boards, now, ownId, sharedView.waits.wholeReads)
+      withLive(rows, waitingRead.claude ?? [], sharedView.boards, now, ownId, wholeReads)
     const view =
       read.view.kind === 'rows' ? { ...read.view, rows: join(read.view.rows) } : read.view
     const needs =
@@ -4522,7 +4535,6 @@ export const register: Register = (on, options) => {
       },
     }
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
-    readWaitingWhenDue($, now)
     const waitingDraws = waitersOf(SESSIONS_PANE.id)
     const places = placesOf(SESSIONS_PANE.id, e.surface, bodyColumns)
     const shared = { ...sharedPaneOf($, places, sharedView.machineHeld), hotkeys: fixHotkeys }

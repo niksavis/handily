@@ -2228,6 +2228,13 @@ and only while the tab is shown. It needs no setting `store`. A capture from the
 41 columns, with no store:
 
 ```text
+Fix  ◆ 1 blocked
+◆ lane-c  waits  2m
+  input needed
+  [ 6: copy steerly attach lane-c ]
+Usage  ○ no reading yet
+limits show after the first reply
+─────────────────────────────────────────
 Sessions  2 · 1 needs you · 0s
 ◆ lane-c  needs you                    2m
   handily · claude
@@ -2245,7 +2252,9 @@ Sessions  2 · 1 needs you · 0s
 - steerly hides the name, the folder and the text of Codex and Copilot sessions from other programs.
   Such a row shows the name of the tool.
 - An unknown age shows `?`.
-- A session that you answer leaves the tab at the next read, within 15 seconds.
+- The tab reads steerly and `claude agents` together. A session that opens a dialog shows
+  `needs you` at the first read of steerly that lists it, and a session that you answer loses it at
+  the next read, within 15 seconds.
 - When steerly does not work, the store rows stay as they are, and one line at the end says why:
   `steerly is not installed.`, `steerly is too old for this board.` or
   `steerly gave no list of sessions.` A tool that steerly could not read shows after `steerly:`.
