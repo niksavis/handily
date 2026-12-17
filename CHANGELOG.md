@@ -17,8 +17,8 @@ The machine tab shows a session that just opened a dialog at once.
   you` up to 15 seconds late. The tab now reads both lists together. (handily-gvy5e9)
 - **The session rows stay when `claude agents` gives no list.** When that command hung
   or failed, its rows left both tabs, and an idle session could show `needs you`. The board now keeps
-  the last list and adds one line with its age, such as `claude agents: last list 45s ago.`
-  (handily-gvy5e9)
+  the last list and adds one line with its age, such as `claude agents: last list 45s ago.` A
+  session that steerly reports as answered leaves `needs you` in that time too. (handily-gvy5e9)
 - **A used percent above 100 is stored as 100.** The usage snapshot refused such a
   value, so the window kept its old percent and looked old. A stored value above 100 is also read
   as 100. (handily-bbfgx5)
