@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.77.3 - 2026-12-17
+
+The machine tab shows a session that just opened a dialog at once.
+
+### Fixed
+
+- **The machine tab shows a new dialog at once.** The tab joined a new steerly list
+  with an older list of `claude agents`, so a session that just opened a dialog could show `needs
+  you` up to 15 seconds late. The tab now reads both lists together. (handily-gvy5e9)
+- **A used percent above 100 is stored as 100.** The usage snapshot refused such a
+  value, so the window kept its old percent and looked old. A stored value above 100 is also read
+  as 100. (handily-bbfgx5)
+
 ## handily-board 0.77.2 - 2026-12-16
 
 `For you` lists no idle session that asks nothing, and its head line fits a narrow pane.
