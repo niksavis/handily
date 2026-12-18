@@ -431,6 +431,8 @@ import {
   setTitle,
   taskText,
   titleRefusal,
+  textLength,
+  MAX_TITLE_LENGTH,
   withTrackerNotice,
 } from './tasks'
 import {
@@ -639,7 +641,8 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
         kind: { type: 'string', enum: ['do', 'answer', 'decide'] },
         title: {
           type: 'string',
-          description: 'What the person does, answers or decides, as one short line.',
+          description:
+            'What the person does, answers or decides, as one short line. A title over 200 characters is cut to 200, and the board shows the whole text under the task.',
         },
         options: {
           type: 'array',
@@ -3244,7 +3247,11 @@ async function modelAssign(
     return { answer: { deny: `task_assign refused: ${outcome.refusal}` }, task: undefined }
   }
   const { task } = outcome
-  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}, open): ${taskText(task)}. The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
+  const cut =
+    task.fullTitle === undefined
+      ? ''
+      : ` The title has ${String(textLength(task.fullTitle))} characters, so the board shows the first ${String(MAX_TITLE_LENGTH)} as the title and the whole text under the task.`
+  const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}, open): ${taskText(task)}.${cut} The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
   return {
     answer: { result: await changedResult(host, lead, [task]), row: assignedRow(task) },
     task,

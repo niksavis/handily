@@ -3561,6 +3561,39 @@ describe(SEND_CRITERION, () => {
     )
 
     test(
+      `a decide task with a title of 238 characters shows the cut title and the whole text, and one press on go submits it, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        world(on, { hasOwnPromptHook: true })
+        const entered = enteredPrompts(on)
+        const title =
+          'Approve the merge of pull request 32100 in the handily repository after CI is green on its head, then tag the board release, push the tag, wait for the release run, pin the release on main and send the run ids to the Orchestrator at once.'
+        const cut = `${title.slice(0, 199)}…`
+        expect(title).toHaveLength(238)
+        await start($)
+        const result = JSON.stringify(
+          await $.tool.call({
+            tool: TOOL_ASSIGN,
+            kind: 'decide',
+            title,
+            options: ['go', 'not now'],
+          }),
+        )
+        expect(result).toContain(
+          'The title has 238 characters, so the board shows the first 200 as the title and the whole text under the task.',
+        )
+        await $.turn.start({ text: 'go on', turnId: 'running-turn' })
+        const pane = await mountTasks($, surface)
+        expect(joinedWords(forYouLines(await screen(pane, 41)))).toContain(title)
+        await pane.press({ key: 'for-pick:1:1' })
+        await pane.unmount()
+        expect(entered).toEqual([
+          { text: `Decision on task 1, "${cut}": "go"`, origin: OWN_PROMPT, context: [] },
+        ])
+      },
+    )
+
+    test(
       `one press on go or not now submits the decision as the prompt of the person and writes the decision entry, on ${surface}`,
       withWorkitems,
       async ($, on) => {

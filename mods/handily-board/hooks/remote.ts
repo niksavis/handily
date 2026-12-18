@@ -43,9 +43,15 @@ export function canApprove(text: string): boolean {
 }
 
 export function needsOwnWindow(task: BoardTask): boolean {
-  const { title, why, options = [], commands = [], script, approves, approve } = task
+  const { title, fullTitle, why, options = [], commands = [], script, approves, approve } = task
   if (approves !== undefined || approve !== undefined) return true
-  const texts = [title, why ?? '', ...options, JSON.stringify([commands, script ?? ''])]
+  const texts = [
+    title,
+    fullTitle ?? '',
+    why ?? '',
+    ...options,
+    JSON.stringify([commands, script ?? '']),
+  ]
   return texts.some(canApprove)
 }
 

@@ -508,7 +508,9 @@ Plan  approved · 3 numbered steps
 
 Claude assigns a task to you with `task_assign`: something to do (`do`), a question
 (`answer`) or a choice of 2 to 4 options (`decide`). The section `For you` comes first, above
-`Tasks`. A capture from the tests, docked at 41 columns:
+`Tasks`. A title of more than 200 characters, up to 2000, is cut to 199 characters and `…`.
+The board shows the whole text under the task, and the copied Markdown holds it under
+`Full title`. The reply of `task_assign` names the cut. A capture from the tests, docked at 41 columns:
 
 ```text
 For you  ◆ 3 open

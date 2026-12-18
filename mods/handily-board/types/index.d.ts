@@ -41,6 +41,7 @@ export type BoardResult = {
 export type BoardTask = {
   id: number
   title: string
+  fullTitle?: string
   status: BoardStatus
   for?: 'person'
   kind?: BoardTaskKind

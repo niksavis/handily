@@ -12,7 +12,10 @@ import { maskedCredentials } from './credentials'
 import { type TaskHost, firstWord, isTaskNumber, taskNumber, withoutFinalPeriod } from './commands'
 import { type PersonReply, refusedParts, seenText, unchangedParts } from './replies'
 import {
+  MAX_FULL_TITLE_LENGTH,
   MAX_TITLE_LENGTH,
+  cutTitle,
+  oneSpaced,
   addTask,
   askedTasks,
   findTask,
@@ -81,6 +84,7 @@ export type AssignInput = {
 export type Assignment = {
   kind: BoardTaskKind
   title: string
+  fullTitle?: string
   options: readonly string[] | undefined
   recommended: number | string | undefined
   why: string | undefined
@@ -305,8 +309,10 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
       deny: 'task_assign needs a title: a non-empty string, for example {"kind": "do", "title": "Rotate the staging API key"}.',
     }
   }
-  const titleFault = titleRefusal(title.trim())
+  const whole = oneSpaced(title.trim())
+  const titleFault = titleRefusal(whole, MAX_FULL_TITLE_LENGTH)
   if (titleFault !== undefined) return { deny: `task_assign refused: ${titleFault}` }
+  const shown = cutTitle(whole)
   if (kind !== 'decide' && options !== undefined) {
     return { deny: 'task_assign takes options only with the kind decide.' }
   }
@@ -336,7 +342,8 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
   if ('deny' in approve) return approve
   return {
     kind,
-    title: title.trim(),
+    title: shown,
+    ...(shown === whole ? {} : { fullTitle: whole }),
     options: asked,
     recommended: recommended.value,
     why: why === undefined || why.trim() === '' ? undefined : why.trim(),
@@ -388,6 +395,7 @@ export function assignTask(
     for: 'person',
     kind: asked.kind,
     askedAt: now,
+    ...(asked.fullTitle === undefined ? {} : { fullTitle: asked.fullTitle }),
     ...(asked.options === undefined ? {} : { options: asked.options }),
     ...(asked.recommended === undefined ? {} : { recommended: asked.recommended }),
     ...(asked.why === undefined ? {} : { why: asked.why }),

@@ -920,6 +920,12 @@ function copyLabel(elements: PaneElements, label: string, isCopied: boolean) {
   }
 }
 
+function fullTitleLines(elements: PaneElements, task: BoardTask): RenderElement[] {
+  if (task.fullTitle === undefined) return []
+  const room = Math.max(elements.bodyColumns - UNDER_INDENT, 1)
+  return wrappedLines(elements, escaped(task.fullTitle), room)
+}
+
 function openedRow(elements: PaneElements, task: BoardTask): RenderElement[] {
   if (task.kind !== 'do' || task.openedAt === undefined || !isOpen(task)) return []
   const room = elements.bodyColumns - UNDER_INDENT
@@ -1268,7 +1274,12 @@ function drawTask(
       Box({
         flexDirection: 'column',
         paddingLeft: UNDER_INDENT,
-        children: [...openedRow(inner, asked), ...openedLines(inner, asked, shown), ...under],
+        children: [
+          ...fullTitleLines(inner, asked),
+          ...openedRow(inner, asked),
+          ...openedLines(inner, asked, shown),
+          ...under,
+        ],
       }),
     ],
   })
