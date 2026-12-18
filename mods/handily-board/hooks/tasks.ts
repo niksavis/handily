@@ -76,6 +76,7 @@ export function taskMarkdown(task: BoardTask, clock: string): string {
   const options = task.options ?? []
   const script = task.script === undefined ? [] : task.script.split('\n')
   const body = [
+    ...(task.fullTitle === undefined ? [] : ['', '### Full title', '', task.fullTitle]),
     ...(commands.length === 0 ? [] : codeBlock('### Steps', commands)),
     ...(options.length === 0
       ? []
@@ -99,6 +100,16 @@ export function taskForItem(list: BoardList, itemId: string): BoardTask | undefi
 }
 
 export const MAX_TITLE_LENGTH = 200
+
+export const MAX_FULL_TITLE_LENGTH = 2000
+
+const TITLE_CUT_MARK = '…'
+
+export function cutTitle(title: string): string {
+  const characters = Array.from(title)
+  if (characters.length <= MAX_TITLE_LENGTH) return title
+  return `${characters.slice(0, MAX_TITLE_LENGTH - 1).join('')}${TITLE_CUT_MARK}`
+}
 
 export const MAX_TASKS = 100
 
@@ -139,14 +150,14 @@ export function textFault(text: string, most: number): TextFault | undefined {
   return undefined
 }
 
-export function titleRefusal(title: string): string | undefined {
-  switch (textFault(title, MAX_TITLE_LENGTH)) {
+export function titleRefusal(title: string, most = MAX_TITLE_LENGTH): string | undefined {
+  switch (textFault(title, most)) {
     case 'control':
       return 'the title has a line break or a control character. Write it on one line.'
     case 'bidi':
       return 'the title has a bidi control character, which can reorder the text. Remove it.'
     case 'length':
-      return `the title has ${String(textLength(title))} characters. The limit is ${String(MAX_TITLE_LENGTH)}.`
+      return `the title has ${String(textLength(title))} characters. The limit is ${String(most)}.`
     case undefined:
       return undefined
   }

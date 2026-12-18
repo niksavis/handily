@@ -155,7 +155,7 @@ export function openTasks(list: BoardList): SharedTask[] {
       options: task.options ?? [],
       recommended: recommendedOption(task) ?? null,
       askedAt: task.askedAt ?? null,
-      takesAnswer: !needsOwnWindow(task),
+      takesAnswer: !needsOwnWindow(task) && task.fullTitle === undefined,
     }))
 }
 

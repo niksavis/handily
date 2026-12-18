@@ -43,9 +43,15 @@ export function canApprove(text: string): boolean {
 }
 
 export function needsOwnWindow(task: BoardTask): boolean {
-  const { title, why, options = [], commands = [], script, approves, approve } = task
+  const { title, fullTitle, why, options = [], commands = [], script, approves, approve } = task
   if (approves !== undefined || approve !== undefined) return true
-  const texts = [title, why ?? '', ...options, JSON.stringify([commands, script ?? ''])]
+  const texts = [
+    title,
+    fullTitle ?? '',
+    why ?? '',
+    ...options,
+    JSON.stringify([commands, script ?? '']),
+  ]
   return texts.some(canApprove)
 }
 
@@ -133,6 +139,7 @@ export async function settleRemote(
     answer.task,
     (task) => {
       if (needsOwnWindow(task)) return refused('the task can ask for an approval')
+      if (task.fullTitle !== undefined) return refused('the task shows its whole text only here')
       if ((task.askedAt ?? null) !== answer.askedAt) return refused('the task is another one now')
       if ((task.kind ?? 'do') !== KIND_OF[answer.verb]) return refused('the answer does not fit')
       if (answer.verb === 'done') return { verb: 'done', text: null, isRemote: true }

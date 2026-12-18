@@ -43,7 +43,7 @@ export function commandMatches(command: string, task: BoardTask): boolean {
   if ((task.commands ?? []).some((one) => commandLine(one) === line)) return true
   const name = slashName(command)
   if (name === undefined) return false
-  return [task.title, task.why ?? ''].some((text) => holdsName(text, name))
+  return [task.title, task.fullTitle ?? '', task.why ?? ''].some((text) => holdsName(text, name))
 }
 
 function isOpenDo(task: BoardTask): boolean {

@@ -132,6 +132,19 @@ describe('When a task can ask for an approval, the board that asked refuses an a
     expect(seen.toasts.flat().join(' ')).toContain('Remote answer refused')
   })
 
+  test(
+    'a task with a cut title stays open, and no prompt is sent',
+    withWorkitems,
+    async ($, on) => {
+      const { seen, entered } = remoteWorld(on)
+      await start($)
+      await askDecide($, `${TITLE} ${'Postgres or SQLite for the cache. '.repeat(7)}`)
+      expect((await receive($, seen, chose(seen, 'SQLite'))).consumed).toContain('refused')
+      expect(entered).toEqual([])
+      expect(decisions(seen)).toEqual([])
+    },
+  )
+
   test('each kind of owner decision is named, and a plain question is not', () => {
     const task = (title: string) => ({
       id: 1,
