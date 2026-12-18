@@ -6,6 +6,19 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.77.4 - 2026-12-18
+
+A task for you with a long title reaches the board.
+
+### Fixed
+
+- **A task for you with a title over 200 characters reaches the board.** `task_assign`
+  refused such a title, so a long action never reached you. The board now cuts the title to 199
+  characters and `…`, and shows the whole text under the task. The copied Markdown and the
+  decision entry hold the whole text too. A title of more than 2000 characters, or a title with a
+  line break, is still refused. Another board cannot answer such a task, because it shows only the
+  cut title. (handily-dx866f)
+
 ## handily-board 0.77.3 - 2026-12-17
 
 The machine tab shows a session that just opened a dialog at once.
