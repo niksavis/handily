@@ -641,8 +641,7 @@ const TASK_TOOLS: readonly TaskToolSpec[] = [
         kind: { type: 'string', enum: ['do', 'answer', 'decide'] },
         title: {
           type: 'string',
-          description:
-            'What the person does, answers or decides, as one short line. A title over 200 characters is cut to 199 characters and …, and the board shows the whole text under the task.',
+          description: 'What the person does, answers or decides, as one short line.',
         },
         options: {
           type: 'array',
