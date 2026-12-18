@@ -15,7 +15,7 @@ import { pressedPrompt } from './hooks/for-you'
 import type { TaskHost } from './hooks/commands'
 import { type PlanHost, addPlanAsTasks } from './hooks/plan'
 import { settledCallId } from './hooks/waits'
-import { SHARE_EVERY_MS } from './hooks/shared'
+import { SHARE_EVERY_MS, openTasks } from './hooks/shared'
 import type { BoardTask } from './types'
 import {
   expectEngineRow,
@@ -3564,8 +3564,10 @@ describe(SEND_CRITERION, () => {
       `a decide task with a title of 238 characters shows the cut title and the whole text, and one press on go submits it, on ${surface}`,
       withWorkitems,
       async ($, on) => {
-        world(on, { hasOwnPromptHook: true })
+        const seen = world(on, { hasOwnPromptHook: true })
         const entered = enteredPrompts(on)
+        on('session.id', () => ({ value: 'a1b2c3d4-0000-4000-8000-000000000001' }))
+        on('session.info', () => ({ value: { transcriptPath: '/test-state/transcript.jsonl' } }))
         const title =
           'Approve the merge of pull request 32100 in the handily repository after CI is green on its head, then tag the board release, push the tag, wait for the release run, pin the release on main and send the run ids to the Orchestrator at once.'
         const cut = `${title.slice(0, 199)}…`
@@ -3580,15 +3582,45 @@ describe(SEND_CRITERION, () => {
           }),
         )
         expect(result).toContain(
-          'The title has 238 characters, so the board shows the first 200 as the title and the whole text under the task.',
+          'The title has 238 characters, so the board shows the first 199 characters and … as the title, and the whole text under the task.',
         )
         await $.turn.start({ text: 'go on', turnId: 'running-turn' })
         const pane = await mountTasks($, surface)
-        expect(joinedWords(forYouLines(await screen(pane, 41)))).toContain(title)
+        const shared = openTasks({
+          tasks: [
+            {
+              id: 1,
+              title: cut,
+              fullTitle: title,
+              status: 'pending',
+              for: 'person',
+              kind: 'decide',
+              options: ['go', 'not now'],
+              by: 'model',
+              item: null,
+            },
+          ],
+          nextId: 2,
+        })
+        expect(shared).toMatchObject([{ id: 1, title: cut, takesAnswer: false }])
+        const shown = joinedWords(forYouLines(await screen(pane, 41)))
+        expect(shown).toContain(title)
+        expect(shown).toContain('pin the release on main and send t…')
+        expect(
+          JSON.stringify(
+            await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate\nthe key' }),
+          ),
+        ).toContain('the title has a line break or a control character')
         await pane.press({ key: 'for-pick:1:1' })
         await pane.unmount()
         expect(entered).toEqual([
           { text: `Decision on task 1, "${cut}": "go"`, origin: OWN_PROMPT, context: [] },
+        ])
+        const decided = [...seen.files]
+          .filter(([path]) => path.startsWith(`${TEST_DECISIONS_DIR}/`))
+          .flatMap(([, text]) => text.trimEnd().split('\n'))
+        expect(decided.map((line) => JSON.parse(line) as unknown)).toMatchObject([
+          { task: { id: 1, title: cut, fullTitle: title }, chose: { number: 1, text: 'go' } },
         ])
       },
     )

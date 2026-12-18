@@ -309,9 +309,9 @@ export function assignment(input: AssignInput): Assignment | { deny: string } {
       deny: 'task_assign needs a title: a non-empty string, for example {"kind": "do", "title": "Rotate the staging API key"}.',
     }
   }
-  const whole = oneSpaced(title.trim())
-  const titleFault = titleRefusal(whole, MAX_FULL_TITLE_LENGTH)
+  const titleFault = titleRefusal(title.trim(), MAX_FULL_TITLE_LENGTH)
   if (titleFault !== undefined) return { deny: `task_assign refused: ${titleFault}` }
+  const whole = oneSpaced(title.trim())
   const shown = cutTitle(whole)
   if (kind !== 'decide' && options !== undefined) {
     return { deny: 'task_assign takes options only with the kind decide.' }

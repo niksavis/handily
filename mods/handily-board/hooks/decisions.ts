@@ -29,7 +29,7 @@ export type DecisionLine = {
   sessionId: string
   cwd: string
   transcript: string
-  task: { id: number; title: string; options: readonly string[] }
+  task: { id: number; title: string; fullTitle?: string; options: readonly string[] }
   chose: { number: number; text: string }
   said: string | null
   via: 'chat' | 'board' | 'remote'
@@ -138,7 +138,12 @@ export function decisionLine(task: BoardTask, session: DecisionSession): Decisio
     sessionId: session.id,
     cwd: session.cwd,
     transcript: session.transcript,
-    task: { id: task.id, title: task.title, options },
+    task: {
+      id: task.id,
+      title: task.title,
+      ...(task.fullTitle === undefined ? {} : { fullTitle: task.fullTitle }),
+      options,
+    },
     chose: { number, text: result.text },
     said,
     via: viaOf(result),
