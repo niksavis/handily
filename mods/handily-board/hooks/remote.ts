@@ -139,6 +139,7 @@ export async function settleRemote(
     answer.task,
     (task) => {
       if (needsOwnWindow(task)) return refused('the task can ask for an approval')
+      if (task.fullTitle !== undefined) return refused('the task shows its whole text only here')
       if ((task.askedAt ?? null) !== answer.askedAt) return refused('the task is another one now')
       if ((task.kind ?? 'do') !== KIND_OF[answer.verb]) return refused('the answer does not fit')
       if (answer.verb === 'done') return { verb: 'done', text: null, isRemote: true }
