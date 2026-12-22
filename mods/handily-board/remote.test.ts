@@ -1,6 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 import {
+  MACHINE,
   OWN_SESSION_ID,
   PANE,
   PLUGIN,
@@ -245,6 +246,120 @@ describe('When the person answers a task of another session on the board, the an
           text: 'SQLite',
         })
         expect(joinedWords(await screen(ui, 60))).toContain('○ session steerly asks sent')
+      },
+    )
+
+    for (const [tab, name] of [
+      [PANE, 'session'],
+      [MACHINE, 'machine'],
+    ] as const) {
+      test(
+        `a press in the ${name} tab holds the answer until the new draw is finished, on ${surface}`,
+        withWorkitems,
+        async ($, on) => {
+          const sent: string[] = []
+          const draw: { isNext: boolean; sentMeanwhile: number | undefined } = {
+            isNext: false,
+            sentMeanwhile: undefined,
+          }
+          on('state.get', { plugin: PLUGIN, key: 'list' }, async (_$, e, next) => {
+            if (draw.isNext) {
+              draw.isNext = false
+              for (let turns = 0; turns < 10_000; turns += 1) await Promise.resolve()
+              draw.sentMeanwhile = sent.length
+            }
+            return next(e)
+          })
+          on('session.send', (_$, e) => {
+            sent.push(e.text)
+            return { isDelivered: true as const }
+          })
+          const { seen } = remoteWorld(on)
+          await start($)
+          const now = seen.clock.now()
+          const one = { kind: 'decide', options: OPTIONS, recommended: null, asked_at: now }
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              writer: 'handily-board',
+              v: 1,
+              session: OTHER_ID,
+              name: 'steerly',
+              updated_at: now,
+              for_person: [{ ...one, id: 3, title: 'Which cache?', takes_answer: true }],
+            }),
+          )
+          const warm = await mountTab($, surface, tab, 'dock', 60)
+          await seen.clock.settle()
+          await warm.unmount()
+          const ui = await mountTab($, surface, tab, 'dock', 60)
+          await seen.clock.advance(MOVED_FOR_MS)
+          draw.isNext = true
+          await ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` })
+          await seen.clock.settle()
+          expect(draw.sentMeanwhile).toBe(0)
+          expect(sent).toHaveLength(1)
+          await ui.unmount()
+        },
+      )
+    }
+
+    test(
+      `a press in both tabs on one task of another session sends only the first answer, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const sent: (string | null | undefined)[] = []
+        const second: { press: (() => Promise<unknown>) | undefined; ended: Promise<unknown> } = {
+          press: undefined,
+          ended: Promise.resolve(),
+        }
+        on('state.get', { plugin: PLUGIN, key: 'list' }, async (_$, e, next) => {
+          if (second.press !== undefined) {
+            second.ended = second.press()
+            second.press = undefined
+            for (let turns = 0; turns < 10_000; turns += 1) await Promise.resolve()
+          }
+          return next(e)
+        })
+        on('session.send', (_$, e) => {
+          sent.push(parseRemote(e.text)?.text)
+          return { isDelivered: true as const }
+        })
+        const { seen } = remoteWorld(on)
+        await start($)
+        const now = seen.clock.now()
+        const one = { kind: 'decide', options: OPTIONS, recommended: null, asked_at: now }
+        seen.files.set(
+          `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+          JSON.stringify({
+            format: 'handily.board',
+            writer: 'handily-board',
+            v: 1,
+            session: OTHER_ID,
+            name: 'steerly',
+            updated_at: now,
+            for_person: [{ ...one, id: 3, title: 'Which cache?', takes_answer: true }],
+          }),
+        )
+        const warm = await mountTab($, surface, PANE, 'dock', 60)
+        await seen.clock.settle()
+        await warm.unmount()
+        const session = await mountTab($, surface, PANE, 'dock', 60)
+        const machine = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.advance(MOVED_FOR_MS)
+        const pick = (option: number) => ({
+          key: `shared-pick:${OTHER_ID}:3:${String(now)}:${String(option)}`,
+        })
+        second.press = () => machine.press(pick(1))
+        await session.press(pick(0))
+        await second.ended
+        await seen.clock.settle()
+        expect(sent).toEqual([OPTIONS[0]])
+        for (const ui of [session, machine]) {
+          expect(joinedWords(await screen(ui, 60))).not.toContain('steerly asks received')
+          await ui.unmount()
+        }
       },
     )
 
