@@ -137,7 +137,7 @@ describe('When 8 sessions have open tasks for the person, the board shows every 
 
 describe('When a session has an open task for the person, it shares the task in its own file', () => {
   test(
-    'the file holds the open task, and a closed task leaves it',
+    'the file holds the open task, and a closed task leaves it with its ending and no text',
     withWorkitems,
     async ($, on) => {
       const seen = sharedWorld(on)
@@ -150,6 +150,11 @@ describe('When a session has an open task for the person, it shares the task in 
       await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'not_needed', note: 'done elsewhere' })
       const after = parseShared(OWN_SESSION_ID, seen.files.get(OWN_FILE) ?? '', seen.clock.now())
       expect(after?.tasks).toEqual([])
+      const at = seen.clock.now()
+      expect(after?.closed).toEqual([{ id: 1, how: 'dropped', at, askedAt: at }])
+      expect(seen.files.get(OWN_FILE)).not.toContain('Rotate the key')
+      expect(seen.files.get(OWN_FILE)).not.toContain('done elsewhere')
+      expect(parseShared(OTHER_ID, otherFile(at), at)?.closed).toEqual([])
     },
   )
 })
@@ -188,6 +193,129 @@ describe('When a session ends or its file is not usable, the other boards stop s
       const text = (await pane($, seen)).join('\n')
       expect(text).toContain(HEAD)
       expect(text).not.toContain('\u{1b}')
+    },
+  )
+})
+
+const ENDINGS = [
+  { how: 'done', row: '✓ session steerly asks  done', color: 'success' },
+  { how: 'answered', row: '✓ session steerly asks  answered', color: 'success' },
+  { how: 'chose', row: '✓ session steerly asks  answered', color: 'success' },
+  { how: 'dropped', row: '✓ session steerly asks  not needed', color: 'success' },
+  { how: 'rejected', row: '■ session steerly asks  rejected', color: 'error' },
+  { how: 'withdrawn', row: '○ session steerly asks  withdrawn', color: undefined },
+  { how: undefined, row: '✓ session steerly asks  closed', color: 'success' },
+] as const
+
+function twoTasks(now: number, how?: string): string {
+  const askedAt = now - 120_000
+  const task = { kind: 'decide', options: ['release', 'wait'], asked_at: askedAt }
+  const first = { ...task, id: 3, title: 'Release steerly 0.2.0?' }
+  const second = { ...task, id: 4, title: 'Rotate the key?' }
+  return JSON.stringify({
+    ...{ format: 'handily.board', writer: 'handily-board', v: 1, session: OTHER_ID },
+    ...{ name: 'steerly', updated_at: now },
+    for_person: how === undefined ? [first, second] : [second],
+    closed_for_person: how === undefined ? [] : [{ id: 3, how, asked_at: askedAt, at: now }],
+  })
+}
+
+describe('When a task of another session closes while the board shows it, the row shows how it ended', () => {
+  for (const surface of SURFACES) {
+    for (const { how, row, color } of ENDINGS) {
+      test(
+        `a task that ended as ${how ?? 'unknown'} loses the waiting sign, and the open task keeps it, on ${surface}`,
+        withWorkitems,
+        async ($, on) => {
+          const seen = sharedWorld(on)
+          await start($)
+          const now = seen.clock.now()
+          putOther(seen, twoTasks(now))
+          await board($, '')
+          const warm = await mountTab($, surface, PANE, 'dock', 60)
+          await seen.clock.settle()
+          await warm.unmount()
+          const ui = await mountTab($, surface, PANE, 'dock', 60)
+          const lines = async () => (await screen(ui, 60)).map((line) => line.trimEnd())
+          const before = await lines()
+          expect(before).toContain(`${HEAD}  ◆ 2 open`)
+          putOther(seen, twoTasks(now, how ?? 'unknown'))
+          await seen.clock.advance(21_000)
+          await seen.clock.settle()
+          const after = await lines()
+          expect(after).toContain(row)
+          expect(after.filter((line) => line.startsWith('◆ session steerly asks'))).toHaveLength(1)
+          expect(after.indexOf('  Rotate the key?')).toBe(before.indexOf('  Rotate the key?'))
+          const isCounted = row.startsWith('✓') || row.startsWith('■')
+          expect(after).toContain(`${HEAD}  ◆ 1 open${isCounted ? ' · ✓ 1 closed' : ''}`)
+          const mark = await ui.find({ type: 'Text', text: `${row.slice(0, 1)} ` })
+          expect(mark?.props.color).toBe(color)
+          await ui.unmount()
+        },
+      )
+    }
+  }
+
+  test(
+    'at 40 columns the head keeps the open count, and the closed row keeps its mark and word',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      putOther(seen, twoTasks(now))
+      await board($, '')
+      const warm = await mountTab($, 'terminal', PANE, 'dock', 40)
+      await seen.clock.settle()
+      await warm.unmount()
+      const ui = await mountTab($, 'terminal', PANE, 'dock', 40)
+      putOther(seen, twoTasks(now, 'dropped'))
+      await seen.clock.advance(21_000)
+      await seen.clock.settle()
+      const lines = (await screen(ui, 40)).map((line) => line.trimEnd())
+      const at = lines.indexOf(`${HEAD}  ◆ 1 open`)
+      expect(lines.slice(at, at + 3)).toEqual([
+        `${HEAD}  ◆ 1 open`,
+        '✓ session steerly asks  not needed',
+        '  Release steerly 0.2.0?',
+      ])
+      await ui.unmount()
+    },
+  )
+
+  test(
+    'with no open task the head shows no waiting sign, and the row leaves after 5 minutes',
+    withWorkitems,
+    async ($, on) => {
+      const seen = sharedWorld(on)
+      await start($)
+      const now = seen.clock.now()
+      putOther(seen, otherFile(now))
+      await board($, '')
+      const warm = await mountTab($, 'terminal', PANE, 'dock', 60)
+      await seen.clock.settle()
+      await warm.unmount()
+      const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
+      const share = async () => {
+        const at = seen.clock.now()
+        const ended = { id: 3, how: 'done', asked_at: now - 120_000, at: now }
+        const file = JSON.parse(otherFile(at)) as Record<string, unknown>
+        putOther(seen, JSON.stringify({ ...file, for_person: [], closed_for_person: [ended] }))
+        await seen.clock.advance(60_000)
+        await seen.clock.settle()
+        return (await screen(ui, 60)).join('\n')
+      }
+      const text = await share()
+      expect(text).toContain(`${HEAD}  ✓ 1 closed`)
+      expect(text).toContain('✓ session steerly asks  done')
+      expect(text).not.toContain('◆ session')
+      await share()
+      await share()
+      await share()
+      await share()
+      await share()
+      expect(await share()).not.toContain('session steerly asks')
+      await ui.unmount()
     },
   )
 })

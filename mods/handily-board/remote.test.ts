@@ -244,7 +244,7 @@ describe('When the person answers a task of another session on the board, the an
           verb: 'chose',
           text: 'SQLite',
         })
-        expect(joinedWords(await screen(ui, 60))).toContain('◆ session steerly asks sent')
+        expect(joinedWords(await screen(ui, 60))).toContain('○ session steerly asks sent')
       },
     )
 

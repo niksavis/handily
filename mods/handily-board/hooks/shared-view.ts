@@ -6,7 +6,7 @@ import { type Jump, isPressAgain, jumpText } from './jump'
 import { MOVED_SIGN_SHORT, type RowGuard } from './moved'
 import type { PaneElements } from './pane'
 import type { RemoteVerb } from './remote'
-import type { SharedBoard, SharedTask } from './shared'
+import type { SharedBoard, SharedEnding, SharedTask } from './shared'
 import { escaped } from './tasks'
 import { countText } from './band'
 import { type RunningSession, type RunningState, lastListText } from './running'
@@ -19,6 +19,15 @@ const ROWS_AT_MOST = 160
 const INDENT = '  '
 const WAITS = 'waits'
 const BUTTON_CHROME = 4
+const SIGN_COLUMNS = 10
+const ENDING_LOOKS: Readonly<Record<SharedEnding, { signal: Signal; word: string }>> = {
+  done: { signal: 'done', word: 'done' },
+  answered: { signal: 'done', word: 'answered' },
+  chose: { signal: 'done', word: 'answered' },
+  dropped: { signal: 'done', word: 'not needed' },
+  rejected: { signal: 'blocked', word: 'rejected' },
+  withdrawn: { signal: 'toDo', word: 'withdrawn' },
+}
 
 export type Row = { board: SharedBoard; task: SharedTask }
 
@@ -93,11 +102,11 @@ export function keepHotkeys(
   }
 }
 
-function holdsOf(pane: SharedPane, now: number): ReadonlyMap<string, SharedHold> {
+function holdsOf(pane: Pick<SharedPane, 'held'>, now: number): ReadonlyMap<string, SharedHold> {
   return now - lastPress(pane) < HELD_FOR_MS ? pane.held : new Map()
 }
 
-function lastPress(pane: SharedPane): number {
+function lastPress(pane: Pick<SharedPane, 'held'>): number {
   return Math.max(...[...pane.held.values()].map(({ at }) => at))
 }
 
@@ -105,25 +114,48 @@ export function rowKey({ board, task }: Row): string {
   return `shared:${board.id}:${String(task.id)}`
 }
 
-type RowSign = { text: string; isInert: boolean }
+type RowSign = { text: string; isInert: boolean; isClosed: boolean; signal: Signal }
+
+function closedSign(pane: SharedPane, row: Row, isPressed: boolean): RowSign {
+  const board = pane.boards.find(({ id }) => id === row.board.id)
+  const ending = board?.closed?.find(
+    ({ id, askedAt }) => id === row.task.id && askedAt === row.task.askedAt,
+  )
+  const closed = { isInert: true, isClosed: true }
+  if (ending !== undefined) {
+    const { signal, word } = ENDING_LOOKS[ending.how]
+    return { ...closed, text: word, signal }
+  }
+  if (isPressed) return { ...closed, text: 'answered', signal: 'done' }
+  const isAskedAgain = board?.tasks.some(({ id }) => id === row.task.id) !== false
+  return { ...closed, text: 'closed', signal: isAskedAgain ? 'toDo' : 'done' }
+}
 
 function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
-  const inert = (text: string) => ({ text, isInert: true })
+  const inert = (text: string, signal: Signal = 'toDo') => ({
+    text,
+    isInert: true,
+    isClosed: false,
+    signal,
+  })
   const key = sharedKey(row.board, row.task)
-  const sent = pane.sentAt.get(key)
-  if (sent !== undefined && now - sent < SENT_FOR_MS) return inert('sent')
   const held = holdsOf(pane, now).get(key)
   const isThere = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
   if (held !== undefined && !isThere) {
-    if (held.isFailed) return inert(NOT_SENT)
-    return inert(held.isPressed ? 'answered' : 'closed')
+    if (held.isFailed) return inert(NOT_SENT, 'blocked')
+    return closedSign(pane, row, held.isPressed)
   }
+  const sent = pane.sentAt.get(key)
+  if (sent !== undefined && now - sent < SENT_FOR_MS) return inert('sent')
   if (held?.isPressed === true && !held.isSettled) return inert('received')
-  if (pane.guard.isRefused(rowKey(row))) return { text: MOVED_SIGN_SHORT, isInert: false }
-  return held?.isFailed === true ? { text: NOT_SENT, isInert: false } : undefined
+  const live = { isInert: false, isClosed: false }
+  if (pane.guard.isRefused(rowKey(row))) {
+    return { ...live, text: MOVED_SIGN_SHORT, signal: 'waitsForYou' }
+  }
+  return held?.isFailed === true ? { ...live, text: NOT_SENT, signal: 'blocked' } : undefined
 }
 
-export function ownInPlace(pane: SharedPane, now: number): OwnFreeze | undefined {
+export function ownInPlace(pane: Pick<SharedPane, 'held'>, now: number): OwnFreeze | undefined {
   if (now - lastPress(pane) >= SENT_FOR_MS) return undefined
   return [...pane.held.values()][0]?.own
 }
@@ -132,7 +164,7 @@ function openRows(boards: readonly SharedBoard[]): Row[] {
   return boards.flatMap((board) => board.tasks.map((task) => ({ board, task })))
 }
 
-function rowsInPlace(pane: SharedPane, now: number): Row[] {
+function rowsInPlace(pane: Pick<SharedPane, 'boards' | 'held'>, now: number): Row[] {
   const open = openRows(pane.boards)
   const holds = holdsOf(pane, now)
   const isNew = ({ board, task }: Row) => (holds.has(sharedKey(board, task)) ? 0 : 1)
@@ -144,6 +176,31 @@ function rowsInPlace(pane: SharedPane, now: number): Row[] {
       (b.task.askedAt ?? 0) - (a.task.askedAt ?? 0) ||
       a.board.id.localeCompare(b.board.id) ||
       a.task.id - b.task.id,
+  )
+}
+
+export function closedHolds(
+  pane: Pick<SharedPane, 'boards' | 'held'>,
+  boards: readonly SharedBoard[],
+  now: number,
+): ReadonlyMap<string, SharedHold> | undefined {
+  const holds = holdsOf(pane, now)
+  const rows = rowsInPlace(pane, now)
+  const open = new Set(openRows(boards).map(rowKey))
+  const live = new Set(boards.map(({ id }) => id))
+  const isClosing = rows.some(
+    (row) =>
+      live.has(row.board.id) &&
+      !open.has(rowKey(row)) &&
+      !holds.has(sharedKey(row.board, row.task)),
+  )
+  if (!isClosing) return undefined
+  const own = ownInPlace(pane, now)
+  return new Map(
+    rows.map((row) => {
+      const key = sharedKey(row.board, row.task)
+      return [key, { ...(holds.get(key) ?? UNPRESSED), ...row, at: now, own }]
+    }),
   )
 }
 
@@ -222,7 +279,8 @@ function answerRows(
 ): RenderElement[] {
   const { Box, Input, Text } = elements
   const key = sharedKey(board, task)
-  const isPressed = signOf(pane, { board, task }, now)?.isInert === true
+  const sign = signOf(pane, { board, task }, now)
+  const isPressed = sign?.isInert === true
   const Button: PaneElements['Button'] = (props) =>
     elements.Button(isPressed ? { ...props, dimColor: true } : props)
   const send = (verb: RemoteVerb, text: string | null) => {
@@ -238,6 +296,11 @@ function answerRows(
   const indented = (button: RenderElement) =>
     Box({ flexDirection: 'row', children: [Text({ children: INDENT }), button] })
   const here = (text: string) => [Text({ dimColor: true, children: `${INDENT}${text}` })]
+  if (sign?.isClosed === true && !(task.takesAnswer && task.kind === 'answer' && Input)) {
+    const rows = task.takesAnswer && task.kind === 'decide' ? task.options.length : 1
+    const said = task.takesAnswer ? [] : jumpRows(elements, { board, task }, pane, now)
+    return [...said, ...Array.from({ length: rows }, () => Text({ children: ' ' }))]
+  }
   if (!task.takesAnswer) return jumpRows(elements, { board, task }, pane, now)
   switch (task.kind) {
     case 'do':
@@ -285,17 +348,19 @@ function answerRows(
 function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number): RenderElement {
   const { board, task } = row
   const { Box, Text } = elements
-  const { mark, color } = elements.signals.waitsForYou
   const room = Math.max(elements.bodyColumns - INDENT.length, 1)
   const name = escaped(board.name)
   const age = task.askedAt === null ? '' : `  ${elapsedText(Math.max(now - task.askedAt, 0))}`
   const sign = signOf(pane, row, now)
+  const isClosed = sign?.isClosed === true
+  const { mark, color } = elements.signals[sign?.signal ?? 'waitsForYou']
+  const isFaint = isClosed && sign.signal === 'toDo'
   const tail = sign?.text ?? `${task.kind}${age}`
   const under = (text: string, isDim: boolean) =>
     wrappedText(text, room).map((line) => Text({ dimColor: isDim, children: `${INDENT}${line}` }))
   const isOwn = board.id === OWN_BOARD_ID
   const head = wrappedText(`${isOwn ? '' : 'session '}${sessionName(board)} asks`, room)
-  const isTailBeside = displayWidth(`${head.at(-1) ?? ''}  ${tail}`) <= room
+  const isTailBeside = displayWidth(`${head.at(-1) ?? ''}  ${tail.padEnd(SIGN_COLUMNS)}`) <= room
   return Box({
     key: rowKey(row),
     flexDirection: 'column',
@@ -305,7 +370,7 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
           flexDirection: 'row',
           children: [
             Text({ color, children: index === 0 ? `${mark} ` : INDENT }),
-            Text({ bold: true, children: line }),
+            Text({ bold: !isClosed, dimColor: isFaint, children: line }),
             ...(isTailBeside && index === head.length - 1
               ? [Text({ dimColor: true, children: `  ${tail}` })]
               : []),
@@ -313,7 +378,7 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
         }),
       ),
       ...(isTailBeside ? [] : under(tail, true)),
-      ...under(escaped(task.title), false),
+      ...under(escaped(task.title), isFaint),
       ...(task.options.length === 0 || task.takesAnswer
         ? []
         : under(`options: ${task.options.map(escaped).join(' | ')}`, true)),
@@ -321,6 +386,41 @@ function drawRow(elements: PaneElements, row: Row, pane: SharedPane, now: number
         ? []
         : under(`fills: ${escaped(task.approval.text)}`, true)),
       ...answerRows(elements, row, pane, name, now),
+    ],
+  })
+}
+
+function drawCounts(
+  elements: PaneElements,
+  key: string,
+  title: string,
+  pane: SharedPane,
+  { rows, others, now }: { rows: readonly Row[]; others: number; now: number },
+): RenderElement {
+  const { Box, Text, signals } = elements
+  const signs = rows.map((row) => signOf(pane, row, now))
+  const open = signs.filter((sign) => sign?.isInert !== true).length + others
+  const closed = signs.filter((sign) => sign?.isClosed === true && sign.signal !== 'toDo').length
+  const openText =
+    open === 0 ? '' : `${signals.waitsForYou.mark} ${countText(open, pane.isCapped)} open`
+  const closedText = closed === 0 ? '' : `${signals.done.mark} ${String(closed)} closed`
+  const between = openText === '' ? '' : ' · '
+  const whole = `${title}${INDENT}${openText}${between}${closedText}`
+  const isClosedShown = closed > 0 && (open === 0 || displayWidth(whole) <= elements.bodyColumns)
+  return Box({
+    key,
+    flexDirection: 'row',
+    children: [
+      Text({ bold: true, children: title }),
+      Text({ children: INDENT }),
+      ...(open === 0 ? [] : [Text({ color: signals.waitsForYou.color, children: openText })]),
+      ...(isClosedShown
+        ? [
+            Text({ dimColor: true, children: between }),
+            Text({ color: signals.done.color, children: closedText }),
+          ]
+        : []),
+      ...(open + closed === 0 ? [Text({ dimColor: true, children: 'none open' })] : []),
     ],
   })
 }
@@ -333,24 +433,23 @@ export function drawMachineForYou(
   free: readonly string[],
   asks: readonly RenderElement[] = [],
 ): RenderElement[] {
-  const { Box, Text } = elements
   const pane = { ...shared, boards }
   const rows = rowsInPlace(pane, now)
   const shown = rows.slice(0, ROWS_AT_MOST)
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
-  const count = openRows(boards).length + asks.length
   if (rows.length + asks.length === 0) return []
-  const { mark, color } = elements.signals.waitsForYou
   return [
-    Box({
-      key: 'for-you-head',
-      flexDirection: 'row',
-      children: [
-        Text({ bold: true, children: 'For you' }),
-        Text({ children: INDENT }),
-        Text({ color, children: `${mark} ${String(count)} open` }),
-      ],
-    }),
+    drawCounts(
+      elements,
+      'for-you-head',
+      'For you',
+      { ...pane, isCapped: false },
+      {
+        rows,
+        others: asks.length,
+        now,
+      },
+    ),
     ...shown.map((row) => drawRow(elements, row, pane, now)),
     ...asks,
   ]
@@ -431,25 +530,19 @@ export function drawShared(
   now: number,
   free: readonly string[],
 ): RenderElement[] {
-  const { Box, Text } = elements
+  const { Text } = elements
   const rows = rowsInPlace(pane, now)
   const note =
     pane.waiting.note === null ? [] : [Text({ dimColor: true, children: pane.waiting.note })]
-  const count = otherOpenCount(pane) + pane.waiting.sessions.length
   const shown = rows.slice(0, ROWS_AT_MOST)
   keepHotkeys(hotkeyed(pane, shown), free, pane.hotkeys)
   if (rows.length + pane.waiting.sessions.length === 0) return note
-  const { mark, color } = elements.signals.waitsForYou
   const hidden = rows.length - shown.length
   return [
-    Box({
-      key: 'shared-head',
-      flexDirection: 'row',
-      children: [
-        Text({ bold: true, children: TITLE }),
-        Text({ children: INDENT }),
-        Text({ color, children: `${mark} ${countText(count, pane.isCapped)} open` }),
-      ],
+    drawCounts(elements, 'shared-head', TITLE, pane, {
+      rows,
+      others: pane.waiting.sessions.length,
+      now,
     }),
     ...pane.waiting.sessions.map((session) => drawWaiting(elements, session, pane, now)),
     ...shown.map((row) => drawRow(elements, row, pane, now)),

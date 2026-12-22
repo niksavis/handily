@@ -553,7 +553,7 @@ For you  ◆ 3 open
   `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens` in the `usage` of
   `--output-format json`.
 - `◆` marks an open task. `✓` marks a task that you did, answered or decided, and `■` with the
-  word `rejected` marks a rejected one.
+  word `rejected` marks a rejected one. An answer that was not sent also has `■` until it goes out.
 - `[ reject ]` asks for an optional reason first, so one press cannot reject a task. The
   mobile app has no input, so the row names `/board answer`.
 - A press on an option of a decide task, or `[Send]` on an answer task, sends the answer to
@@ -995,9 +995,23 @@ That task names a push, so only its own session can take the answer. The button 
 - The board reads the tasks every 10 seconds while the tab is shown, and while the tab is not
   shown, for the [band](#the-task-band). It shows up to 20 tasks of each session and 160 in all,
   and counts the rest.
-- A task leaves the block when you answer it, when its session ends, or 3 minutes after its session
-  stopped with no end.
-- With no open task and no waiting session elsewhere, the block is not shown.
+- A task that closes while you see it loses `◆` at the next read. Its row keeps its place, shows no
+  button and says how the task ended:
+
+  | Sign           | Meaning                                           |
+  | -------------- | ------------------------------------------------- |
+  | `✓ done`       | You or Claude did it.                             |
+  | `✓ answered`   | You answered or decided it.                       |
+  | `✓ not needed` | Claude closed it, because it is no longer needed. |
+  | `✓ closed`     | It is closed. Its session has an older board.     |
+  | `■ rejected`   | You rejected it.                                  |
+  | `○ withdrawn`  | Claude withdrew it.                               |
+
+- The closed row leaves when you type your next prompt, or 5 minutes after the last task closed or
+  your last press. The head counts it, such as `◆ 1 open · ✓ 1 closed`. With no open task, the head
+  shows no `◆`. A narrow pane drops the closed count.
+- A task leaves at once when its session ends, and 3 minutes after its session stopped with no end.
+- With no open task, no closed row and no waiting session elsewhere, the block is not shown.
 - Each session writes its open tasks to its own [board file](#the-board-file).
 
 #### Open the session that asks
@@ -1048,24 +1062,25 @@ format.
 - At session end, the last write sets `ended_at`.
 - A reader refuses a file with another `format`, `v` or `writer` and names the field.
 
-| Field         | Value                                                             |
-| ------------- | ----------------------------------------------------------------- |
-| `format`      | `"handily.board"`                                                 |
-| `v`           | `1`                                                               |
-| `writer`      | `"handily-board"`                                                 |
-| `vendor`      | `"claude"`                                                        |
-| `session`     | the session id, equal to the file name                            |
-| `name`        | the session title, or else its folder name                        |
-| `updated_at`  | the time of the write, in milliseconds since 1970                 |
-| `heartbeat_s` | `60`                                                              |
-| `ended_at`    | the time of the session end in milliseconds, or `null`            |
-| `doing`       | the title of the task in progress, or `null`                      |
-| `state`       | `"working"`, `"waiting"` or `"idle"`                              |
-| `waits_on`    | what the session waits on, or `null`                              |
-| `failures`    | recent failures: `kind`, `at` and `passed_at`                     |
-| `for_person`  | the open tasks for you: `id`, `kind`, `title`, `options` and more |
-| `usage`       | the Usage verdicts, or `null` when the board has no reading       |
-| `fills`       | the ends of the last 8 presses from other boards                  |
+| Field               | Value                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `format`            | `"handily.board"`                                                                                              |
+| `v`                 | `1`                                                                                                            |
+| `writer`            | `"handily-board"`                                                                                              |
+| `vendor`            | `"claude"`                                                                                                     |
+| `session`           | the session id, equal to the file name                                                                         |
+| `name`              | the session title, or else its folder name                                                                     |
+| `updated_at`        | the time of the write, in milliseconds since 1970                                                              |
+| `heartbeat_s`       | `60`                                                                                                           |
+| `ended_at`          | the time of the session end in milliseconds, or `null`                                                         |
+| `doing`             | the title of the task in progress, or `null`                                                                   |
+| `state`             | `"working"`, `"waiting"` or `"idle"`                                                                           |
+| `waits_on`          | what the session waits on, or `null`                                                                           |
+| `failures`          | recent failures: `kind`, `at` and `passed_at`                                                                  |
+| `for_person`        | the open tasks for you: `id`, `kind`, `title`, `options` and more                                              |
+| `closed_for_person` | the last 8 tasks for you that closed in the last 5 minutes or were withdrawn: `id`, `asked_at`, `how` and `at` |
+| `usage`             | the Usage verdicts, or `null` when the board has no reading                                                    |
+| `fills`             | the ends of the last 8 presses from other boards                                                               |
 
 `usage` holds `at`, the time of the newest reading in seconds since 1970, and `windows`, one
 object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `projected`,
@@ -1073,6 +1088,10 @@ object for each window: `kind`, `length_s`, `used`, `resets_at` in seconds, `pro
 `projected` and `full_at` are `null` when there is no projection, and `full_at` is set only for
 `too fast`. `room` holds `of`, `per`, `share` and `windows` of the 7d room, or `null`. The raw
 readings stay in the usage snapshot file.
+
+`how` is `done`, `answered`, `chose`, `rejected`, `dropped` or `withdrawn`. `dropped` means that the
+task is not needed. The list holds no title and no answer. A reader that does not know the list
+ignores it.
 
 A task in `for_person` can hold `approval` with the approving `option` and its exact `text`, as
 [Open the session that asks](#open-the-session-that-asks) explains. Each entry of

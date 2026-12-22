@@ -3783,6 +3783,7 @@ describe(SEND_CRITERION, () => {
           '■ not sent: the prompt was held back: the session is paused; Claude sees it when you send your next message',
         )
         expect(lines).toContain('    you answered · to send       [ undo ]')
+        expect(lines.filter((line) => line.startsWith('■ 2 answer'))).toHaveLength(1)
         expect(lines).toContain('More of task 2:')
         const answered = lines.indexOf('    "8443')
         expect(lines[answered + 1]).toBe('    Keep 8080 for the probe"')

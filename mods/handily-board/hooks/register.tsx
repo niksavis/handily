@@ -33,6 +33,7 @@ import {
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import {
   boardFileOf,
+  closedTasks,
   doingOf,
   openTasks,
   readBoardFiles,
@@ -357,6 +358,7 @@ import {
 import {
   HELD_FOR_MS,
   SENT_FOR_MS,
+  closedHolds,
   drawMachineForYou,
   type Opened,
   OWN_BOARD_ID,
@@ -1060,6 +1062,7 @@ type SharedView = {
   sentAt: Map<string, number>
   held: Map<string, SharedHold>
   machineHeld: Map<string, SharedHold>
+  machineOwn: SharedBoard | undefined
   hotkeys: Map<string, string>
   jumps: Map<string, Jump>
   jumping: Set<string>
@@ -1087,6 +1090,7 @@ const sharedView: SharedView = {
   sentAt: new Map(),
   held: new Map(),
   machineHeld: new Map(),
+  machineOwn: undefined,
   hotkeys: new Map(),
   jumps: new Map(),
   jumping: new Set(),
@@ -1184,6 +1188,7 @@ async function boardRead($: EngineInterface, isAll: boolean): Promise<string> {
         endedAt: null,
         doing: doingOf(list),
         tasks: openTasks(list),
+        closed: closedTasks(list, now),
         beat: ownBeat.read(),
         usage: usageFileOf(usageView.read, now),
       }),
@@ -1202,6 +1207,24 @@ async function boardRead($: EngineInterface, isAll: boolean): Promise<string> {
   return JSON.stringify(read)
 }
 
+function keepClosed(
+  $: EngineInterface,
+  held: Map<string, SharedHold>,
+  before: readonly SharedBoard[],
+  after: readonly SharedBoard[],
+  now: number,
+): void {
+  const holds = closedHolds({ boards: before, held }, after, now)
+  if (holds !== undefined) void holdShared($, held, holds)
+}
+
+function keepClosedShared($: EngineInterface, boards: readonly SharedBoard[], now: number): void {
+  const { held, machineHeld, machineOwn } = sharedView
+  const own = machineOwn === undefined ? [] : [machineOwn]
+  keepClosed($, held, sharedView.boards, boards, now)
+  keepClosed($, machineHeld, [...own, ...sharedView.boards], [...own, ...boards], now)
+}
+
 async function refreshShared($: EngineInterface, now: number): Promise<void> {
   const { at, isReading } = sharedView
   if (isReading || (at !== undefined && now - at < SHARED_READ_EVERY_MS)) return
@@ -1212,6 +1235,7 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
     const isChanged =
       isCapped !== sharedView.isCapped ||
       JSON.stringify(boards) !== JSON.stringify(sharedView.boards)
+    if (isChanged) keepClosedShared($, boards, now)
     sharedView.boards = boards
     sharedView.isCapped = isCapped
     if (isChanged) $.ui.invalidate('ui.render')
@@ -4575,11 +4599,17 @@ export const register: Register = (on, options) => {
       name: 'this',
       doing: null,
       tasks: openTasks(list),
+      closed: closedTasks(list, now),
       state: null,
       waitsOn: null,
       failures: [],
       updatedAt: now,
     }
+    const { boards, machineHeld, machineOwn } = sharedView
+    if (machineOwn !== undefined) {
+      keepClosed($, machineHeld, [machineOwn, ...boards], [ownBoard, ...boards], now)
+    }
+    sharedView.machineOwn = ownBoard
     const forYou = drawMachineForYou(
       {
         ...elements,
