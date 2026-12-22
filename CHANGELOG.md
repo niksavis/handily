@@ -6,6 +6,23 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.78.2 - 2026-12-22
+
+An answer that you press on the board leaves after the board shows `received`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **An answer leaves after the board shows `received`.** Before, the board sent an answer to
+  another session at the press and drew the row later, so on a slow machine the press looked lost.
+  An answer to a task of its own session waited at most 2 seconds. Now both wait until the row is
+  drawn. The wait ends early when you close the board or open another tab over it, and after 10
+  seconds in any case. If the row needs longer than 10 seconds, the answer leaves before the row
+  shows `received`. When you press the same task of another session in both tabs, only the first
+  answer is sent. (handily-vhvilb)
+
 ## handily-board 0.78.1 - 2026-12-22
 
 A closed task of another session shows the done sign.
