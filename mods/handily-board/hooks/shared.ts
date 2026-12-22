@@ -179,14 +179,14 @@ export function openTasks(list: BoardList): SharedTask[] {
     }))
 }
 
-export function closedTasks(list: BoardList, now: number): SharedClosed[] {
+export function closedTasks(list: BoardList, now: number, forMs = CLOSED_FOR_MS): SharedClosed[] {
   return list.tasks
     .filter(isForPerson)
     .flatMap((task): SharedClosed[] => {
       const { id, result } = task
       const askedAt = task.askedAt ?? null
       if (task.isWithdrawn === true) return [{ id, askedAt, how: 'withdrawn' as const, at: null }]
-      if (result === undefined || now - result.at >= CLOSED_FOR_MS) return []
+      if (result === undefined || now - result.at >= forMs) return []
       const how = result.how === 'not_needed' ? 'dropped' : result.verb
       return [{ id, askedAt, how, at: result.at }]
     })

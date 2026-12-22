@@ -79,10 +79,16 @@ export function sharedKey(board: SharedBoard, task: SharedTask): string {
   return `${board.id}:${String(task.id)}:${String(task.askedAt)}`
 }
 
+function isKeyFree(pane: SharedPane, { board, task }: Row): boolean {
+  const held = pane.held.get(sharedKey(board, task))
+  return held?.closedAt !== undefined && !held.isPressed
+}
+
 function hotkeyed(pane: SharedPane, rows: readonly Row[]): string[] {
   return [
     ...pane.waiting.sessions.filter((one) => one.isAttachable).map(waitingKey),
     ...rows
+      .filter((row) => !isKeyFree(pane, row))
       .filter(({ task }) => !task.takesAnswer || task.recommended !== null)
       .map(({ board, task }) => sharedKey(board, task)),
   ]
@@ -133,7 +139,7 @@ function endingIn(boards: readonly SharedBoard[], row: Row): SharedEnding | unde
 function closedSign(
   pane: SharedPane,
   row: Row,
-  isPressed: boolean,
+  held: SharedHold,
   ending: SharedEnding | undefined,
 ): RowSign {
   const board = pane.boards.find(({ id }) => id === row.board.id)
@@ -142,9 +148,13 @@ function closedSign(
     const { signal, word } = ENDING_LOOKS[ending]
     return { ...closed, text: word, signal }
   }
-  if (isPressed) return { ...closed, text: 'answered', signal: 'done' }
+  if (held.isPressed && !held.isFailed) return { ...closed, text: 'answered', signal: 'done' }
   const isAskedAgain = board?.tasks.some(({ id }) => id === row.task.id) !== false
-  return { ...closed, text: 'closed', signal: isAskedAgain ? 'toDo' : 'done' }
+  return {
+    ...closed,
+    text: 'closed',
+    signal: isAskedAgain && held.closedAt === undefined ? 'toDo' : 'done',
+  }
 }
 
 function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
@@ -158,11 +168,12 @@ function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
   const held = holdsOf(pane, now).get(key)
   const isThere = openRows(pane.boards).some((one) => sharedKey(one.board, one.task) === key)
   if (held !== undefined && !isThere) {
-    const ending = held.ending ?? endingIn(pane.boards, row)
-    if (held.isFailed && (ending === undefined || row.board.id === OWN_BOARD_ID)) {
+    const ending = endingIn(pane.boards, row) ?? held.ending
+    const isGone = ending === undefined && held.closedAt === undefined
+    if (held.isFailed && (isGone || row.board.id === OWN_BOARD_ID)) {
       return inert(NOT_SENT, 'blocked')
     }
-    return closedSign(pane, row, held.isPressed, ending)
+    return closedSign(pane, row, held, ending)
   }
   const sent = pane.sentAt.get(key)
   if (sent !== undefined && now - sent < SENT_FOR_MS) return inert('sent')
@@ -171,7 +182,7 @@ function signOf(pane: SharedPane, row: Row, now: number): RowSign | undefined {
   if (pane.guard.isRefused(rowKey(row))) {
     return { ...live, text: MOVED_SIGN_SHORT, signal: 'waitsForYou' }
   }
-  return held?.isFailed === true ? { ...live, text: NOT_SENT, signal: 'blocked' } : undefined
+  return held?.isFailed === true ? { ...live, text: NOT_SENT, signal: 'waitsForYou' } : undefined
 }
 
 export function ownInPlace(pane: Pick<SharedPane, 'held'>, now: number): OwnFreeze | undefined {
@@ -214,13 +225,14 @@ export function closedHolds(
     const isClosed =
       !open.has(rowKey(row)) && (live.has(row.board.id) || kept?.closedAt !== undefined)
     const closedAt = isClosed ? (kept?.closedAt ?? now) : undefined
-    const ending = isClosed ? (kept?.ending ?? endingIn(boards, row)) : undefined
+    const ending = isClosed ? (endingIn(boards, row) ?? kept?.ending) : undefined
     const hold = { ...(kept ?? UNPRESSED), ...row, at: now, pressedAt, own, closedAt, ending }
     return [key, hold] as const
   })
-  const isChanged = rows.some(
-    ([key, hold]) => (hold.closedAt === undefined) !== (holds.get(key)?.closedAt === undefined),
-  )
+  const isChanged = rows.some(([key, { closedAt, ending }]) => {
+    const kept = holds.get(key)
+    return (closedAt === undefined) !== (kept?.closedAt === undefined) || ending !== kept?.ending
+  })
   return isChanged ? new Map(rows) : undefined
 }
 
@@ -319,6 +331,7 @@ function answerRows(
   const here = (text: string) => [Text({ dimColor: true, children: `${INDENT}${text}` })]
   if (!task.takesAnswer) return jumpRows(elements, { board, task }, pane, now)
   const isClosed = sign?.isClosed === true
+  const isOver = isClosed || (isPressed && holdsOf(pane, now).get(key)?.isFailed === true)
   if (isClosed && (task.kind !== 'answer' || !Input)) {
     const rows = task.kind === 'decide' ? task.options.length : 1
     return Array.from({ length: rows }, () => Text({ children: ' ' }))
@@ -358,7 +371,7 @@ function answerRows(
               placeholder: `Your answer to ${name}`,
               submitLabel: 'Send',
               onSubmit: (value) => {
-                if (isClosed) pane.tellClosed()
+                if (isOver) pane.tellClosed()
                 else send('answered', value)
               },
             }),

@@ -5,6 +5,7 @@ import {
   TOOL_ASSIGN,
   TOOL_CLOSE,
   board,
+  enteredPrompts,
   mountTab,
   screen,
   startOn,
@@ -118,6 +119,38 @@ for (const surface of SURFACES) {
           '◆ session docs asks  decide  6m',
         ])
         await ui.unmount()
+      },
+    )
+
+    test(
+      `a task of this session shows its last ending, and an old close does not come back after a prompt, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on, { hasOwnPromptHook: true })
+        on('session.id', () => ({ value: 'own' }))
+        enteredPrompts(on)
+        await startOn($, surface)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the dev server' })
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const text = async () => {
+          const ui = await mountTab($, surface, MACHINE, 'dock', 60)
+          await seen.clock.settle()
+          const drawn = (await screen(ui, 60)).join('\n')
+          await ui.unmount()
+          return drawn
+        }
+        expect(await text()).toContain('◆ this session asks')
+        await board($, 'done 1')
+        expect(await text()).toContain('✓ this session asks  done')
+        await board($, 'undo 1')
+        await board($, 'reject 1 no')
+        expect(await text()).toContain('■ this session asks  rejected')
+        await board($, 'undo 1')
+        expect(await text()).toContain('◆ this session asks')
+        await board($, 'done 1')
+        await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+        await seen.clock.settle()
+        expect(await text()).not.toContain('this session asks')
       },
     )
 

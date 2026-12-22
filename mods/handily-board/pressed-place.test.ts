@@ -30,8 +30,8 @@ const BLOCKED_AT_LEAST = 2
 const NEAR_THE_END_MS = 1000
 const PANE_ROWS = [24, 28, 36, 48, 200]
 const SEEDS = {
-  terminal: [7, 12, 15, 21, 48, 52, 120, 150, 155],
-  desktop: [12, 21, 37, 48, 52, 120, 150, 155, 161],
+  terminal: [7, 12, 15, 21, 48, 52, 150, 155, 203],
+  desktop: [12, 21, 37, 48, 52, 150, 155, 161, 203],
 }
 const ANSWER = /^(?:for-(?:pick|accept|done|reject-now|unneeded|said)|shared-(?:pick|done)):/u
 const SETTLED = /\b(?:received|answered|closed|not needed)\b|(?<!not )\bsent\b/u

@@ -996,7 +996,7 @@ That task names a push, so only its own session can take the answer. The button 
   shown, for the [band](#the-task-band). It shows up to 20 tasks of each session and 160 in all,
   and counts the rest.
 - A task that closes while you see it loses `◆` at the next read. Its row keeps its place, shows no
-  button and says how the task ended:
+  button, frees its digit key and says how the task ended:
 
   | Sign           | Meaning                                       |
   | -------------- | --------------------------------------------- |

@@ -1482,6 +1482,7 @@ async function holdShared(
 }
 
 function releaseShared(): void {
+  sharedView.machineOwn = undefined
   for (const held of [sharedView.held, sharedView.machineHeld]) {
     const isOnItsWay = [...held.values()].some((hold) => hold.isPressed && !hold.isSettled)
     if (!isOnItsWay) held.clear()
@@ -4614,7 +4615,7 @@ export const register: Register = (on, options) => {
       name: 'this',
       doing: null,
       tasks: openTasks(list),
-      closed: closedTasks(list, now),
+      closed: closedTasks(list, now, Infinity),
       state: null,
       waitsOn: null,
       failures: [],

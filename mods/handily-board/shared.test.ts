@@ -378,7 +378,7 @@ describe('When a closed row stays on the board, it keeps its sign and its place'
       const own = await watched($, on, { tasks: [task] })
       await own.ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(own.now)}:0` })
       await own.seen.clock.settle()
-      expect(await own.lines()).toContain('■ session dev asks  not sent')
+      expect(await own.lines()).toContain('◆ session dev asks  not sent')
       own.put([], [{ id: 3, how: 'chose' }])
       await own.later(21_000)
       expect(await own.lines()).toContain('✓ session dev asks  answered')
@@ -425,6 +425,61 @@ describe('When a closed row stays on the board, it keeps its sign and its place'
       own.put([], [], DOCS_ID, own.seen.clock.now())
       await own.later(21_000)
       expect(await own.lines()).toContain('○ session docs asks  closed')
+      expect(await own.lines()).toContain(`${HEAD}  ✓ 1 closed`)
+      await own.ui.unmount()
+    },
+  )
+
+  test(
+    'an ending that changes between two reads shows the last one',
+    withWorkitems,
+    async ($, on) => {
+      const own = await watched($, on, { tasks: [{ id: 3, title: 'Task one' }] })
+      own.put([], [{ id: 3, how: 'done' }])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('✓ session dev asks  done')
+      own.put([], [{ id: 3, how: 'rejected' }])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('■ session dev asks  rejected')
+      own.put([])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('■ session dev asks  rejected')
+      await own.ui.unmount()
+    },
+  )
+
+  test('closed rows free their digit keys for the open tasks', withWorkitems, async ($, on) => {
+    const ask = { kind: 'decide', options: ['a', 'b'], recommended: 1 }
+    const [one, two] = [
+      [3, 4, 5, 6].map((id) => ({ ...ask, id, title: `Old ${String(id)}` })),
+      [7, 8].map((id) => ({ ...ask, id, title: `New ${String(id)}` })),
+    ]
+    const own = await watched($, on, { tasks: one })
+    expect((await own.lines()).join('\n')).toContain('[ 9: ★ a ]')
+    own.put(
+      two,
+      one.map(({ id }) => ({ id, how: 'chose' })),
+    )
+    await own.later(21_000)
+    const keys = (await own.lines()).filter((line) => line.includes('★ a'))
+    expect(keys).toEqual(['  [ 6: ★ a ]', '  [ 7: ★ a ]'])
+    await own.ui.unmount()
+  })
+
+  test(
+    'a task that an older board closed stays closed after its session ends, also after a failed send',
+    withWorkitems,
+    async ($, on) => {
+      const task = { id: 3, kind: 'decide', title: 'Which port?', options: ['8443', '8080'] }
+      const own = await watched($, on, { tasks: [task] })
+      await own.ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(own.now)}:0` })
+      await own.seen.clock.settle()
+      own.put([])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('✓ session dev asks  closed')
+      own.put([], [], OTHER_ID, own.seen.clock.now())
+      await own.later(21_000)
+      expect(await own.lines()).toContain('✓ session dev asks  closed')
       expect(await own.lines()).toContain(`${HEAD}  ✓ 1 closed`)
       await own.ui.unmount()
     },
