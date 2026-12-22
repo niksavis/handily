@@ -122,6 +122,28 @@ for (const surface of SURFACES) {
     )
 
     test(
+      `a task that closed while this tab was not shown does not come back, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        on('session.id', () => ({ value: 'own' }))
+        await startOn($, surface)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the dev server' })
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const first = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.settle()
+        expect((await screen(first, 60)).join('\n')).toContain('◆ this session asks')
+        await first.unmount()
+        await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'claude_did', note: 'It is up.' })
+        await seen.clock.advance(130_000)
+        await seen.clock.settle()
+        const again = await mountTab($, surface, MACHINE, 'dock', 60)
+        expect((await screen(again, 60)).join('\n')).not.toContain('this session asks')
+        await again.unmount()
+      },
+    )
+
+    test(
       `a task that only its own session may answer shows one button that only opens it, on ${surface}`,
       withWorkitems,
       async ($, on) => {

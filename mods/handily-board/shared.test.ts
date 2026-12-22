@@ -22,7 +22,8 @@ import {
   type World,
 } from './fixtures/board-kit'
 import { attachPid } from './hooks/attach'
-import { SHARED_FOR_MS, SHARE_EVERY_MS, parseShared } from './hooks/shared'
+import type { BoardTask } from './types'
+import { SHARED_FOR_MS, SHARE_EVERY_MS, closedTasks, parseShared } from './hooks/shared'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const OWN_FILE = `${TEST_BOARDS_DIR}/${OWN_SESSION_ID}.json`
@@ -318,6 +319,176 @@ describe('When a task of another session closes while the board shows it, the ro
       await ui.unmount()
     },
   )
+})
+
+const LONG_AGO = -700_000
+const DOCS_ID = 'c0000000-0000-4000-8000-000000000003'
+
+async function watched(
+  $: Parameters<typeof mountTab>[0],
+  on: On,
+  { tasks, pane: id = PANE, columns = 60 }: { tasks: object[]; pane?: string; columns?: number },
+) {
+  const sent: string[] = []
+  on('session.send', (_$, e) => {
+    sent.push(e.text)
+    return { isDelivered: false as const, reason: 'the session is busy.' }
+  })
+  const seen = sharedWorld(on)
+  await start($)
+  const now = seen.clock.now()
+  const put = (open: object[], closed: object[] = [], session = OTHER_ID, ended?: number) => {
+    seen.files.set(
+      `${TEST_BOARDS_DIR}/${session}.json`,
+      JSON.stringify({
+        ...{ format: 'handily.board', writer: 'handily-board', v: 1, session },
+        ...{ name: session === OTHER_ID ? 'dev' : 'docs', updated_at: seen.clock.now() },
+        ...{ ended_at: ended ?? null, state: 'idle' },
+        for_person: open.map((task) => ({
+          kind: 'do',
+          asked_at: now,
+          takes_answer: true,
+          ...task,
+        })),
+        closed_for_person: closed.map((one) => ({ asked_at: now, at: seen.clock.now(), ...one })),
+      }),
+    )
+  }
+  const later = async (ms: number) => {
+    await seen.clock.advance(ms)
+    await seen.clock.settle()
+  }
+  put(tasks)
+  await board($, id === MACHINE ? 'machine' : '')
+  const warm = await mountTab($, 'terminal', id, 'dock', columns)
+  await seen.clock.settle()
+  await warm.unmount()
+  const ui = await mountTab($, 'terminal', id, 'dock', columns)
+  await later(1_000)
+  const lines = async () => (await screen(ui, columns)).map((line) => line.trimEnd())
+  return { seen, sent, ui, put, later, lines, now }
+}
+
+describe('When a closed row stays on the board, it keeps its sign and its place', () => {
+  test(
+    'an answer that did not arrive shows how the task ended after it is answered there',
+    withWorkitems,
+    async ($, on) => {
+      const task = { id: 3, kind: 'decide', title: 'Which port?', options: ['8443', '8080'] }
+      const own = await watched($, on, { tasks: [task] })
+      await own.ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(own.now)}:0` })
+      await own.seen.clock.settle()
+      expect(await own.lines()).toContain('■ session dev asks  not sent')
+      own.put([], [{ id: 3, how: 'chose' }])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('✓ session dev asks  answered')
+      expect((await own.lines()).join('\n')).not.toContain('not sent')
+      await own.ui.unmount()
+    },
+  )
+
+  test(
+    'a rejected row stays rejected after its file forgets it, and each close starts the 5 minutes again',
+    withWorkitems,
+    async ($, on) => {
+      const [one, two] = [
+        { id: 3, title: 'Task one' },
+        { id: 4, title: 'Task two' },
+      ]
+      const own = await watched($, on, { tasks: [one, two] })
+      own.put([two], [{ id: 3, how: 'rejected' }])
+      for (const ms of [120_000, 120_000]) {
+        await own.later(ms)
+        own.put([two], [{ id: 3, how: 'rejected' }])
+        expect(await own.lines()).toContain('■ session dev asks  rejected')
+      }
+      for (const ms of [120_000, 70_000]) {
+        own.put([], [{ id: 4, how: 'done' }])
+        await own.later(ms)
+        expect(await own.lines()).toContain('■ session dev asks  rejected')
+        expect(await own.lines()).toContain('✓ session dev asks  done')
+      }
+      await own.ui.unmount()
+    },
+  )
+
+  test(
+    'a row of a session that ended shows closed with no waiting sign',
+    withWorkitems,
+    async ($, on) => {
+      const own = await watched($, on, { tasks: [{ id: 3, title: 'Task one' }] })
+      own.put([{ id: 5, title: 'Task of docs' }], [], DOCS_ID)
+      await own.later(21_000)
+      own.put([], [{ id: 3, how: 'done' }])
+      await own.later(21_000)
+      expect((await own.lines()).join('\n')).toContain('◆ session docs asks')
+      own.put([], [], DOCS_ID, own.seen.clock.now())
+      await own.later(21_000)
+      expect(await own.lines()).toContain('○ session docs asks  closed')
+      expect(await own.lines()).toContain(`${HEAD}  ✓ 1 closed`)
+      await own.ui.unmount()
+    },
+  )
+
+  test(
+    'a text sent from the field of a closed task is refused with the reason',
+    withWorkitems,
+    async ($, on) => {
+      const own = await watched($, on, {
+        tasks: [{ id: 3, kind: 'answer', title: 'Which port?' }],
+      })
+      own.put([], [{ id: 3, how: 'answered' }])
+      await own.later(21_000)
+      expect(await own.lines()).toContain('✓ session dev asks  answered')
+      const key = `shared-answer:${OTHER_ID}:3:${String(own.now)}`
+      await own.ui.input({ key, text: '8443' })
+      await own.seen.clock.settle()
+      expect(own.sent).toEqual([])
+      expect(own.seen.toasts.flat().join(' ')).toContain('the task is closed')
+      await own.ui.unmount()
+    },
+  )
+
+  for (const columns of [30, 32, 34, 36, 40]) {
+    test(
+      `the next row keeps its line at ${String(columns)} columns when the task above closes`,
+      withWorkitems,
+      async ($, on) => {
+        const tasks = [
+          { id: 3, kind: 'answer', title: 'Task one', asked_at: LONG_AGO },
+          { id: 4, title: 'Task two', asked_at: LONG_AGO },
+        ]
+        const own = await watched($, on, { tasks, pane: MACHINE, columns })
+        const before = (await own.lines()).indexOf('  Task two')
+        expect(before).toBeGreaterThan(0)
+        own.put(tasks.slice(1), [{ id: 3, how: 'dropped', asked_at: LONG_AGO }])
+        await own.later(21_000)
+        expect((await own.lines()).join('\n')).toContain('not needed')
+        expect((await own.lines()).indexOf('  Task two')).toBe(before)
+        await own.ui.unmount()
+      },
+    )
+  }
+
+  test('the file keeps the tasks that closed last, in the order of the close', () => {
+    const task = (id: number, at: number): BoardTask => ({
+      ...{
+        id,
+        title: 'T',
+        status: 'completed',
+        for: 'person',
+        askedAt: 1,
+        by: 'model',
+        item: null,
+      },
+      result: { verb: 'done', text: null, at, isSent: true },
+    })
+    const tasks = [task(1, 900), ...Array.from({ length: 25 }, (_, at) => task(at + 2, 100 + at))]
+    const closed = closedTasks({ tasks, nextId: 30 }, 1_000)
+    expect(closed).toHaveLength(20)
+    expect(closed.at(-1)?.id).toBe(1)
+    expect(closed[0]?.id).toBe(8)
+  })
 })
 
 function waits(now: number, id: string, name: string, fields: Record<string, unknown> = {}) {

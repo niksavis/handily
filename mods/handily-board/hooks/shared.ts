@@ -39,7 +39,7 @@ const STATES: readonly SharedState[] = ['working', 'waiting', 'idle']
 const FAILURE_KINDS: readonly FailureKind[] = ['commit', 'push', 'ci', 'tests']
 const WAITS_ON_AT_MOST = 40
 export const CLOSED_FOR_MS = 300_000
-const CLOSED_AT_MOST = 8
+const CLOSED_AT_MOST = 20
 const ENDINGS: readonly SharedEnding[] = [
   'done',
   'answered',
@@ -190,6 +190,7 @@ export function closedTasks(list: BoardList, now: number): SharedClosed[] {
       const how = result.how === 'not_needed' ? 'dropped' : result.verb
       return [{ id, askedAt, how, at: result.at }]
     })
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     .slice(-CLOSED_AT_MOST)
 }
 
