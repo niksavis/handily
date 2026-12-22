@@ -1,6 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 import {
+  MACHINE,
   OWN_SESSION_ID,
   PANE,
   PLUGIN,
@@ -247,6 +248,54 @@ describe('When the person answers a task of another session on the board, the an
         expect(joinedWords(await screen(ui, 60))).toContain('○ session steerly asks sent')
       },
     )
+
+    for (const [tab, name] of [
+      [PANE, 'session'],
+      [MACHINE, 'machine'],
+    ] as const) {
+      test(
+        `a press in the ${name} tab draws the row as received before the answer leaves, on ${surface}`,
+        withWorkitems,
+        async ($, on) => {
+          const steps: string[] = []
+          on('state.get', { plugin: PLUGIN, key: 'list' }, (_$, e, next) => {
+            steps.push('draw')
+            return next(e)
+          })
+          on('session.send', () => {
+            steps.push('send')
+            return { isDelivered: true as const }
+          })
+          const { seen } = remoteWorld(on)
+          await start($)
+          const now = seen.clock.now()
+          const one = { kind: 'decide', options: OPTIONS, recommended: null, asked_at: now }
+          seen.files.set(
+            `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+            JSON.stringify({
+              format: 'handily.board',
+              writer: 'handily-board',
+              v: 1,
+              session: OTHER_ID,
+              name: 'steerly',
+              updated_at: now,
+              for_person: [{ ...one, id: 3, title: 'Which cache?', takes_answer: true }],
+            }),
+          )
+          const warm = await mountTab($, surface, tab, 'dock', 60)
+          await seen.clock.settle()
+          await warm.unmount()
+          const ui = await mountTab($, surface, tab, 'dock', 60)
+          await seen.clock.advance(MOVED_FOR_MS)
+          steps.length = 0
+          await ui.press({ key: `shared-pick:${OTHER_ID}:3:${String(now)}:1` })
+          await seen.clock.settle()
+          expect(steps.filter((step) => step === 'send')).toHaveLength(1)
+          expect(steps[0]).toBe('draw')
+          await ui.unmount()
+        },
+      )
+    }
 
     test(
       `a repeated press on a task of another session sends one answer, and the next task stays in its place when the first one leaves the list, on ${surface}`,

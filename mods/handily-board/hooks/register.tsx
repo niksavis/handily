@@ -1387,6 +1387,15 @@ function noteDrawn(waiting: readonly (() => void)[]): void {
   }
 }
 
+async function drawnIn($: EngineInterface, paneId: string): Promise<void> {
+  await Promise.race([
+    new Promise<void>((resolve) => {
+      draws.waiting.set(resolve, paneId)
+    }),
+    $.clock.sleep(DRAWN_WITHIN_MS),
+  ])
+}
+
 const NOT_PRESSED = refusedParts('Press not sent', 'the task just moved; press again')
 
 function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
@@ -1502,6 +1511,7 @@ async function sendRemote(
   board: SharedBoard,
   task: SharedTask,
   answer: Pick<RemoteAnswer, 'verb' | 'text'>,
+  paneId: string,
 ): Promise<void> {
   const key = sharedKey(board, task)
   const refused = (why: string) => {
@@ -1517,6 +1527,7 @@ async function sendRemote(
     return
   }
   try {
+    await drawnIn($, paneId)
     const text = remoteText({ task: task.id, askedAt: task.askedAt, ...answer })
     const sent = await $.session.send({ to: { sessionId: board.id }, text })
     if (!sent.isDelivered) {
@@ -1639,7 +1650,12 @@ function waitingOf(read: WaitingRead): Omit<WaitingPane, 'opened' | 'open'> {
   }
 }
 
-function sharedPaneOf($: EngineInterface, places: RowPlaces, held = sharedView.held): SharedPane {
+function sharedPaneOf(
+  $: EngineInterface,
+  places: RowPlaces,
+  paneId: string,
+  held = sharedView.held,
+): SharedPane {
   return {
     boards: sharedView.boards,
     isCapped: sharedView.isCapped,
@@ -1664,7 +1680,7 @@ function sharedPaneOf($: EngineInterface, places: RowPlaces, held = sharedView.h
       },
     },
     send: (board, task, verb, text) => {
-      void sendRemote($, board, task, { verb, text })
+      void sendRemote($, board, task, { verb, text }, paneId)
     },
     tellClosed: () => {
       showGlyphToast($, refusedParts('Answer not sent', 'the task is closed'))
@@ -2914,13 +2930,7 @@ function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id
       holds.set(id, hold)
       $.ui.invalidate('ui.render')
     },
-    drawn: () =>
-      Promise.race([
-        new Promise<void>((resolve) => {
-          draws.waiting.set(resolve, paneId)
-        }),
-        $.clock.sleep(DRAWN_WITHIN_MS),
-      ]),
+    drawn: () => drawnIn($, paneId),
     delivered: (id, isFailed) => {
       for (const [key, { board, task }] of sharedView.machineHeld) {
         if (board.id === OWN_BOARD_ID && task.id === id) endShared($, key, isFailed)
@@ -4515,7 +4525,7 @@ export const register: Register = (on, options) => {
       uiOf($, uiKeeps),
       work,
       findingsOf($),
-      sharedPaneOf($, places),
+      sharedPaneOf($, places, TASKS_PANE.id),
     )
     notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))
     noteDrawn(waiting)
@@ -4606,7 +4616,10 @@ export const register: Register = (on, options) => {
     if (placement === 'widget') return drawMachineGlance(elements, view, now)
     const waitingDraws = waitersOf(SESSIONS_PANE.id)
     const places = placesOf(SESSIONS_PANE.id, e.surface, bodyColumns)
-    const shared = { ...sharedPaneOf($, places, sharedView.machineHeld), hotkeys: fixHotkeys }
+    const shared = {
+      ...sharedPaneOf($, places, SESSIONS_PANE.id, sharedView.machineHeld),
+      hotkeys: fixHotkeys,
+    }
     const waiting = shared.waiting.sessions
     const list = (await $.state.get(LIST)).value ?? EMPTY_LIST
     const answerOwn = ownAnswer(host, uiOf($, uiKeeps, SESSIONS_PANE.id), list)
