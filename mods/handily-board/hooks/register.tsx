@@ -171,6 +171,7 @@ import {
 } from './request'
 import { sessionBlockText } from './session'
 import { SESSION_DETAILS, detailsText } from './details'
+import { drawnOrGone, isPaneShown } from './draws'
 import { statsText } from './stats'
 import {
   type ListEdit,
@@ -1375,7 +1376,6 @@ async function openWaiting(
   }
 }
 
-const DRAWN_WITHIN_MS = 2000
 const draws = { waiting: new Map<() => void, string>() }
 
 function waitersOf(pane: string): (() => void)[] {
@@ -1390,12 +1390,21 @@ function noteDrawn(waiting: readonly (() => void)[]): void {
 }
 
 async function drawnIn($: EngineInterface, paneId: string): Promise<void> {
-  await Promise.race([
-    new Promise<void>((resolve) => {
-      draws.waiting.set(resolve, paneId)
-    }),
-    $.clock.sleep(DRAWN_WITHIN_MS),
-  ])
+  const drawn = new Promise<void>((resolve) => {
+    draws.waiting.set(resolve, paneId)
+  })
+  await drawnOrGone({
+    drawn,
+    sleep: (ms) => $.clock.sleep(ms),
+    isShown: async () => {
+      try {
+        return isPaneShown(await $.ui.panes(), paneId)
+      } catch (error) {
+        $.ui.log(`handily-board: the open panes were not read: ${String(error)}`, { to: 'debug' })
+        return true
+      }
+    },
+  })
 }
 
 const NOT_PRESSED = refusedParts('Press not sent', 'the task just moved; press again')

@@ -1,5 +1,5 @@
 import type { On } from 'claude-code'
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, mock, test } from 'claude-code/testing'
 import {
   MACHINE,
   OWN_SESSION_ID,
@@ -19,6 +19,7 @@ import {
   world,
   type World,
 } from './fixtures/board-kit'
+import { DRAWN_WITHIN_MS, SHOWN_CHECK_MS, drawnOrGone, isPaneShown } from './hooks/draws'
 import { MOVED_FOR_MS } from './hooks/moved'
 import { type RemoteAnswer, needsOwnWindow, parseRemote, remoteText } from './hooks/remote'
 
@@ -184,6 +185,77 @@ describe('When a task can ask for an approval, the board that asked refuses an a
       expect(decisions(seen)).toEqual([])
     },
   )
+})
+
+describe('When an answer waits for the row to be drawn, it leaves at the draw, at the close of its pane or after 10 seconds', () => {
+  const never = new Promise<void>(() => undefined)
+
+  async function endsAt(
+    on: On,
+    drawn: (sleep: (ms: number) => Promise<void>) => Promise<void>,
+    isShownAt: (now: number) => boolean | Promise<boolean>,
+  ): Promise<number | undefined> {
+    const clock = mock.clock(on, { now: 0 })
+    const end: { at: number | undefined } = { at: undefined }
+    const sleep = (ms: number) => clock.sleep(ms)
+    void drawnOrGone({
+      drawn: drawn(sleep),
+      sleep,
+      isShown: () => Promise.resolve(isShownAt(clock.now())),
+    }).then(() => {
+      end.at = clock.now()
+    })
+    for (let step = 0; step < 48; step += 1) await clock.advance(SHOWN_CHECK_MS)
+    return end.at
+  }
+
+  test('a draw after 7 seconds ends the wait at 7 seconds', async (_$, on) => {
+    expect(
+      await endsAt(
+        on,
+        (sleep) => sleep(7_000),
+        () => true,
+      ),
+    ).toBe(7_000)
+  })
+
+  test('a pane that closes after 1 second ends the wait at the next check', async (_$, on) => {
+    expect(
+      await endsAt(
+        on,
+        () => never,
+        (now) => now <= 1_000,
+      ),
+    ).toBe(1_000 + SHOWN_CHECK_MS)
+  })
+
+  test('with no draw and an open pane the wait ends after 10 seconds', async (_$, on) => {
+    expect(DRAWN_WITHIN_MS).toBe(10_000)
+    expect(
+      await endsAt(
+        on,
+        () => never,
+        () => true,
+      ),
+    ).toBe(10_000)
+  })
+
+  test('a pane check that never answers does not hold the wait longer than 10 seconds', async (_$, on) => {
+    expect(
+      await endsAt(
+        on,
+        () => never,
+        () => new Promise<boolean>(() => undefined),
+      ),
+    ).toBe(10_000)
+  })
+
+  test('a pane counts as open only when its own tab is the shown one', () => {
+    const pane = (id: string, isShown: boolean) => ({ id, isShown, isPlaced: true })
+    expect(isPaneShown([pane(PANE, true)], PANE)).toBe(true)
+    expect(isPaneShown([pane(PANE, false), pane(MACHINE, true)], PANE)).toBe(false)
+    expect(isPaneShown([], PANE)).toBe(false)
+  })
 })
 
 describe('When the person answers a task of another session on the board, the answer goes to that session', () => {
