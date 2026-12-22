@@ -17,6 +17,7 @@ import {
   withWorkitems,
   world,
   type World,
+  board,
 } from './fixtures/board-kit'
 import type { BoardList } from './types'
 import { type Jump, jumpText, takeFill } from './hooks/jump'
@@ -255,6 +256,7 @@ function putOther(seen: World, shared: Shared = {}, fill: unknown = null, isOpen
       name,
       updated_at: seen.clock.now(),
       for_person: isOpen ? [task] : [],
+      closed_for_person: isOpen ? [] : [{ id: 3, how: 'chose', asked_at: askedAt, at: 1_000 }],
       fills: fill === null ? [] : [{ press: 'older', end: 'draft' }, fill],
     }),
   )
@@ -439,6 +441,14 @@ describe('When the press cannot fill or open, the row says what to do', () => {
       await press()
       expect(await words()).toContain('dev is open: answer there')
       expect(sent).toEqual([])
+      await board($, '')
+      const height = (await screen(ui, 60)).length
+      putOther(seen, { text: null }, null, false)
+      await seen.clock.advance(11_000)
+      await seen.clock.settle()
+      expect(await words()).toContain('✓ session dev asks answered')
+      expect(await words()).toContain('dev is open: answer there')
+      expect(await screen(ui, 60)).toHaveLength(height)
       await ui.unmount()
     },
   )

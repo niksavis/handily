@@ -426,7 +426,7 @@ for (const surface of SURFACES) {
     )
 
     test(
-      `a press on a moved task that is closed asks for no other press, on ${surface}`,
+      `a closed task that moves shows no button to press, on ${surface}`,
       withWorkitems,
       async ($, on) => {
         const own = await boardOf($, on, { surface, own: ['Own one?'], shared: [3, 4] })
@@ -439,8 +439,7 @@ for (const surface of SURFACES) {
         expect((await own.lines())[before - 1]).toContain('closed')
         await $.tool.call({ tool: TOOL_KEEP, id: 1, reason: KEEP_REASON })
         expect(await own.rowOf('Shared 3?')).toBeGreaterThan(before)
-        await own.ui.press(own.sharedPick(3))
-        await own.seen.clock.settle()
+        expect(await own.ui.find(own.sharedPick(3))).toBeUndefined()
         expect(own.sent).toHaveLength(1)
         expect(own.seen.toasts.join('\n')).not.toContain('press again')
         await own.ui.unmount()

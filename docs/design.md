@@ -2530,6 +2530,13 @@ Delivery 2, the answers, is below.
   `handily/boards` of the state folder, by the folder rule of the decisions file. One session
   writes one file. It is the board file of "The board file" cut to `for_person`, with times in
   milliseconds.
+- **Closed tasks (handily-9dy800).** `closed_for_person` holds the last 20 tasks that closed in the
+  last 5 minutes, with `id`, `asked_at`, `how` and `at`, and with no title and no answer. The reader
+  keeps the row that it last read as open, in its place, and draws the sign of the end: `✓` done,
+  answered, not needed or closed, `■` rejected. The kept row also keeps its ending, because the file
+  forgets it after 5 minutes. No new signal and no new colour. `◆` stands only on a task that waits
+  for the person. A session with an older board writes no such list, so its closed task shows
+  `✓ closed`.
 - **When.** After each change of the list, and every 60 seconds while a task is open. The end of the
   session writes an empty list. A reader drops a file older than 3 minutes.
 - **Trust.** Every program of this user can write such a file. So the block shows the

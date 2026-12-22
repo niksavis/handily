@@ -132,10 +132,11 @@ function isOpen(task: BoardTask): boolean {
 function markOf(
   task: BoardTask,
   signals: SignalLooks,
+  isRefused: boolean,
 ): { mark: string; color: ThemeKey | undefined } {
   if (task.isWithdrawn === true) return { mark: signals.toDo.mark, color: undefined }
   if (!task.result) return signals.waitsForYou
-  return task.result.verb === 'rejected' ? signals.blocked : signals.done
+  return isRefused || task.result.verb === 'rejected' ? signals.blocked : signals.done
 }
 
 function headParts(
@@ -246,10 +247,11 @@ function rowLine(
   task: BoardTask,
   idWidth: number,
   view: ForYouView,
+  isRefused: boolean,
 ): RenderElement {
   const { Text, Button } = elements
   const isWide = elements.bodyColumns >= WIDE_FROM
-  const { mark, color } = markOf(task, elements.signals)
+  const { mark, color } = markOf(task, elements.signals, isRefused)
   const isDim = task.isWithdrawn === true || staleFor(task, view.now, view.chat.kept) !== undefined
   const isOpen = task.result === undefined && !isDim
   const lead = `${mark} ${String(task.id).padStart(idWidth)} `
@@ -1244,7 +1246,7 @@ function drawTask(
   const held = heldRow(task, view.holds)
   const asked = held?.task ?? task
   const shown = pressableView(task, view)
-  const line = rowLine(elements, task, idWidth, shown)
+  const line = rowLine(elements, task, idWidth, shown, hasNote(task, view))
   const inner = held === undefined ? elements : dimButtons(elements)
   const ran = asked.result === undefined ? ranLines(inner, asked, shown) : []
   const hints = () => hintLines(elements, asked, shown)

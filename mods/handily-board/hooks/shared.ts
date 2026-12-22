@@ -1,5 +1,5 @@
 import type { FsEntry } from 'claude-code'
-import type { BoardList, BoardTask, BoardTaskKind } from '../types'
+import type { BoardList, BoardResultVerb, BoardTask, BoardTaskKind } from '../types'
 import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './decisions'
 import { type FailureKind, FAILURES_KEPT } from './failures'
 import { isGoneError } from './liveness'
@@ -38,6 +38,25 @@ const KINDS: readonly BoardTaskKind[] = ['do', 'answer', 'decide']
 const STATES: readonly SharedState[] = ['working', 'waiting', 'idle']
 const FAILURE_KINDS: readonly FailureKind[] = ['commit', 'push', 'ci', 'tests']
 const WAITS_ON_AT_MOST = 40
+export const CLOSED_FOR_MS = 300_000
+const CLOSED_AT_MOST = 20
+const ENDINGS: readonly SharedEnding[] = [
+  'done',
+  'answered',
+  'chose',
+  'rejected',
+  'dropped',
+  'withdrawn',
+]
+
+export type SharedEnding = BoardResultVerb | 'withdrawn'
+
+export type SharedClosed = {
+  id: number
+  askedAt: number | null
+  how: SharedEnding
+  at: number | null
+}
 
 export type SharedState = 'working' | 'waiting' | 'idle'
 
@@ -96,6 +115,7 @@ export type SharedBoard = {
   waitsOn: string | null
   failures: readonly SharedFailure[]
   fills?: readonly SharedFill[]
+  closed?: readonly SharedClosed[]
   updatedAt: number
 }
 
@@ -159,6 +179,21 @@ export function openTasks(list: BoardList): SharedTask[] {
     }))
 }
 
+export function closedTasks(list: BoardList, now: number, forMs = CLOSED_FOR_MS): SharedClosed[] {
+  return list.tasks
+    .filter(isForPerson)
+    .flatMap((task): SharedClosed[] => {
+      const { id, result } = task
+      const askedAt = task.askedAt ?? null
+      if (task.isWithdrawn === true) return [{ id, askedAt, how: 'withdrawn' as const, at: null }]
+      if (result === undefined || now - result.at >= forMs) return []
+      const how = result.how === 'not_needed' ? 'dropped' : result.verb
+      return [{ id, askedAt, how, at: result.at }]
+    })
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    .slice(-CLOSED_AT_MOST)
+}
+
 export function doingOf(list: BoardList): string | null {
   const task = list.tasks.find((one) => one.status === 'in_progress' && !isForPerson(one))
   return task === undefined ? null : task.title
@@ -174,6 +209,7 @@ export function boardFileOf(facts: {
   beat: SharedBeat
   usage?: Record<string, unknown> | null
   fills?: readonly SharedFill[]
+  closed?: readonly SharedClosed[]
 }): Record<string, unknown> {
   const { beat } = facts
   return {
@@ -199,6 +235,10 @@ export function boardFileOf(facts: {
       asked_at: askedAt,
       takes_answer: takesAnswer,
     })),
+    closed_for_person: (facts.closed ?? []).map(({ askedAt, ...closed }) => ({
+      ...closed,
+      asked_at: askedAt,
+    })),
     usage: facts.usage ?? null,
     fills: facts.fills ?? [],
   }
@@ -216,16 +256,18 @@ export function boardLiveness(
 async function writeShared(
   host: ShareHost,
   keep: ShareKeep,
-  tasks: readonly SharedTask[],
+  list: BoardList | undefined,
   doing: string | null,
   beat: SharedBeat,
   isEnded: boolean,
 ): Promise<void> {
+  const tasks = list === undefined ? [] : openTasks(list)
   const hasOpen = tasks.length > 0 || doing !== null
   const now = await host.now()
+  const closed = list === undefined ? [] : closedTasks(list, now)
   const usage = keep.usageOf(now)
   const { fills } = keep
-  const text = JSON.stringify([doing, tasks, beat, isEnded, usage, fills])
+  const text = JSON.stringify([doing, tasks, beat, isEnded, usage, fills, closed])
   if (text === keep.text && now - keep.at < SHARE_EVERY_MS / 2) return
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) {
@@ -240,7 +282,7 @@ async function writeShared(
     return
   }
   const path = `${rule.folder}/${file}`
-  const facts = { id, name: keep.title ?? name, now, endedAt, doing, beat, usage, fills }
+  const facts = { id, name: keep.title ?? name, now, endedAt, doing, beat, usage, fills, closed }
   const hasApproval = tasks.some(({ approval }) => approval !== null)
   const isPrivate = async () => hasApproval && (await host.isPrivate(path))
   const writeWhole = () => host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks })))
@@ -263,11 +305,10 @@ export async function shareTasks(
   beat: SharedBeat = IDLE_BEAT,
   isEnded = false,
 ): Promise<void> {
-  const tasks = list === undefined ? [] : openTasks(list)
   const doing = list === undefined ? null : doingOf(list)
   const run = async () => {
     try {
-      await writeShared(host, keep, tasks, doing, beat, isEnded)
+      await writeShared(host, keep, list, doing, beat, isEnded)
     } catch (error) {
       host.debug(`handily-board: the open tasks were not shared: ${String(error)}`)
     }
@@ -290,6 +331,17 @@ function fillsOf(value: unknown): SharedFill[] {
     if (!isRecord(one) || !isPressId(one.press)) return []
     const end = FILL_ENDS.find((known) => known === one.end)
     return end === undefined ? [] : [{ press: one.press, end }]
+  })
+}
+
+function closedOf(value: unknown): SharedClosed[] {
+  const listed: readonly unknown[] = Array.isArray(value) ? value.slice(-CLOSED_AT_MOST) : []
+  return listed.flatMap((one) => {
+    if (!isRecord(one) || typeof one.id !== 'number') return []
+    const how = ENDINGS.find((known) => known === one.how)
+    if (how === undefined) return []
+    const askedAt = typeof one.asked_at === 'number' ? one.asked_at : null
+    return [{ id: one.id, askedAt, how, at: typeof one.at === 'number' ? one.at : null }]
   })
 }
 
@@ -359,6 +411,7 @@ export function parseShared(id: string, text: string, now: number): SharedBoard 
     waitsOn: typeof value.waits_on === 'string' ? cut(value.waits_on, WAITS_ON_AT_MOST) : null,
     failures: failuresOf(value.failures),
     fills: fillsOf(value.fills),
+    closed: closedOf(value.closed_for_person),
     updatedAt: at,
   }
 }
@@ -405,6 +458,7 @@ export async function readShared(
           board.doing !== null ||
           board.failures.length > 0 ||
           (board.fills ?? []).length > 0 ||
+          (board.closed ?? []).length > 0 ||
           board.state !== null)
       )
         boards.push(board)

@@ -3,7 +3,9 @@ import {
   MACHINE,
   TEST_BOARDS_DIR,
   TOOL_ASSIGN,
+  TOOL_CLOSE,
   board,
+  enteredPrompts,
   mountTab,
   screen,
   startOn,
@@ -14,7 +16,14 @@ import {
 
 const SURFACES = ['terminal', 'desktop'] as const
 
-function putOther(seen: World, now: number, title: string, takesAnswer: boolean): void {
+function putOther(
+  seen: World,
+  now: number,
+  title: string,
+  takesAnswer: boolean,
+  how?: string,
+): void {
+  const closed = { id: 3, how, asked_at: now - 360_000, at: now }
   seen.files.set(
     `${TEST_BOARDS_DIR}/docs-id.json`,
     JSON.stringify({
@@ -25,9 +34,10 @@ function putOther(seen: World, now: number, title: string, takesAnswer: boolean)
       name: 'docs',
       updated_at: now,
       doing: null,
+      closed_for_person: how === undefined ? [] : [closed],
       for_person: [
         {
-          id: 3,
+          id: how === undefined ? 3 : 4,
           kind: 'decide',
           title,
           options: ['8443', '8080'],
@@ -76,6 +86,93 @@ for (const surface of SURFACES) {
           '  [ 8080 ]',
         ])
         await ui.unmount()
+      },
+    )
+
+    test(
+      `a closed task of this session and one of another session both show the done sign, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        on('session.id', () => ({ value: 'own' }))
+        await startOn($, surface)
+        const now = seen.clock.now()
+        putOther(seen, now, 'Which port does staging use?', true)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the dev server' })
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const first = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.settle()
+        await first.unmount()
+        const ui = await mountTab($, surface, MACHINE, 'dock', 60)
+        const lines = async () => (await screen(ui, 60)).map((line) => line.trimEnd())
+        expect(await lines()).toContain('For you  ◆ 2 open')
+        const note = 'The server is up.'
+        await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'claude_did', note })
+        putOther(seen, now, 'Which branch does staging use?', true, 'chose')
+        await seen.clock.advance(21_000)
+        await seen.clock.settle()
+        const after = await lines()
+        expect(after).toContain('For you  ◆ 1 open · ✓ 2 closed')
+        expect(after).toContain('✓ this session asks  done')
+        expect(after).toContain('✓ session docs asks  answered')
+        expect(after.filter((line) => line.startsWith('◆'))).toEqual([
+          '◆ session docs asks  decide  6m',
+        ])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `a task of this session shows its last ending, and an old close does not come back after a prompt, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on, { hasOwnPromptHook: true })
+        on('session.id', () => ({ value: 'own' }))
+        enteredPrompts(on)
+        await startOn($, surface)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the dev server' })
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const text = async () => {
+          const ui = await mountTab($, surface, MACHINE, 'dock', 60)
+          await seen.clock.settle()
+          const drawn = (await screen(ui, 60)).join('\n')
+          await ui.unmount()
+          return drawn
+        }
+        expect(await text()).toContain('◆ this session asks')
+        await board($, 'done 1')
+        expect(await text()).toContain('✓ this session asks  done')
+        await board($, 'undo 1')
+        await board($, 'reject 1 no')
+        expect(await text()).toContain('■ this session asks  rejected')
+        await board($, 'undo 1')
+        expect(await text()).toContain('◆ this session asks')
+        await board($, 'done 1')
+        await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+        await seen.clock.settle()
+        expect(await text()).not.toContain('this session asks')
+      },
+    )
+
+    test(
+      `a task that closed while this tab was not shown does not come back, on ${surface}`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        on('session.id', () => ({ value: 'own' }))
+        await startOn($, surface)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Restart the dev server' })
+        expect(await board($, 'machine')).toBe('Board opened: this machine.')
+        const first = await mountTab($, surface, MACHINE, 'dock', 60)
+        await seen.clock.settle()
+        expect((await screen(first, 60)).join('\n')).toContain('◆ this session asks')
+        await first.unmount()
+        await $.tool.call({ tool: TOOL_CLOSE, id: 1, how: 'claude_did', note: 'It is up.' })
+        await seen.clock.advance(130_000)
+        await seen.clock.settle()
+        const again = await mountTab($, surface, MACHINE, 'dock', 60)
+        expect((await screen(again, 60)).join('\n')).not.toContain('this session asks')
+        await again.unmount()
       },
     )
 
