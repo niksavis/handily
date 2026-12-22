@@ -1067,6 +1067,7 @@ type SharedView = {
   hotkeys: Map<string, string>
   jumps: Map<string, Jump>
   jumping: Set<string>
+  sending: Set<string>
   filling: Promise<unknown>
   presses: number
   waits: {
@@ -1096,6 +1097,7 @@ const sharedView: SharedView = {
   hotkeys: new Map(),
   jumps: new Map(),
   jumping: new Set(),
+  sending: new Set(),
   filling: Promise.resolve(),
   presses: 0,
   waits: {
@@ -1526,8 +1528,15 @@ async function sendRemote(
     refused(`it can be an approval; answer in ${board.name}`)
     return
   }
+  if (sharedView.sending.has(key)) return
+  sharedView.sending.add(key)
   try {
     await drawnIn($, paneId)
+    const sentAt = sharedView.sentAt.get(key)
+    if (sentAt !== undefined && (await $.clock.now()) - sentAt < SENT_FOR_MS) {
+      endShared($, key, false)
+      return
+    }
     const text = remoteText({ task: task.id, askedAt: task.askedAt, ...answer })
     const sent = await $.session.send({ to: { sessionId: board.id }, text })
     if (!sent.isDelivered) {
@@ -1540,6 +1549,8 @@ async function sendRemote(
   } catch (error) {
     $.ui.log(`handily-board: the answer was not sent: ${String(error)}`, { to: 'debug' })
     refused('the other session did not take it')
+  } finally {
+    sharedView.sending.delete(key)
   }
 }
 
