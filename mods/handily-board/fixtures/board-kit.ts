@@ -281,8 +281,8 @@ export function world(on: On, options: WorldOptions = {}): World {
         isStderrTruncated: false,
       },
     })
-    if (program === 'steerly') {
-      return state.needs === undefined ? { deny: 'ENOENT: no steerly' } : done(state.needs)
+    if (program === 'steer-it') {
+      return state.needs === undefined ? { deny: 'ENOENT: no steer-it' } : done(state.needs)
     }
     if (program === 'claude' && verb === 'attach') {
       return state.attach === undefined

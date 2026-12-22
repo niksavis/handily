@@ -4,7 +4,7 @@ import { isRecord } from './store'
 import type { ClaudeSession } from './running'
 
 export const ATTACH_VARIABLE = 'HANDILY_ATTACH'
-export const ATTACH_LINE = `steerly attach -- "$${ATTACH_VARIABLE}" && exit`
+export const ATTACH_LINE = `steer-it attach -- "$${ATTACH_VARIABLE}" && exit`
 const ATTACH_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 const HERDR_ID = /^\w[\w:.-]{0,63}$/u
 const HERDR_TIMEOUT_MS = 10_000
@@ -69,7 +69,7 @@ export function canAttach(session: Pick<NeedsSession, 'tool' | 'name'>): boolean
 
 export function attachCommand(session: Attachable): string {
   return session.attachId === undefined
-    ? `steerly attach ${session.name}`
+    ? `steer-it attach ${session.name}`
     : `claude attach ${session.attachId}`
 }
 

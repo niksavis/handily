@@ -202,7 +202,7 @@ function needs(...sessions: readonly unknown[]): string {
   return JSON.stringify({ version: 1, sessions, notes: [], problems: [] })
 }
 
-describe('When steerly reports sessions that wait, the block shows each one and opens it on a press', () => {
+describe('When STEER-IT reports sessions that wait, the block shows each one and opens it on a press', () => {
   for (const surface of SURFACES) {
     test(
       `1 session is drawn, opens in a new Herdr tab and leaves when it waits no more, on ${surface}`,
@@ -240,7 +240,7 @@ describe('When steerly reports sessions that wait, the block shows each one and 
             '--env',
             'HANDILY_ATTACH=lane-a',
           ],
-          ['herdr', 'pane', 'run', 'w1:p2', 'steerly attach -- "$HANDILY_ATTACH" && exit'],
+          ['herdr', 'pane', 'run', 'w1:p2', 'steer-it attach -- "$HANDILY_ATTACH" && exit'],
         ])
         seen.needs = needs()
         await seen.clock.advance(20_000)
@@ -296,7 +296,7 @@ describe('When steerly reports sessions that wait, the block shows each one and 
       const ui = await mountTab($, 'terminal', PANE, 'dock', 60)
       await ui.press({ key: `waits:claude:s-0:lane-a:${String(now - 120_000)}` })
       await seen.clock.settle()
-      expect(copied).toEqual(['steerly attach lane-a'])
+      expect(copied).toEqual(['steer-it attach lane-a'])
       expect(seen.herdr).toEqual([])
     },
   )

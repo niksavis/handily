@@ -1661,7 +1661,7 @@ describe('the current item, step and last result of each session', () => {
   )
 })
 
-describe('When steerly reports a session that waits for the person, the this machine tab shows it as needs you', () => {
+describe('When STEER-IT reports a session that waits for the person, the this machine tab shows it as needs you', () => {
   for (const surface of SURFACES) {
     test(`with no store option the tab shows the waiting session and a Codex session that may wait, on ${surface}`, async ($, on) => {
       const seen = world(on, {
@@ -1686,7 +1686,7 @@ describe('When steerly reports a session that waits for the person, the this mac
             'Fix  ◆ 1 blocked',
             '◆ lane-c  waits  2m',
             '  input needed',
-            '  [ 6: copy steerly attach lane-c ]',
+            '  [ 6: copy steer-it attach lane-c ]',
             'Sessions  2 · 1 needs you · 0s',
             '◆ lane-c  needs you                    2m',
             '  handily · claude',
@@ -1698,7 +1698,7 @@ describe('When steerly reports a session that waits for the person, the this mac
           41,
         ),
       )
-      expect(seen.runs).toEqual([NEEDS_ARGV, AGENTS_ARGV])
+      expect(seen.runs).toEqual([['steer-it', 'needs', '--json'], AGENTS_ARGV])
       expect(storeLists(seen)).toEqual([])
       expectBoardsOnly(seen)
     })
@@ -1713,7 +1713,7 @@ describe('When steerly reports a session that waits for the person, the this mac
   })
 })
 
-describe('When a session changes between two reads, the machine tab judges it by steerly and claude agents of the same read', () => {
+describe('When a session changes between two reads, the machine tab judges it by STEER-IT and claude agents of the same read', () => {
   const idle = { sessionId: 'wait-1', name: 'lane-c', status: 'idle' }
   const asking = { ...idle, status: 'waiting', waitingFor: 'input needed' }
   const isNeeds = (argv: readonly string[]) => argv[0] === NEEDS_ARGV[0]
@@ -1726,11 +1726,11 @@ describe('When a session changes between two reads, the machine tab judges it by
       const lines = await screenAt($, surface, 'dock', 41)
       if (seen.runs.filter(isNeeds).length > before) return lines.join('\n')
     }
-    throw new Error('steerly was not read again')
+    throw new Error('STEER-IT was not read again')
   }
 
   for (const surface of SURFACES) {
-    test(`a session that opens a dialog shows needs you at the read of steerly that lists it, on ${surface}`, async ($, on) => {
+    test(`a session that opens a dialog shows needs you at the read of STEER-IT that lists it, on ${surface}`, async ($, on) => {
       const seen = world(on, { agents: agentsOf([idle]), files: [] })
       await liveScreen($, seen, surface)
       seen.agents = agentsOf([asking])
@@ -1780,7 +1780,7 @@ describe('When claude agents gives no list, the machine tab keeps its last list 
       expect(good.some((line) => note.test(line))).toBe(false)
     })
 
-    test(`an answered session that steerly lists as working leaves needs you, on ${surface}`, async ($, on) => {
+    test(`an answered session that STEER-IT lists as working leaves needs you, on ${surface}`, async ($, on) => {
       const asking = { ...idle, status: 'waiting', waitingFor: 'input needed' }
       const agents = agentsOf([asking])
       const seen = world(on, { agents, needs: needsOf([needing(MINUTE)]), files: [] })
@@ -1803,7 +1803,7 @@ describe('When claude agents gives no list, the machine tab keeps its last list 
       expect(lines.some((line) => line.startsWith('◆ lane-c  needs you'))).toBe(true)
     })
 
-    test(`a dialog that steerly dates after the last list shows needs you, on ${surface}`, async ($, on) => {
+    test(`a dialog that STEER-IT dates after the last list shows needs you, on ${surface}`, async ($, on) => {
       const seen = world(on, { agents: agentsOf([idle]), files: [] })
       await liveScreen($, seen, surface)
       seen.agents = ''
@@ -1814,9 +1814,9 @@ describe('When claude agents gives no list, the machine tab keeps its last list 
   }
 })
 
-describe('When a session is in the store and in the steerly report, the tab shows it once', () => {
+describe('When a session is in the store and in the STEER-IT report, the tab shows it once', () => {
   test(
-    'a waiting state of steerly wins over working, and an idle one changes nothing',
+    'a waiting state of STEER-IT wins over working, and an idle one changes nothing',
     WITH_STORE,
     async ($, on) => {
       const seen = world(on, {
@@ -1840,35 +1840,39 @@ describe('When a session is in the store and in the steerly report, the tab show
   )
 })
 
-describe('When steerly is missing or too old, the tab shows its store rows as before and names the problem in one line', () => {
-  test('a missing steerly adds one line under the store rows', WITH_STORE, async ($, on) => {
+describe('When STEER-IT is missing or too old, the tab shows its store rows as before and names the problem in one line', () => {
+  test('a missing STEER-IT adds one line under the store rows', WITH_STORE, async ($, on) => {
     const seen = world(on, {
-      needs: { deny: 'ENOENT: Executable not found in $PATH: "steerly"' },
+      needs: { deny: 'ENOENT: Executable not found in $PATH: "steer-it"' },
     })
     await shownAfterRead($, seen)
     expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
-      withNoUsage([...MOCK_41, 'steerly is not installed.'], 41),
+      withNoUsage([...MOCK_41, 'No steer-it command. Install STEER-IT.'], 41),
     )
   })
 
-  test('a steerly with no --json adds one line under the store rows', WITH_STORE, async ($, on) => {
-    const seen = world(on, { needs: { stdout: '', exitCode: 2 } })
-    await shownAfterRead($, seen)
-    expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
-      withNoUsage([...MOCK_41, 'steerly is too old for this board.'], 41),
-    )
-  })
+  test(
+    'a STEER-IT with no --json adds one line under the store rows',
+    WITH_STORE,
+    async ($, on) => {
+      const seen = world(on, { needs: { stdout: '', exitCode: 2 } })
+      await shownAfterRead($, seen)
+      expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
+        withNoUsage([...MOCK_41, 'STEER-IT is too old for this board.'], 41),
+      )
+    },
+  )
 
-  test('a tool that steerly could not read is named in one line', WITH_STORE, async ($, on) => {
+  test('a tool that STEER-IT could not read is named in one line', WITH_STORE, async ($, on) => {
     const seen = world(on, { needs: needsOf([], ['codex: no session folder.']) })
     await shownAfterRead($, seen)
     expect(await screenAt($, 'terminal', 'dock', 41)).toEqual(
-      withNoUsage([...MOCK_41, 'steerly: codex: no session folder.'], 41),
+      withNoUsage([...MOCK_41, 'STEER-IT: codex: no session folder.'], 41),
     )
   })
 })
 
-describe('When the steerly output has a wrong version, a wrong type or a control character, the board refuses or escapes it', () => {
+describe('When the STEER-IT output has a wrong version, a wrong type or a control character, the board refuses or escapes it', () => {
   test('another version or no JSON is refused, and a session with a wrong type is skipped', () => {
     const lines: string[] = []
     const debug = (line: string) => {

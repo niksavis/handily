@@ -1102,7 +1102,7 @@ jq 'select(.ended_at == null and .updated_at > (now * 1000 - 180000)) | .for_per
 
 ### Sessions that wait for you
 
-The block also shows each other session that [steerly](#sessions-from-steerly) reports as waiting,
+The block also shows each other session that [STEER-IT](#sessions-from-steer-it) reports as waiting,
 such as at a permission prompt. A capture from the tests, docked at 60 columns:
 
 ```text
@@ -1122,16 +1122,16 @@ For you in other sessions  ◆ 1 open
 - When a Herdr tab already shows the session, the press goes to that tab, and no second tab opens.
   With two such tabs, it goes to the newest. You return by yourself.
 - When Claude Code cannot open the session here, such as in the desktop app, the button opens a new
-  [Herdr](https://herdr.dev) tab with `steerly attach`. Outside Herdr it
+  [Herdr](https://herdr.dev) tab with `steer-it attach`. Outside Herdr it
   copies a command to run in a terminal.
 - Only background sessions of Claude Code can be opened. For a session in another window, the row
   names its Herdr tab or its terminal, such as `open in the terminal pts/7`. Answer it there.
 - A session of Codex or Copilot has no button.
-- The board asks steerly every 15 seconds while the tab is shown. A session that you answered leaves
+- The board asks STEER-IT every 15 seconds while the tab is shown. A session that you answered leaves
   the block at the next read.
 - A Claude Code session that is idle, with no open dialog and no reason to wait, is not in this block.
   It shows as `idle` under `Other sessions`. Its last reply can still hold a question in its text.
-- With no steerly, the block shows only the tasks.
+- With no STEER-IT, the block shows only the tasks.
 
 ### Questions of background sessions
 
@@ -1159,7 +1159,7 @@ Other sessions  3 open
 ○ front  idle  All done.
 ```
 
-- The list comes from `claude agents --json`, and from [steerly](#sessions-from-steerly) for Codex
+- The list comes from `claude agents --json`, and from [STEER-IT](#sessions-from-steer-it) for Codex
   and Copilot. The board reads it every 15 seconds while the tab is shown. When `claude agents`
   gives no list, the rows stay and one line gives the age of the last list.
 - A row shows the name, the state and what the session does: the task in progress on its board, the
@@ -1991,7 +1991,7 @@ Agents  6 · no open task                                          [ board ]
   tests, at 80 columns (the band body is 75 columns):
 
   ```text
-  ◆ session steerly asks: Release steerly 0.2.0? · +1 more          [ board ]
+  ◆ session tracker asks: Release tracker 0.2.0? · +1 more          [ board ]
   ```
 
   `+1 more` counts the others. In a narrow terminal the title goes first, then the count. The
@@ -1999,7 +1999,7 @@ Agents  6 · no open task                                          [ board ]
   `◆ 2 in other sessions`. `[ board ]` opens the `this session` tab, where
   the block [Tasks for you in other sessions](#tasks-for-you-in-other-sessions) shows each task and
   each waiting session. The row only shows and opens. It answers no task and opens no other
-  session. The band reads the board files and steerly every 10 seconds while the tab is not
+  session. The band reads the board files and STEER-IT every 10 seconds while the tab is not
   shown, and reads at most the 50 newest board files, as the tab does. When more fresh board files
   wait, the row shows `+49+ more` and the head of the tab block shows `◆ 50+`.
 
@@ -2086,7 +2086,7 @@ and the band draws even with no open task. Captures from the tests, at a band bo
 The tab reads the session store: a folder that another tool writes, with one JSON file for each
 session and one for each open owner ask. The tab lists the open asks first and then every
 session with its state. The board reads the store and never writes it. The tab also shows the
-sessions that wait for you from [steerly](#sessions-from-steerly), when it is installed, and
+sessions that wait for you from [STEER-IT](#sessions-from-steer-it), when it is installed, and
 the sessions that `claude agents` and the shared board files list (see
 [Sessions from claude agents and the board files](#sessions-from-claude-agents-and-the-board-files)).
 A capture from the tests, docked at 41 columns:
@@ -2223,18 +2223,18 @@ an unsure session.
   `/proc/<pid>/stat`. They come together and only with `platform` `linux`. Otherwise the tab
   drops both, and the session is never dead.
 
-### Sessions from steerly
+### Sessions from STEER-IT
 
-steerly is an optional command line tool that lists the agent sessions that wait for you, from
-Claude Code, Codex and GitHub Copilot CLI. The tab runs `steerly needs --json` every 15 seconds
-and only while the tab is shown. It needs no setting `store`. A capture from the tests, docked at
-41 columns, with no store:
+[STEER-IT](https://github.com/niksavis/STEER-IT) is an optional command line tool that lists the
+agent sessions that wait for you, from Claude Code, Codex and GitHub Copilot CLI. The tab runs
+`steer-it needs --json` every 15 seconds and only while the tab is shown. It needs no setting
+`store`. A capture from the tests, docked at 41 columns, with no store:
 
 ```text
 Fix  ◆ 1 blocked
 ◆ lane-c  waits  2m
   input needed
-  [ 6: copy steerly attach lane-c ]
+  [ 6: copy steer-it attach lane-c ]
 Usage  ○ no reading yet
 limits show after the first reply
 ─────────────────────────────────────────
@@ -2249,22 +2249,25 @@ Sessions  2 · 1 needs you · 0s
 
 - A session that waits for you shows `needs you`. A session that works or waits shows `may wait`,
   because its tool does not say which. The tab does not show the idle and the stopped sessions of
-  steerly.
-- A session that is also in the store shows once, with the name of the store. When steerly says that
+  STEER-IT.
+- A session that is also in the store shows once, with the name of the store. When STEER-IT says that
   it waits, it shows `needs you`, unless its process is gone.
-- steerly hides the name, the folder and the text of Codex and Copilot sessions from other programs.
+- STEER-IT hides the name, the folder and the text of Codex and Copilot sessions from other programs.
   Such a row shows the name of the tool.
 - An unknown age shows `?`.
-- The tab reads steerly and `claude agents` together. A session that opens a dialog shows
-  `needs you` at the first read of steerly that lists it, and a session that you answer loses it at
+- The tab reads STEER-IT and `claude agents` together. A session that opens a dialog shows
+  `needs you` at the first read of STEER-IT that lists it, and a session that you answer loses it at
   the next read, within 15 seconds.
 - When `claude agents` fails or takes over 10 seconds, the board keeps the rows of its last list and
   adds one line with the age of that list, such as `claude agents: last list 45s ago.` A session
-  that steerly lists as waiting since a later time still shows `needs you`.
-- When steerly does not work, the store rows stay as they are, and one line at the end says why:
-  `steerly is not installed.`, `steerly is too old for this board.` or
-  `steerly gave no list of sessions.` A tool that steerly could not read shows after `steerly:`.
-- The tab runs steerly from your `PATH`, in your home folder, and only in a terminal session.
+  that STEER-IT lists as waiting since a later time still shows `needs you`.
+- When STEER-IT does not work, the store rows stay as they are, and one line at the end says why:
+  `No steer-it command. Install STEER-IT.`, `STEER-IT is too old for this board.` or
+  `STEER-IT gave no list of sessions.` A tool that STEER-IT could not read shows after `STEER-IT:`.
+- The tab runs STEER-IT from your `PATH`, in your home folder, and only in a terminal session.
+- The board needs the command `steer-it`. Each release of STEER-IT has it, and a build from source
+  from before 2026-12-18 does not. With such a build, the tab shows
+  `No steer-it command. Install STEER-IT.` Install the latest release, and the sessions come back.
 
 ### Sessions from claude agents and the board files
 
@@ -2367,7 +2370,7 @@ the tab says once: `No process check on this system; a session that ended shows 
 
 | State of the tab                     | The tab shows                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| The setting `store` is not set       | `No store folder is set.` and the option to set, or the sessions of steerly        |
+| The setting `store` is not set       | `No store folder is set.` and the option to set, or the sessions of STEER-IT       |
 | The setting `store` is not usable    | `The handily-board option store in /config is not usable:` and the reason          |
 | The first read has not answered      | `Reading the store…`                                                               |
 | The folder is missing                | `The store folder is missing:`, the folder and `retry in 15s`                      |
