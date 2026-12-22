@@ -996,16 +996,18 @@ That task names a push, so only its own session can take the answer. The button 
   shown, for the [band](#the-task-band). It shows up to 20 tasks of each session and 160 in all,
   and counts the rest.
 - A task that closes while you see it loses `◆` at the next read. Its row keeps its place, shows no
-  button, frees its digit key and says how the task ended:
+  button and says how the task ended. Its digit key goes to another task, but the row of a task that
+  you pressed, or of a session that ended, keeps the key while it is shown:
 
-  | Sign           | Meaning                                       |
-  | -------------- | --------------------------------------------- |
-  | `✓ done`       | You or Claude did it.                         |
-  | `✓ answered`   | You answered or decided it.                   |
-  | `✓ not needed` | Claude closed it as no longer needed.         |
-  | `✓ closed`     | It is closed. Its session has an older board. |
-  | `■ rejected`   | You rejected it.                              |
-  | `○ closed`     | Its session ended with the task open.         |
+  | Sign           | Meaning                                            |
+  | -------------- | -------------------------------------------------- |
+  | `✓ done`       | You or Claude did it.                              |
+  | `✓ answered`   | You answered or decided it.                        |
+  | `✓ not needed` | Claude closed it as no longer needed.              |
+  | `✓ closed`     | It is closed. Its session has an older board.      |
+  | `■ rejected`   | You rejected it.                                   |
+  | `○ closed`     | Its session ended with the task open.              |
+  | `■ not sent`   | Your answer did not arrive, and its session ended. |
 
 - The answer field of a closed task stays, so a text that you type does not go to another task. When
   you send it, a toast says `the task is closed`.
