@@ -23,7 +23,7 @@ import {
 const SURFACES = ['terminal', 'desktop'] as const
 type Surface = (typeof SURFACES)[number]
 
-const STEERLY_ID = 'b0000000-0000-4000-8000-000000000002'
+const TRACKER_ID = 'b0000000-0000-4000-8000-000000000002'
 const ENDED_ID = 'b0000000-0000-4000-8000-000000000003'
 const MINUTE = 60_000
 const ROW_KEY = 'band-elsewhere'
@@ -117,9 +117,9 @@ function seedTwo(seen: World): void {
   const now = seen.clock.now()
   putBoard(
     seen,
-    STEERLY_ID,
-    boardFile(STEERLY_ID, 'steerly', now, [
-      { title: 'Release steerly 0.2.0?', askedAt: now - 6 * MINUTE },
+    TRACKER_ID,
+    boardFile(TRACKER_ID, 'tracker', now, [
+      { title: 'Release tracker 0.2.0?', askedAt: now - 6 * MINUTE },
     ]),
   )
   seen.needs = laneWaits(now, now - 2 * MINUTE)
@@ -136,14 +136,14 @@ for (const surface of SURFACES) {
         seedTwo(seen)
         const wide = await bandLines($, seen, surface, 75)
         expect(wide.lines).toEqual([
-          '◆ session steerly asks: Release steerly 0.2.0? · +1 more          [ board ]',
+          '◆ session tracker asks: Release tracker 0.2.0? · +1 more          [ board ]',
         ])
         const narrow = await bandLines($, seen, surface, 40)
-        expect(narrow.lines).toEqual(['◆ session steerly asks · +1    [ board ]'])
+        expect(narrow.lines).toEqual(['◆ session tracker asks · +1    [ board ]'])
         const narrower = await bandLines($, seen, surface, 34)
-        expect(narrower.lines).toEqual(['◆ session steerly asks   [ board ]'])
+        expect(narrower.lines).toEqual(['◆ session tracker asks   [ board ]'])
         const least = await bandLines($, seen, surface, 32)
-        expect(least.lines).toEqual(['◆ session steerly asks [ board ]'])
+        expect(least.lines).toEqual(['◆ session tracker asks [ board ]'])
         const count = await bandLines($, seen, surface, 31)
         expect(count.lines).toEqual(['◆ 2 in other sessions [ board ]'])
       },
@@ -166,8 +166,8 @@ for (const surface of SURFACES) {
         await ui.press({ key: BUTTON_KEY })
         expect(seen.opens[0]).toEqual({ id: PANE, title: 'this session', focus: true })
         await ui.unmount()
-        expect(seen.files.get(`${TEST_BOARDS_DIR}/${STEERLY_ID}.json`)).toContain(
-          'Release steerly 0.2.0?',
+        expect(seen.files.get(`${TEST_BOARDS_DIR}/${TRACKER_ID}.json`)).toContain(
+          'Release tracker 0.2.0?',
         )
       },
     )
@@ -182,7 +182,7 @@ for (const surface of SURFACES) {
         seedTwo(seen)
         const { lines } = await bandLines($, seen, surface)
         expect(lines[0]).toMatch(
-          /^◆ session steerly asks: Release steerly 0\.2\.0\? · \+1 more +\[ board \]$/u,
+          /^◆ session tracker asks: Release tracker 0\.2\.0\? · \+1 more +\[ board \]$/u,
         )
         expect(lines[1]).toMatch(/^○ 1 Read the design .*\[ board \]$/u)
       },
@@ -208,7 +208,7 @@ for (const surface of SURFACES) {
         seedTwo(seen)
         expect((await bandLines($, seen, surface)).hasRow).toBe(true)
         const now = seen.clock.now()
-        putBoard(seen, STEERLY_ID, boardFile(STEERLY_ID, 'steerly', now, []))
+        putBoard(seen, TRACKER_ID, boardFile(TRACKER_ID, 'tracker', now, []))
         seen.needs = JSON.stringify({ version: 1, sessions: [], notes: [], problems: [] })
         await seen.clock.advance(20_000)
         expect((await bandLines($, seen, surface)).hasRow).toBe(false)
@@ -222,9 +222,9 @@ for (const surface of SURFACES) {
         const seen = ownSession(on)
         await start($)
         const now = seen.clock.now()
-        const task = [{ title: 'Release steerly 0.2.0?', askedAt: now - MINUTE }]
+        const task = [{ title: 'Release tracker 0.2.0?', askedAt: now - MINUTE }]
         putBoard(seen, ENDED_ID, boardFile(ENDED_ID, 'gone', now, task, now))
-        putBoard(seen, STEERLY_ID, boardFile(STEERLY_ID, 'steerly', now - 10 * MINUTE, task))
+        putBoard(seen, TRACKER_ID, boardFile(TRACKER_ID, 'tracker', now - 10 * MINUTE, task))
         expect((await bandLines($, seen, surface)).hasRow).toBe(false)
       },
     )
@@ -254,9 +254,9 @@ for (const surface of SURFACES) {
         const now = seen.clock.now()
         putBoard(
           seen,
-          STEERLY_ID,
-          boardFile(STEERLY_ID, 'steerly', now, [
-            { title: 'Release steerly 0.2.0?', askedAt: now },
+          TRACKER_ID,
+          boardFile(TRACKER_ID, 'tracker', now, [
+            { title: 'Release tracker 0.2.0?', askedAt: now },
           ]),
         )
         await seen.clock.advance(20_000)

@@ -1649,20 +1649,20 @@ Inbox (handily-fwkt.8.28), the poll of `claude agents --json`, the per-session p
   desktop surface does not read the store, because `$.fs` on the desktop app is not measured.
 - **Escaping.** Every text from a file goes through `escaped`.
 
-#### Sessions that wait for you, from steerly (handily-97qahr)
+#### Sessions that wait for you, from STEER-IT (handily-97qahr)
 
 Order of the Orchestrator on 2026-12-04. The this machine tab also shows the sessions that
-`steerly needs --json` reports. steerly is optional, and no second view was added.
+`steer-it needs --json` reports. STEER-IT is optional, and no second view was added.
 
-- **The run.** `hooks/steerly.ts` runs `steerly` from `PATH` with the home folder as the working
+- **The run.** `hooks/steerly.ts` runs `steer-it` from `PATH` with the home folder as the working
   directory, in the poll of `hooks/sessions.ts`. No repository file names the command, so it needs
   no approval. It changes nothing, so the rule of no child process for a write stays.
-- **The format.** `version` 1, agreed with the steerly session on 2026-12-04. A session with a wrong
+- **The format.** `version` 1, agreed with the STEER-IT session on 2026-12-04. A session with a wrong
   type is skipped with a debug line. Another version is refused.
 - **The merge.** `withNeeds` matches by session id. `waiting` becomes `needsYou` and wins over every
   state but `dead`. `unknown` becomes the new state `mayWait`. `idle` and `stopped` are left out,
   because they do not wait for an answer.
-- **Failures.** A rejection with `ENOENT` is a missing steerly. Exit code 2 is a steerly with no
+- **Failures.** A rejection with `ENOENT` is a missing STEER-IT. Exit code 2 is a STEER-IT with no
   `--json`. Both were seen live on 2026-12-04 on Claude Code 2.1.336.
 
 #### For you, the goal tree, the usage block and the board file (handily-bx84cu)
@@ -2580,7 +2580,7 @@ presses Enter there. No press approves by itself.
 #### Waiting sessions in the same block (handily-d5pcrw)
 
 Order of the Orchestrator on dev-j6oqo, 2026-12-04. The block also shows each other session that
-steerly reports as `waiting`, and a press opens it.
+STEER-IT reports as `waiting`, and a press opens it.
 
 - **No answer.** The board never answers a permission prompt and sends no key to another session. It
   starts a program only on a press.
@@ -2604,7 +2604,7 @@ steerly reports as `waiting`, and a press opens it.
   A tab with another session id never matches.
 - **Fallback.** Herdr 0.9.5 has no command-line option that opens a pane with a command. So
   `hooks/waiting.ts` creates a tab with the session name in the variable `HANDILY_ATTACH` and runs
-  one fixed line there. The name is never part of shell text. A name that steerly refuses gets no
+  one fixed line there. The name is never part of shell text. A name that STEER-IT refuses gets no
   button.
 - **No Herdr.** With no `HERDR_PANE_ID`, or after a failed call, the press copies the command.
 - **Read.** Claude Code aborts a process that starts during a drawing. Measured on 2.1.336. So the
@@ -2613,10 +2613,10 @@ steerly reports as `waiting`, and a press opens it.
 #### Other sessions in the Agents part (handily-o49th6)
 
 Asked by the owner on 2026-12-04. The board lists the running sessions of `claude agents --json`, and
-the Codex and Copilot sessions of steerly. Each board adds `doing`, the title of its task in progress,
+the Codex and Copilot sessions of STEER-IT. Each board adds `doing`, the title of its task in progress,
 to its board file, so the other boards can show it. The rows have no digit key, so the keys `6` to `9`
 stay with the sessions and tasks that wait for the person. `kind` of `claude agents --json` also tells
-which waiting sessions `steerly attach` can open. Only those get a button.
+which waiting sessions `steer-it attach` can open. Only those get a button.
 
 #### The task history (handily-h4zh9h, proposed 2026-11-30)
 

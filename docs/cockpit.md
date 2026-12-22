@@ -150,8 +150,8 @@ required. A missing source shows one dim line that names it (mock 3.18).
 | A failure that passed again | a later call of the same kind in the same session with no error | new |
 | A failure that a session reported itself | the store session file `last` and `last_ok` (`orch state set --last`; `hooks/store.ts`). `last_ok: false` gives a row `last failed` with the text | built source, new row |
 | Red CI that no session watched | no source today (open question 3) | none |
-| A session needs you | `claude agents --json` `status` `waiting` or `state` `blocked`, but not `status` `idle` with no `waitingFor` (`hooks/running.ts`); `steerly needs --json` `waiting` (`hooks/steerly.ts`); store `state` `needs-you` (`hooks/store.ts`); for this session, a `tool.check` `ask` with no `tool_decision` within 3 s (design 4.9) | built |
-| What it waits for | `waitingFor` of `claude agents --json`; `text` of steerly; `waiting_on` of the store | built |
+| A session needs you | `claude agents --json` `status` `waiting` or `state` `blocked`, but not `status` `idle` with no `waitingFor` (`hooks/running.ts`); `steer-it needs --json` `waiting` (`hooks/steerly.ts`); store `state` `needs-you` (`hooks/store.ts`); for this session, a `tool.check` `ask` with no `tool_decision` within 3 s (design 4.9) | built |
+| What it waits for | `waitingFor` of `claude agents --json`; `text` of STEER-IT; `waiting_on` of the store | built |
 | A session is dead | store `pid` and `pid_start` against `/proc/<pid>/stat` (`hooks/liveness.ts`); only on Linux and only with the setting `store` | built |
 | Open a blocked session | `claude attach` (`hooks/attach.ts`), a Herdr tab or a copied command (`hooks/waiting.ts`) | built |
 
@@ -171,27 +171,27 @@ required. A missing source shows one dim line that names it (mock 3.18).
 The cockpit joins its sources by session id. The sources are:
 
 - `claude agents --json` (`hooks/running.ts`);
-- `steerly needs --json` (`hooks/steerly.ts`);
+- `steer-it needs --json` (`hooks/steerly.ts`);
 - the store session files (`hooks/store.ts`);
 - the shared board files (`hooks/shared.ts`).
 
-A source that gives no id adds its own row, as steerly does today for Codex and Copilot (`newRow`).
+A source that gives no id adds its own row, as STEER-IT does today for Codex and Copilot (`newRow`).
 
 | Field | Precedence, first that has it | Tag |
 | --- | --- | --- |
-| name | store `name`, shared board `name` (session title or folder), `claude agents` `name`, steerly `name`, the first 8 characters of the id | built sources, new join |
+| name | store `name`, shared board `name` (session title or folder), `claude agents` `name`, STEER-IT `name`, the first 8 characters of the id | built sources, new join |
 | item | store `item`; else the first record id in the store `now` (handily-1smtn2) | built |
 | now text | store `now`; else the shared board `doing` (the task in progress) | built |
 | state | the state map below | built sources, new map |
-| age | store `state_at`; steerly `since`; else the shared board `updated_at` | built |
-| waits for | `claude agents` `waitingFor`, steerly `text`, store `waiting_on`; for `waiting`, the new key `waits_on` | built, plus new key |
+| age | store `state_at`; STEER-IT `since`; else the shared board `updated_at` | built |
+| waits for | `claude agents` `waitingFor`, STEER-IT `text`, store `waiting_on`; for `waiting`, the new key `waits_on` | built, plus new key |
 | last result | store `last`, `last_at` and `last_ok` | built |
 | this session | own memory, with the badge `this` | built |
 
 The state map. The cockpit word wins in this order: `dead`, `needs you`, `unsure`, `waiting`,
 `working`, `may wait`, `quiet`, `idle`, `stale`.
 
-| Cockpit word | Store (`hooks/store.ts`) | `claude agents --json` | steerly | orch status (not read in v1) | Shared board file |
+| Cockpit word | Store (`hooks/store.ts`) | `claude agents --json` | STEER-IT | orch status (not read in v1) | Shared board file |
 | --- | --- | --- | --- | --- | --- |
 | `dead` ■ | pid gone | - | - | `dead` | - |
 | `needs you` ◆ | `state` `needs-you` | `status` `waiting`, or `state` `blocked` and not idle without `waitingFor` | `waiting` | `needs-you` | - |
@@ -227,14 +227,14 @@ The shared file carries the readings of the sessions that still work.
 ### 2.5 Read rhythm and cost
 
 - **While the cockpit is shown:**
-  - the store, steerly and `claude agents --json` every 15 s (`POLL_INTERVAL_MS`, built). One read
-    starts steerly and `claude agents` together, so the board never joins two reads;
+  - the store, STEER-IT and `claude agents --json` every 15 s (`POLL_INTERVAL_MS`, built). One read
+    starts STEER-IT and `claude agents` together, so the board never joins two reads;
   - the shared board files every 5 s (built);
   - the usage snapshot file every 15 s (new, one `$.fs.read`).
 - **On open,** a read starts at once (`isDue` in `hooks/sessions.ts`, built).
 - **While hidden,** nothing reads (built, measured on 2.1.296).
 - **Child processes:**
-  - `steerly` and `claude agents` each run with a 10 s timeout from the home folder (built).
+  - `steer-it` and `claude agents` each run with a 10 s timeout from the home folder (built).
   - No new child process and no network call are added.
 
 ### 2.6 New keys in the shared board file
@@ -503,7 +503,7 @@ The view does not scroll on the press. Tab or down reaches the new rows.
 │     handily · claude · since 13:53        │  store project, vendor; state age
 │     now: watch CI, then merge the lane    │  store now, else board file doing
 │     ✓ pushed harness/web-ef56 · 14m       │  store last and last_ok
-│     from: board file, store, steerly      │  the sources that list the session
+│     from: board file, store, STEER-IT     │  the sources that list the session
 │     [ open lane-a ]                       │  only a background session
 ╰───────────────────────────────────────────╯
 ```
@@ -684,13 +684,13 @@ after`.
 │ ▶ api       working                    3m │
 │ ▶ docs      working                    1m │
 │ ○ ops this  idle                       8m │
-│ steerly is not installed.                 │  one line for each missing source
+│ No steer-it command. Install STEER-IT.    │  one line for each missing source
 │ No store folder is set, so no item and    │  the store gives item, now, dead
 │ no dead session. Set the option store.    │
 ╰───────────────────────────────────────────╯
 ```
 
-The steerly lines are the built texts of `needsNote` in `hooks/steerly.ts`.
+The STEER-IT lines are the built texts of `needsNote` in `hooks/steerly.ts`.
 
 ### 3.15 A source that lies: two sources disagree
 
@@ -706,7 +706,7 @@ The steerly lines are the built texts of `needsNote` in `hooks/steerly.ts`.
 
 ### 3.16 The summary row on the this session tab (design A)
 
-The `this session` pane already reads steerly, `claude agents --json` and the shared board files
+The `this session` pane already reads STEER-IT, `claude agents --json` and the shared board files
 while it is shown (`drawShared` and `drawRunning` in `hooks/pane.tsx`, built). The summary row uses
 those reads only. It does not read the store, so it never claims that nothing is dead.
 
@@ -821,7 +821,7 @@ For a person who knows today's board:
     `next`, the last result.
   - The asks of the store move from the top of the list into For you.
   - The fold button `[ +58 · … ]` keeps its place and its key.
-  - The setting `store`, the setting `answerWindow` and the steerly lines are unchanged.
+  - The setting `store`, the setting `answerWindow` and the STEER-IT lines are unchanged.
 - **The this session tab.**
   - The blocks `For you in other sessions` and `Other sessions` move to the cockpit.
   - One summary row at the top takes their place: `Machine  ■ 2 failed · ◆ 1 for you  [ m ]`.
@@ -846,9 +846,9 @@ Each question has the recommended answer.
 2. **orch status and orch pace.** Decided by the Orchestrator on 2026-12-10:
    - Version 1 reads neither `orch status` nor `orch pace`. Usage comes from the usage snapshot
      file (2.4).
-   - Nobody asks orch for a JSON form. The session status of orch moves into steerly as
-     `steerly status` (steerly-51ij3).
-   - When `steerly status --json` exists, the board reads it as it reads `steerly needs --json`
+   - Nobody asks orch for a JSON form. The session status of orch moves into STEER-IT as
+     `steer-it status` (steerly-51ij3).
+   - When `steer-it status --json` exists, the board reads it as it reads `steer-it needs --json`
      today: optional, from `PATH`, from the home folder, 10 s timeout, another version refused by
      name.
 3. **A reader for CI that no session watches** (`gh run list --json …`)? Not in version 1. It adds a
@@ -893,7 +893,7 @@ Each question has the recommended answer.
    colours the read age `warning` and names the reason (3.13).
    - Usage with no reading for 30 minutes shows `reading 31m old · no verdict` and the last numbers
      with their time.
-2. **A missing tool.** No steerly, a steerly too old, no `claude` on `PATH`, or no store setting:
+2. **A missing tool.** No STEER-IT, a STEER-IT too old, no `claude` on `PATH`, or no store setting:
    one dim line each, with the built texts (3.14).
    - The rows of the other sources stay.
    - Nothing is required.
@@ -905,7 +905,7 @@ Each question has the recommended answer.
    - A store row that says working while `claude agents --json`, read whole, does not list the id
      twice in a row shows `? unsure` with both words (3.15). It applies to vendor `claude` only.
    - A process that is gone makes a row `dead` whatever its file says.
-   - steerly `waiting` beats a store `working`, as built.
+   - STEER-IT `waiting` beats a store `working`, as built.
    - The cockpit never guesses a third word.
 5. **A forged file.** Every program of this user can write a store or board file. So:
    - every text is escaped (`escaped`);
@@ -927,7 +927,7 @@ Each question has the recommended answer.
 11. **What the cockpit cannot see.**
     - A question that Claude wrote in prose.
     - A CI run that no session watched.
-    - A session of a vendor that steerly hides: such a row shows the tool name only.
+    - A session of a vendor that STEER-IT hides: such a row shows the tool name only.
     - A failure in a session whose board is older than this design.
 12. **Secrets.** Commands pass `maskedCredentials` before they reach the board file. A secret in an
     unknown shape can still land there; the file gets the mode of the umask.

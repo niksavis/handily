@@ -4,7 +4,7 @@ import { isGoneError } from './liveness'
 import { isRecord, type SessionRow, type StoreRow, type StoreSession, type Vendor } from './store'
 
 export const NEEDS_VERSION = 1
-export const NEEDS_ARGV = ['steerly', 'needs', '--json'] as const
+export const NEEDS_ARGV = ['steer-it', 'needs', '--json'] as const
 export const NEEDS_SESSIONS_AT_MOST = 200
 const NEEDS_TIMEOUT_MS = 10_000
 const USAGE_ERROR = 2
@@ -75,18 +75,18 @@ export function parseNeeds(stdout: string, debug: (line: string) => void): Needs
   try {
     value = JSON.parse(stdout)
   } catch {
-    debug('handily-board: the output of steerly is not JSON')
+    debug('handily-board: the output of STEER-IT is not JSON')
     return { kind: 'failed' }
   }
   if (!isRecord(value) || value.version !== NEEDS_VERSION || !Array.isArray(value.sessions)) {
-    debug(`handily-board: the output of steerly is not version ${String(NEEDS_VERSION)}`)
+    debug(`handily-board: the output of STEER-IT is not version ${String(NEEDS_VERSION)}`)
     return { kind: 'failed' }
   }
   const raw: readonly unknown[] = value.sessions.slice(0, NEEDS_SESSIONS_AT_MOST)
   const sessions = raw.flatMap((one) => sessionOf(one) ?? [])
   if (sessions.length < raw.length) {
     debug(
-      `handily-board: ${String(raw.length - sessions.length)} sessions of steerly were not read`,
+      `handily-board: ${String(raw.length - sessions.length)} sessions of STEER-IT were not read`,
     )
   }
   const listed: readonly unknown[] = Array.isArray(value.problems) ? value.problems : []
@@ -100,7 +100,7 @@ export async function readNeeds(host: NeedsHost): Promise<NeedsOutcome> {
     const cwd = (await host.home()) ?? '/'
     result = await host.run(NEEDS_ARGV, { cwd, timeoutMs: NEEDS_TIMEOUT_MS })
   } catch (error) {
-    host.debug(`handily-board: steerly did not run: ${String(error)}`)
+    host.debug(`handily-board: STEER-IT did not run: ${String(error)}`)
     return isGoneError(error) ? { kind: 'missing' } : { kind: 'failed' }
   }
   if (result.exitCode === USAGE_ERROR) return { kind: 'old' }
@@ -187,12 +187,12 @@ export function needsNote(outcome: NeedsOutcome | undefined): string | null {
     case undefined:
       return null
     case 'missing':
-      return 'steerly is not installed.'
+      return 'No steer-it command. Install STEER-IT.'
     case 'old':
-      return 'steerly is too old for this board.'
+      return 'STEER-IT is too old for this board.'
     case 'failed':
-      return 'steerly gave no list of sessions.'
+      return 'STEER-IT gave no list of sessions.'
     case 'read':
-      return outcome.problems.length === 0 ? null : `steerly: ${outcome.problems.join(' ')}`
+      return outcome.problems.length === 0 ? null : `STEER-IT: ${outcome.problems.join(' ')}`
   }
 }
