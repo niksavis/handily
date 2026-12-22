@@ -6,6 +6,24 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.78.1 - 2026-12-22
+
+A closed task of another session shows the done sign.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it. Every open session must update, because an
+older board does not write how a task ended.
+
+### Fixed
+
+- **A closed task of another session shows the done sign, not the waiting sign.** In
+  `For you in other sessions` and in `For you` of the `this machine` tab, every row had the yellow
+  `◆`, also after the task was closed. Now a closed row shows `✓` in green with `done`, `answered`,
+  `not needed` or `closed`, or `■ rejected`, and its buttons are gone. An open task keeps `◆` until
+  you answer it. The head counts both, such as `◆ 1 open · ✓ 1 closed`. A closed row stays until your
+  next prompt, at most 5 minutes after the last close or press. In your own list, an answer that was
+  not sent now has `■`, not `✓`. (handily-9dy800)
+
 ## handily-board 0.78.0 - 2026-12-22
 
 The board calls the command `steer-it` and names STEER-IT.
