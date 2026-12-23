@@ -255,6 +255,7 @@ declare module 'claude-code' {
       plans: StateFamily<BoardPlan>
       planId: string | null
       paneChanges: number
+      draws: number
       trend: BoardTrend
       isTurnRunning: boolean
       ready: { root: string }

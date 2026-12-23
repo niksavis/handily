@@ -196,8 +196,8 @@ function world(on: On): World {
   on('ui.log', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('ui.notify', () => ({ value: { isSent: true as const, channel: 'kitty' as const } }))
-  on('ui.invalidate', (_$, e, next) => {
-    if (e.event === 'ui.render') state.redraws += 1
+  on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+    state.redraws += 1
     return next(e)
   })
   on('tool.check', (_$, e) => ({
@@ -946,6 +946,7 @@ for (const surface of SURFACES) {
         await cardScene($, seen, surface)
         const ui = await mountTab($, surface, 'dock', 41)
         await screen(ui, 41)
+        await seen.clock.advance(0)
         const before = seen.redraws
         await seen.clock.advance(SECOND)
         const ticks = seen.redraws - before
@@ -1920,6 +1921,7 @@ describe(CARDS_CRITERION, () => {
       await cardScene($, seen, 'terminal')
       await screenOn($, 'terminal', 'dock', 41)
       await screenOn($, 'desktop', 'dock', 41)
+      await seen.clock.advance(0)
       const before = seen.redraws
       await seen.clock.advance(SECOND)
       expect(seen.redraws - before).toBe(1)
@@ -1957,6 +1959,7 @@ describe(CARDS_CRITERION, () => {
         if (explore !== undefined) explore.status = 'completed'
         const ui = await mountTab($, surface, 'dock', 41)
         await screen(ui, 41)
+        await seen.clock.advance(0)
         const stopped = seen.redraws
         await seen.clock.advance(3 * SECOND)
         expect(seen.redraws).toBe(stopped)
@@ -1965,6 +1968,7 @@ describe(CARDS_CRITERION, () => {
         await ui.unmount()
         const again = await mountTab($, surface, 'dock', 41)
         await screen(again, 41)
+        await seen.clock.advance(0)
         const running = seen.redraws
         await seen.clock.advance(SECOND)
         expect(seen.redraws - running).toBe(surface === 'terminal' ? 1 : 0)

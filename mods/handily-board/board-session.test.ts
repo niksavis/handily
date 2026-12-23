@@ -1106,8 +1106,8 @@ describe(SESSION_LINE_CRITERION, () => {
     async ($, on) => {
       world(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await start($)
@@ -1565,8 +1565,8 @@ describe(DETAILS_CRITERION, () => {
     async ($, on) => {
       const seen = world(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await start($)
@@ -3087,8 +3087,8 @@ describe('the tokens of an agent step redraw the board only when they change, an
       const seen = world(on)
       const steps = stepWorld(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await stepAgentWorks($, seen, 1)
