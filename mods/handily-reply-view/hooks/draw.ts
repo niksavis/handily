@@ -203,6 +203,7 @@ export type ReplyLayout = {
   marks?: ReplyMarks
   copyMark?: ReplyViewCopyMark | null
   isWhole?: boolean
+  linksAhead?: boolean
   kept?: KeptReply | undefined
 }
 
@@ -2149,9 +2150,10 @@ function isProse(block: Block): boolean {
   return block.kind === 'prose'
 }
 
-function placesOf(blocks: readonly Block[]): ReadonlyMap<Block, ProsePlace> {
+function placesOf(blocks: readonly Block[], linksAhead: boolean): ReadonlyMap<Block, ProsePlace> {
   const definitions = definitionsOf(
     blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
+    linksAhead,
   )
   const places = new Map<Block, ProsePlace>()
   let start = 0
@@ -2516,7 +2518,7 @@ function drawnTree(
     codeFolds: layout.codeFolds ?? new Map(),
     codeBudget: { nodesLeft: CODE_NODES_AT_MOST },
     drawsProse: layout.surface === PROSE_SURFACE,
-    places: placesOf(blocks),
+    places: placesOf(blocks, layout.linksAhead === true),
     actions,
     marks: layout.marks ?? PLAIN_MARKS,
     copyMark: layout.copyMark ?? null,

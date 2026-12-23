@@ -719,12 +719,40 @@ describe('links (handily-36bsx.2)', () => {
   for (const [what, text] of [
     ['a link with a title', 'A [t](https://x.example "title") here.'],
     ['an image', 'An ![i](a.png) here.'],
+    ['a reference link', 'A [r][ref] here.'],
   ] as const) {
     sceneTest(`${what} goes to the engine Markdown`, {}, async (_world, $) => {
       const ui = await mountReply($, text, 'terminal')
       expect(await markdownTexts(ui)).toEqual([text])
       await ui.unmount()
     })
+  }
+})
+
+describe('a link by reference whose definition stands below it', () => {
+  const reply = 'See [the docs][d] and [d].\n\nPlain.\n\n[d]: https://x.example/a'
+  const isLink = [
+    ['https://x.example/a', '^_the docs_^'],
+    ['https://x.example/a', '^_d_^'],
+  ]
+  for (const [streaming, links, first] of [
+    ['held', isLink, '● See the docs (x.example) and d (x.example).'],
+    ['live', isLink, '● See the docs (x.example) and d (x.example).'],
+    ['parts', [], '● See [the docs][d] and [d].'],
+  ] as const) {
+    sceneTest(
+      `when streaming is ${streaming}, it draws ${links.length === 0 ? 'as written' : 'as a link'} and the definition shows`,
+      { options: { streaming } },
+      async (_world, $) => {
+        const ui = await mountReply($, reply, 'terminal')
+        const found = nodesOf(await ui.drawn()).filter((node) => node.type === 'Link')
+        expect(found.map((node) => [node.props?.href, inline(node)])).toEqual(links)
+        const shape = await shapeOf(ui)
+        expect(shape[0]).toBe(first)
+        expect(shape.at(-1)).toBe('  [d]: https://x.example/a')
+        await ui.unmount()
+      },
+    )
   }
 })
 
