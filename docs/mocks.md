@@ -1078,8 +1078,10 @@ the task does not have, in the order `done`, `start`, `open`. `done` marks the t
 `/board open` do. The task moves to its new status group at once, and the toast names the new
 status and the quoted title (8.6a).
 
-Every task row has `[ rm ]` at its end (handily-9uj3n.3), so one press removes a task of any
-status. The opened row keeps `[ up ] [ down ]` for a task that is not in progress. After `up`
+Since handily-evtoev the default board shows `[ rm ]` only in the opened row, after `[ copy ]`, and
+has no add field. The mocks in this file show the board with the setting `taskButtons` set to
+`row`. There every task row has `[ rm ]` at its end (handily-9uj3n.3), so one press removes a task
+of any status. The opened row keeps `[ up ] [ down ]` for a task that is not in progress. After `up`
 or `down` the mod asks Claude Code to move the keyboard focus onto the same button of the moved
 task, so the next Enter moves the same task again. This is tested through the requested key
 only, not live.

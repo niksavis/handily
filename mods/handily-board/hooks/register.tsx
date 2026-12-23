@@ -84,6 +84,7 @@ import {
 } from './history'
 import {
   EMPTY_ACTIVITY,
+  isRunTimeOld,
   elapsedText,
   isNoteDue,
   isResultNoteDue,
@@ -110,6 +111,7 @@ import {
   agentView,
   heard,
   labelledAgents,
+  hasRunningAgent,
   noteAgentList,
   noteAsk,
   noteEndsSeen,
@@ -172,7 +174,14 @@ import {
 import { sessionBlockText } from './session'
 import { SESSION_DETAILS, detailsText } from './details'
 import { drawnOrGone, isPaneShown } from './draws'
-import { drawnWithBoard, redrawBoard } from './redraw'
+import {
+  boardDrawnAt,
+  drawnWithBoard,
+  isTimeDue,
+  noteBoardDrawn,
+  redrawBoard,
+  redrawOnTick,
+} from './redraw'
 import { statsText } from './stats'
 import {
   type ListEdit,
@@ -325,6 +334,7 @@ import {
   isPlaceTaken,
   newPlaces,
 } from './moved'
+import { taskButtonsSetting } from './task-buttons'
 import { assignQuestions, questionPlace, questionTasks, questionText } from './question'
 import { answerHere, focusHerdrTab, readPlaces, terminalOf } from './attach'
 import { type FillBox, type Jump, jumpTo, takeFill } from './jump'
@@ -1239,6 +1249,10 @@ function keepClosedShared($: EngineInterface, boards: readonly SharedBoard[], no
   keepClosed($, machineHeld, [...own, ...sharedView.boards], [...own, ...boards], now)
 }
 
+function withoutBeat(boards: readonly SharedBoard[]): string {
+  return JSON.stringify(boards.map((board) => ({ ...board, updatedAt: 0 })))
+}
+
 async function refreshShared($: EngineInterface, now: number): Promise<void> {
   const { at, isReading } = sharedView
   if (isReading || (at !== undefined && now - at < SHARED_READ_EVERY_MS)) return
@@ -1247,13 +1261,12 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   try {
     const { boards, isCapped } = await readShared(sharedReadHost($), await $.session.id(), now)
     const isChanged =
-      isCapped !== sharedView.isCapped ||
-      JSON.stringify(boards) !== JSON.stringify(sharedView.boards)
+      isCapped !== sharedView.isCapped || withoutBeat(boards) !== withoutBeat(sharedView.boards)
     if (isChanged) keepClosedShared($, boards, now)
     sharedView.boards = boards
     sharedView.readAt = now
     sharedView.isCapped = isCapped
-    if (isChanged) redrawBoard($)
+    if (isChanged) redrawOnTick($, now)
   } catch (error) {
     $.ui.log(`handily-board: the shared tasks were not read: ${String(error)}`, { to: 'debug' })
   } finally {
@@ -2017,6 +2030,27 @@ type Redraw = {
   clockTicks: number
   clockSurfaces: Map<RenderSurface, number>
   backgroundTimer: Timer | undefined
+  isTurnRunning: () => boolean
+}
+
+async function isRedrawDue($: EngineInterface, redraw: Redraw, now: number): Promise<boolean> {
+  if (redraw.isTurnRunning() || isTimeDue(now)) return true
+  const { value: activity = EMPTY_ACTIVITY } = await $.state.get(ACTIVITY)
+  if (isRunTimeOld(activity, boardDrawnAt(), now)) return true
+  return hasRunningAgent((await $.state.get(AGENTS)).value ?? [])
+}
+
+async function redrawWhenDue($: EngineInterface, redraw: Redraw): Promise<boolean> {
+  const now = await $.clock.now()
+  if (!(await isRedrawDue($, redraw, now))) return false
+  redrawOnTick($, now)
+  return true
+}
+
+function tickRedraw($: EngineInterface, redraw: Redraw): void {
+  redrawWhenDue($, redraw).catch((error: unknown) => {
+    $.ui.log(`handily-board: the redraw failed: ${String(error)}`, { to: 'debug' })
+  })
 }
 
 function keepBandTime($: EngineInterface, redraw: Redraw, isTimed: boolean): void {
@@ -2027,7 +2061,7 @@ function keepBandTime($: EngineInterface, redraw: Redraw, isTimed: boolean): voi
   }
   redraw.bandTimer ??= $.clock.every(REDRAW_INTERVAL_MS, () => {
     redraw.strip.isTickDue = true
-    redrawBoard($)
+    tickRedraw($, redraw)
   })
 }
 
@@ -2124,8 +2158,17 @@ async function redrawShownPane($: EngineInterface, redraw: Redraw): Promise<void
     if (redraw.bandSawTab === true) redrawBoard($)
     return
   }
-  await noteAgentList(agentHostOf($))
-  redrawBoard($)
+  const now = await $.clock.now()
+  const isDue =
+    panes.some((pane) => pane.isShown && pane.id !== TASKS_PANE.id) ||
+    (await isRedrawDue($, redraw, now))
+  await noteAgentList(agentHostOf($), isDue)
+  if (isDue) {
+    redrawOnTick($, now)
+    return
+  }
+  readWaitingWhenDue($, now)
+  await refreshShared($, now)
 }
 
 function startRedraw($: EngineInterface, redraw: Redraw, attention: AttentionKeep): void {
@@ -3596,7 +3639,7 @@ function keepBackgroundTick($: EngineInterface, redraw: Redraw, attention: Atten
     return
   }
   redraw.backgroundTimer ??= $.clock.every(BACKGROUND_TICK_MS, () => {
-    redrawBoard($)
+    tickRedraw($, redraw)
     void refreshStatus($, attention)
   })
 }
@@ -3626,6 +3669,7 @@ export const register: Register = (on, options) => {
   const mode = boardMode(options)
   const band = bandSetting(options)
   const questions = questionPlace(options)
+  const taskButtons = taskButtonsSetting(options)
   const front = { prompts: 0, isTyped: false }
   const redraw: Redraw = {
     timer: undefined,
@@ -3637,6 +3681,7 @@ export const register: Register = (on, options) => {
     clockTicks: 0,
     clockSurfaces: new Map(),
     backgroundTimer: undefined,
+    isTurnRunning: () => vitals.current.isTurnRunning,
   }
   const machine = newMachine(SESSIONS_PANE.id)
   const storeOptions = { store: options.store, answerWindow: options.answerWindow }
@@ -4381,6 +4426,7 @@ export const register: Register = (on, options) => {
     const isWaitingNow = isWaiting(waitingNow)
     const view = bandView(await readList(host), plan, activity, now, agents.length, isWaitingNow)
     if (view === undefined && elsewhere === undefined) return yieldBand()
+    noteBoardDrawn(now)
     const beneath = await next(e)
     if (!isEngineDrawing(beneath)) {
       stopBand()
@@ -4532,7 +4578,8 @@ export const register: Register = (on, options) => {
       log,
       background,
     }
-    const work = await workOf($, keeps, e.props.view.agentId)
+    const work = { ...(await workOf($, keeps, e.props.view.agentId)), taskButtons }
+    noteBoardDrawn(work.now)
     noteShownFailures($, failures, work.agents)
     clearStatus($, attention)
     startRedraw($, redraw, attention)

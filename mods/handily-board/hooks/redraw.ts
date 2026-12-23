@@ -51,6 +51,37 @@ async function countDraws($: EngineInterface): Promise<void> {
   if (asked.count !== count) redrawBoard($)
 }
 
+const TIME_STEP_MS = 60_000
+const TICK_DRAWN_WITHIN_MS = 250
+const TICK_EARLY_MS = 1_000
+
+const shown: { tickAt: number | undefined; changedAt: number; drawnAt: number } = {
+  tickAt: undefined,
+  changedAt: 0,
+  drawnAt: 0,
+}
+
+export function noteBoardDrawn(now: number): void {
+  const { tickAt } = shown
+  const isTick = tickAt !== undefined && now >= tickAt && now - tickAt < TICK_DRAWN_WITHIN_MS
+  if (!isTick) shown.changedAt = now
+  shown.drawnAt = now
+}
+
+export function isTimeDue(now: number): boolean {
+  const isFresh = now - shown.changedAt < TIME_STEP_MS
+  return isFresh || now - shown.drawnAt >= TIME_STEP_MS - TICK_EARLY_MS
+}
+
+export function boardDrawnAt(): number {
+  return shown.drawnAt
+}
+
+export function redrawOnTick($: EngineInterface, now: number): void {
+  shown.tickAt = now
+  redrawBoard($)
+}
+
 export function redrawBoard($: EngineInterface): void {
   asked.count += 1
   if (!asked.isRunning) void countDraws($)

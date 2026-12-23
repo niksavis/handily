@@ -579,7 +579,9 @@ export async function toldAtNextPrompt($: Engine): Promise<string[]> {
   return (entered.context ?? []).filter((text) => text.startsWith(CHANGED))
 }
 
-export const withWorkitems = { plugins: [fakeWorkitems] }
+export const ROW_BUTTONS = { taskButtons: 'row' } as const
+export const withDefaults = { plugins: [fakeWorkitems] }
+export const withWorkitems = { ...withDefaults, options: ROW_BUTTONS }
 
 export function composeFor(tools: readonly string[]): PromptComposeInput {
   return {
@@ -819,7 +821,7 @@ const seeToolIds: Plugin = {
   },
 }
 
-export const withToolIds = { plugins: [fakeWorkitems, seeToolIds] }
+export const withToolIds = { plugins: [fakeWorkitems, seeToolIds], options: ROW_BUTTONS }
 
 export function engineRows(on: On): void {
   on('ui.render', () => ENGINE_ROW)

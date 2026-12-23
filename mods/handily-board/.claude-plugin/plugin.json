@@ -36,6 +36,13 @@
       "options": ["board", "dialog"],
       "default": "board"
     },
+    "taskButtons": {
+      "type": "string",
+      "title": "Task buttons",
+      "description": "opened: a task shows its remove button when you open its row, and you add a task in the chat or with /board add. row: each task row has a remove button, and the board has a field to add a task.",
+      "options": ["opened", "row"],
+      "default": "opened"
+    },
     "store": {
       "type": "string",
       "title": "Session store",

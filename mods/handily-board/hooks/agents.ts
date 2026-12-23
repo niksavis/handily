@@ -648,10 +648,23 @@ export async function noteEndsSeen(
   await host.change((current) => withEndsSeen(current, withList(current, listed, now), seen, only))
 }
 
-export async function noteAgentList(host: AgentHost): Promise<void> {
+function withoutSeenAt(agents: Agents): string {
+  return JSON.stringify(agents.map((agent) => ({ ...agent, seenAt: 0 })))
+}
+
+export async function noteAgentList(host: AgentHost, isAlways: boolean): Promise<void> {
   const listed = await host.listed()
   const now = await host.now()
+  const stored = await host.stored()
+  if (stored.length === 0 && listed.length === 0) return
+  if (!isAlways && withoutSeenAt(withList(stored, listed, now)) === withoutSeenAt(stored)) return
   await host.change((agents) => withList(agents, listed, now))
+}
+
+export function hasRunningAgent(agents: Agents): boolean {
+  return agents.some(
+    (agent) => agent.endedAt === null && (agent.isListed || agent.running.length > 0),
+  )
 }
 
 export function withAgentPlan(

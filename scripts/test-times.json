@@ -8,6 +8,7 @@
   "handily-board/board-waits.test.ts": 31291,
   "handily-board/board.test.ts": 54825,
   "handily-board/cache.test.ts": 2095,
+  "handily-board/calm-board.test.ts": 2710,
   "handily-board/colour.test.ts": 7894,
   "handily-board/decisions.test.ts": 12,
   "handily-board/failures.test.ts": 4,

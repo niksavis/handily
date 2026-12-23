@@ -1590,6 +1590,8 @@ for (const surface of SURFACES) {
         )
         expect(await order($)).toBe('8 1 6 7 2 3 4 5')
         const ui = await mountTab($, surface, PANE, 'dock', 41)
+        expect(await taskRowOrder(ui)).toBe('8 1 6 7 2')
+        await ui.press({ key: 'more-open' })
         expect(await taskRowOrder(ui)).toBe('8 1 6 7 2 3 4 5')
         await ui.unmount()
         expect((await $.tool.call({ tool: TOOL_ADD, titles: ['Nine'], before: 99 })).deny).toBe(

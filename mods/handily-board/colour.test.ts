@@ -57,7 +57,7 @@ const fakeWorkitems: Plugin = {
   },
 }
 
-const withWorkitems = { plugins: [fakeWorkitems] }
+const withWorkitems = { plugins: [fakeWorkitems], options: { taskButtons: 'row' } }
 
 type Flight = { release: () => void; arrived: Promise<void> }
 

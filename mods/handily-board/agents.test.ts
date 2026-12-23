@@ -58,7 +58,7 @@ const fakeWorkitems: Plugin = {
   },
 }
 
-const withWorkitems = { plugins: [fakeWorkitems] }
+const withWorkitems = { plugins: [fakeWorkitems], options: { taskButtons: 'row' } }
 
 type Flight = { arrived: (count: number) => Promise<void>; release: () => void }
 
@@ -1371,7 +1371,7 @@ const ORIGIN_CRITERION =
 describe(ORIGIN_CRITERION, () => {
   test(
     'the AskUserQuestion of $.ui.ask and a Read that a plugin raises inside a subagent call neither count nor show on the agent row',
-    { plugins: [fakeWorkitems, askingPlugin] },
+    { ...withWorkitems, plugins: [fakeWorkitems, askingPlugin] },
     async ($, on) => {
       const seen = world(on)
       await start($)
