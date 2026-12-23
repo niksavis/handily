@@ -2503,9 +2503,10 @@ starts and after a change of it or of the theme in `/config`.
 - Each end of the session, `/clear` and a resume included, clears the agent rows.
 - The board draws again at each change and at each tool call. While a turn or an agent runs, and
   for one minute after the last change, it also draws every 10 seconds. After that, it draws when
-  the shown time of a task in progress changes, and at least about once a minute. So a session at
-  rest draws about once a minute and not 6 times. The `this machine` tab draws every 10 seconds
-  as before. The board still reads the other sessions every 10 seconds (handily-evtoev).
+  the shown time of a task in progress changes, every 10 seconds while a question of another
+  session is younger than one minute, and at least about once a minute. So a session at rest draws
+  about once a minute and not 6 times. The `this machine` tab draws every 10 seconds as before.
+  The board still reads the other sessions every 10 seconds (handily-evtoev).
 
 ## Develop
 

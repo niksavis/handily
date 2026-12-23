@@ -713,7 +713,7 @@ function drawTasks(
             ? `show first ${String(OPEN_TASKS_SHOWN)}`
             : `+${String(open.rest)} more`,
           onPress: () => {
-            layout.toggle(OPEN_GROUP)
+            layout.toggle(OPEN_GROUP, 'more-open')
           },
         })
       : null,

@@ -73,6 +73,10 @@ export function isTimeDue(now: number): boolean {
   return isFresh || now - shown.drawnAt >= TIME_STEP_MS - TICK_EARLY_MS
 }
 
+export function isAgeInSeconds(starts: readonly (number | null)[]): boolean {
+  return starts.some((start) => start !== null && shown.drawnAt - start < TIME_STEP_MS)
+}
+
 export function boardDrawnAt(): number {
   return shown.drawnAt
 }

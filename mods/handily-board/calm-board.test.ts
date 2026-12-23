@@ -6,17 +6,22 @@ import {
   mainTurnEnds,
   mainTurnStarts,
   mountTasks,
+  OWN_SESSION_ID,
   PLUGIN,
   ROW_BUTTONS,
   screen,
   startOn,
   SURFACES,
+  TEST_BOARDS_DIR,
   TOOL_ADD,
   TOOL_UPDATE,
   withDefaults,
   world,
+  type World,
 } from './fixtures/board-kit'
 
+const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
+const FOCUS_ASKED = 'handily-board: the focus did not move to more-open'
 const TICK = 10_000
 const WIDTHS = [30, 44, 80]
 const PRESS_POINTS_AT_MOST = 10
@@ -28,6 +33,22 @@ async function addTasks($: Engine, count: number): Promise<void> {
   for (let from = 0; from < count; from += 20) {
     await $.tool.call({ tool: TOOL_ADD, titles: titles.slice(from, from + 20) })
   }
+}
+
+function putQuestion(seen: World, askedAt: number): void {
+  const question = { id: 3, kind: 'decide', title: 'Which day?', options: ['Monday', 'Friday'] }
+  seen.files.set(
+    `${TEST_BOARDS_DIR}/${OTHER_ID}.json`,
+    JSON.stringify({
+      format: 'handily.board',
+      writer: 'handily-board',
+      v: 1,
+      session: OTHER_ID,
+      name: 'dev',
+      updated_at: seen.clock.now(),
+      for_person: [{ ...question, asked_at: askedAt }],
+    }),
+  )
 }
 
 async function rowsShown(ui: Shown): Promise<string[]> {
@@ -133,6 +154,8 @@ for (const surface of SURFACES) {
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5'])
         expect((await ui.find({ key: 'more-open' }))?.text).toBe('+4 more')
         await ui.press({ key: 'more-open' })
+        await seen.clock.settle()
+        expect(seen.logs.filter((line) => line.startsWith(FOCUS_ASKED))).toHaveLength(1)
         await seen.clock.advance(6 * TICK)
         await $.tool.call({ tool: TOOL_ADD, title: 'Step 10' })
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
@@ -212,6 +235,29 @@ for (const surface of SURFACES) {
         for (let tick = 0; tick < 5; tick += 1) await seen.clock.advance(TICK)
         expect(drawings.count - working >= 5).toBe(true)
         await mainTurnEnds($, 'turn-1')
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the age of a new question of another session moves in its first minute, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        on('session.id', () => ({ value: OWN_SESSION_ID }))
+        const seen = world(on)
+        engineRows(on)
+        await startOn($, surface)
+        expect(await board($, '')).toBe('Board opened: this session.')
+        const ui = await mountTasks($, surface, 'dock', 60)
+        await seen.clock.advance(12 * TICK)
+        const askedAt = seen.clock.now()
+        for (let tick = 0; tick < 5; tick += 1) {
+          putQuestion(seen, askedAt)
+          await seen.clock.advance(TICK)
+        }
+        const text = (await screen(ui, 60)).join('\n')
+        const age = Number(/decide +(\d+)s/u.exec(text)?.[1])
+        expect(age >= 30, text).toBe(true)
         await ui.unmount()
       },
     )

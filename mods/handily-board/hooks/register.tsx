@@ -177,6 +177,7 @@ import { drawnOrGone, isPaneShown } from './draws'
 import {
   boardDrawnAt,
   drawnWithBoard,
+  isAgeInSeconds,
   isTimeDue,
   noteBoardDrawn,
   redrawBoard,
@@ -2033,8 +2034,15 @@ type Redraw = {
   isTurnRunning: () => boolean
 }
 
+function waitStarts(): readonly (number | null)[] {
+  return [
+    ...sharedView.boards.flatMap(({ tasks }) => tasks.map(({ askedAt }) => askedAt)),
+    ...waitingOf(sharedView.waits.read).sessions.map(({ since }) => since),
+  ]
+}
+
 async function isRedrawDue($: EngineInterface, redraw: Redraw, now: number): Promise<boolean> {
-  if (redraw.isTurnRunning() || isTimeDue(now)) return true
+  if (redraw.isTurnRunning() || isTimeDue(now) || isAgeInSeconds(waitStarts())) return true
   const { value: activity = EMPTY_ACTIVITY } = await $.state.get(ACTIVITY)
   if (isRunTimeOld(activity, boardDrawnAt(), now)) return true
   return hasRunningAgent((await $.state.get(AGENTS)).value ?? [])
