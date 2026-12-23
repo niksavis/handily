@@ -1055,9 +1055,9 @@ Defer to quiet-items:
   `task_update` text. That is about 97 tokens, assumed at 4 characters for each token.
 - The default board has no button in a task row and no add field, because each row cost one more
   press function and nobody used them (2026-12-23, handily-evtoev). `[ rm ]` is in the opened row,
-  and `taskButtons` set to `row` brings both back. More than six open tasks fold to five and `+N
-  more`. With 100 tasks and four questions the board had 150 press functions, and now has 20
-  (measured). At rest it draws about once a minute and not 6 times.
+  and `taskButtons` set to `row` brings both back. More than six open tasks fold to five and one
+  button with the rest. With 100 tasks and four questions the board had 150 press functions, and
+  now has 20 (measured). At rest it draws about once a minute and not 6 times.
 - Every task row had `[ rm ]` at first, and `/board mv` places a task before another task or at an
   end of the list (handily-9uj3n.3). `/board mv` and `task_move` share `moveTask`, which now also
   takes the end of the list. Claude Code keeps the focus ring at the same index when a pane draws
