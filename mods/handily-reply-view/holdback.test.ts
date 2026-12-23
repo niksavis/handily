@@ -355,6 +355,20 @@ describe('a streaming reply is held back', () => {
       expect(await spinnerMessage($, world)).toBeNull()
     },
   )
+
+  test('in the parts setting each chunk reaches the transcript in order when the stream beneath stops', async ($, on) => {
+    const world = await started($, on)
+    const chunks = ['One.\n\n', '| a |\n|---|\n', '| 1 |\n\nTwo **half', ' and a ```']
+    world.chunks = [...chunks.map((chunk) => text(chunk)), 'throw']
+    const out: TurnStepChunk[] = []
+    await expect(
+      (async () => {
+        for await (const chunk of $.turn.step(STEP)) out.push(chunk)
+      })(),
+    ).rejects.toThrow()
+    expect(texts(out)).toEqual(chunks)
+    expect(await spinnerMessage($, world)).toBeNull()
+  })
 })
 
 describe('a streaming reply streams live', () => {

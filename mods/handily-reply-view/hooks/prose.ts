@@ -11,14 +11,8 @@ import {
   type ListLine,
   type ListMark,
 } from './blocks'
-import { isSimpleLine, shownText, textOfRuns, type Run } from './markdown'
-import {
-  definitionsOf,
-  isDefinition,
-  resolvedReferences,
-  type Definitions,
-  type ReferenceLook,
-} from './references'
+import { isSimpleLine, PLAIN_MARK, shownText, type Run } from './markdown'
+import { definitionsOf, isDefinition, resolvedReferences, type Definitions } from './references'
 
 export type DrawnLine = { indent: number; marker: string; mark: ListMark; runs: Run[] }
 
@@ -211,67 +205,19 @@ function keepsReferences(unit: Unit): boolean {
   return unit.kind === 'engine' && (INDENTED.test(first) || HTML_BLOCK.test(first))
 }
 
-function resolvedUnit(unit: Unit, place: ProsePlace, look: ReferenceLook): Unit {
+function resolvedUnit(unit: Unit, place: ProsePlace): Unit {
   if (keepsReferences(unit)) return unit
   const start = place.start + unit.start
-  return { ...unit, lines: resolvedReferences(unit.lines, start, place.definitions, look) }
+  return { ...unit, lines: resolvedReferences(unit.lines, start, place.definitions) }
 }
 
-function linkedRuns(words: readonly Run[], links: readonly Run[]): Run[] {
-  const text = textOfRuns(words)
-  const shown: Run[] = []
-  let at = 0
-  for (const run of links) {
-    const isSame = text.startsWith(run.text, at)
-    if (!isSame && run.isDim === true) continue
-    if (!isSame) return [...words]
-    shown.push(run)
-    at += run.text.length
-  }
-  return at === text.length ? shown : [...words]
+function sourceLine(line: string): ProsePart {
+  const runs = [{ text: shownText(line.trim()), mark: PLAIN_MARK }]
+  return { kind: 'drawn', line: { indent: 0, marker: '', mark: 'none', runs } }
 }
 
-function linkedPart(words: ProsePart, link: ProsePart | undefined): ProsePart {
-  if (words.kind === 'drawn' && link?.kind === 'drawn') {
-    return {
-      ...words,
-      line: { ...words.line, runs: linkedRuns(words.line.runs, link.line.runs) },
-    }
-  }
-  if (words.kind === 'heading' && link?.kind === 'heading') {
-    return { ...words, runs: linkedRuns(words.runs, link.runs) }
-  }
-  if (words.kind === 'quote' && link?.kind === 'quote') {
-    const lines = words.lines.map((line, index) => ({
-      ...line,
-      runs: linkedRuns(line.runs, link.lines[index]?.runs ?? []),
-    }))
-    return { ...words, lines }
-  }
-  if (words.kind === 'alert' && link?.kind === 'alert') {
-    const lines = words.lines.map((runs, index) => linkedRuns(runs, link.lines[index] ?? []))
-    return { ...words, lines }
-  }
-  return words
-}
-
-function linkedParts(words: readonly ProsePart[], links: readonly ProsePart[] | null): ProsePart[] {
-  return words.map((part, index) => linkedPart(part, links?.[index]))
-}
-
-function withoutDefinitions(units: readonly Unit[]): Unit[] {
-  const kept: Unit[] = []
-  let blanks = 0
-  for (const unit of units) {
-    const blanksBefore = Math.max(blanks, unit.blanksBefore)
-    if (unit.kind === 'engine' && unit.lines.every(isDefinition)) {
-      blanks = blanksBefore
-      continue
-    }
-    kept.push({ ...unit, blanksBefore })
-    blanks = 0
-  }
-  return kept
+function sourceLines(unit: Unit): ProsePart[] | null {
+  return unit.lines.every(isDefinition) ? unit.lines.map(sourceLine) : null
 }
 
 export function prosePartsOf(
@@ -282,14 +228,11 @@ export function prosePartsOf(
   const parts: ProsePart[] = []
   let isAfterEngine = false
   let isAfterHeading = false
-  for (const found of withoutDefinitions(unitsOf(lines))) {
-    const unit = resolvedUnit(found, place, 'words')
+  for (const found of unitsOf(lines)) {
+    const unit = resolvedUnit(found, place)
     const follows = parts.length > 0 && unit.blanksBefore === 0
-    const words: ProsePart[] | null = follows && isAfterEngine ? null : partsOf(unit, doneGlyph)
     const own: ProsePart[] | null =
-      words === null
-        ? null
-        : linkedParts(words, partsOf(resolvedUnit(found, place, 'link'), doneGlyph))
+      sourceLines(found) ?? (follows && isAfterEngine ? null : partsOf(unit, doneGlyph))
     const last = parts.at(-1)
     isAfterEngine = own === null
     if (own === null && last?.kind === 'engine') {
