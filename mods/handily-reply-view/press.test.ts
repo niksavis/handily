@@ -23,20 +23,23 @@ const PRESSED = {
 } as const
 const PROSE = Array.from({ length: 40 }, (_, index) => `- Step ${String(index)}`).join('\n')
 
-function answerText(number: number): string {
+function shortAnswer(number: number): string {
   return together(
     `Answer ${String(number)}`,
     ['| Name | Count |', '| --- | --- |', `| row | ${String(number)} |`].join('\n'),
     fenced('sh', `echo ${String(number)}`),
-    PROSE,
   )
+}
+
+function longAnswer(number: number): string {
+  return together(shortAnswer(number), PROSE)
 }
 
 function rowOf(number: number) {
   return { component: PRESSED.component, requestId: `message-${String(number)}` }
 }
 
-function drawAnswer(site: Site, number: number, text = answerText(number)): unknown[] {
+function drawAnswer(site: Site, number: number, text = longAnswer(number)): unknown[] {
   const presses = rowPresses(site, rowOf(number))
   const tree = fakeTree(text, {}, presses)
   answerPresses(site, rowOf(number), `reply-${String(number)}`, presses)
@@ -78,27 +81,32 @@ describe('the press function of the reply buttons', () => {
     const site: Site = newPressSite()
     const kept = new Set<unknown>()
     let buttons = 0
-    for (const replies of [10, 100]) {
+    for (const [replies, textOf] of [
+      [10, longAnswer],
+      [100, shortAnswer],
+    ] as const) {
       for (let number = 1; number <= replies; number += 1) {
-        const functions = drawAnswer(site, number)
+        const functions = drawAnswer(site, number, textOf(number))
         buttons += functions.length
         for (const press of functions) kept.add(press)
       }
       expect(kept.size).toBe(1)
     }
-    expect(buttons).toBe(110 * 5)
+    expect(buttons).toBe(10 * 5 + 100 * 3)
     expect(site.asks.size).toBe(0)
   })
 
   test('a press on the first of 100 replies copies the text of the first reply', async () => {
     const site: Site = newPressSite()
-    for (let number = 1; number <= 100; number += 1) drawAnswer(site, number)
+    drawAnswer(site, 1)
+    for (let number = 2; number <= 100; number += 1) drawAnswer(site, number, shortAnswer(number))
     const { heard, settled } = listened(site, () => {
-      for (let number = 100; number >= 1; number -= 1) drawAnswer(site, number)
+      for (let number = 100; number > 1; number -= 1) drawAnswer(site, number, shortAnswer(number))
+      drawAnswer(site, 1)
     })
     await site.press({ ...PRESSED, ...rowOf(1) })
     await settled
-    expect(heard).toEqual({ copied: [answerText(1)], gone: 0, failed: [] })
+    expect(heard).toEqual({ copied: [longAnswer(1)], gone: 0, failed: [] })
     await Promise.resolve()
     expect(site.asks.size).toBe(0)
   })

@@ -69,6 +69,7 @@
   "handily-reply-view/packet.test.ts": 14751,
   "handily-reply-view/parts.test.ts": 11949,
   "handily-reply-view/plain-text.test.ts": 12,
+  "handily-reply-view/press.test.ts": 3300,
   "handily-reply-view/prompt-rail.test.ts": 27116,
   "handily-reply-view/prompt.test.ts": 20259,
   "handily-reply-view/quadrant.test.ts": 14104,
