@@ -3,7 +3,10 @@ export type Definition = { address: string; at: number }
 export type Definitions = ReadonlyMap<string, Definition>
 
 const DEFINITION =
-  /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+[\s>]*)*\[([^\]]+)\]:[ \t]*<?([^\s<>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/
+  /^ {0,3}(?:(?:>|(?:[-*+]|\d{1,9}[.)])[ \t]) {0,3})*\[([^\]]+)\]:[ \t]*<?([^\s<>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/
+const LABEL_AT_START =
+  /^( {0,3}(?:(?:>|(?:[-*+]|\d{1,9}[.)])[ \t]) {0,3})*)(?=\[(?:\\.|[^\]\\])+\]:)/
+const NESTED_LABEL_AT_START = /^((?:\s|>|(?:[-*+]|\d{1,9}[.)])[ \t])*)(?=\[(?:\\.|[^\]\\])+\]:)/
 const CODE_ESCAPE_OR_REFERENCE =
   /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\\[\s\S]|(?<![\p{L}\p{N}_\])])(!?)\[((?:[^[\]\\`]|\\.|`[^`\n]*`)+)\](?:\[([^[\]\n]*)\](?!\()|(?![([:]))/gu
 const PLAIN_ADDRESS = /^[^()\\`]+$/
@@ -14,6 +17,11 @@ function nameOf(label: string): string {
 
 export function isDefinition(line: string): boolean {
   return DEFINITION.test(line)
+}
+
+export function withShownDefinitions(lines: readonly string[], isNested: boolean): string {
+  const label = isNested ? NESTED_LABEL_AT_START : LABEL_AT_START
+  return lines.map((line) => line.replace(label, (before) => `${before}\\`)).join('\n')
 }
 
 export function definitionsOf(lines: readonly string[]): Definitions {

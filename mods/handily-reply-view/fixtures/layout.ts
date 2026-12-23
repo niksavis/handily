@@ -3,6 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import { diagramOf, replyTree, type ReplyElements, type ReplyLayout } from '../hooks/draw'
 import { blocksOf } from '../hooks/markdown'
 import { displayWidth } from '../hooks/width'
+import type { ReplyViewFold } from '../types'
 import { DIAGRAM_BUTTONS, DIAGRAM_RESERVED } from './buttons'
 import { nodesOf, padded, sketchOf, type DrawnNode } from './sketch'
 
@@ -176,7 +177,11 @@ const FAKE_ELEMENTS = {
   Link: fakeElement('Link'),
 } as unknown as ReplyElements
 
-export function treeOf(text: string, layout: Partial<ReplyLayout>): string {
+export function treeOf(
+  text: string,
+  layout: Partial<ReplyLayout>,
+  fold: ReplyViewFold = 'folded',
+): string {
   return JSON.stringify(
     replyTree(
       FAKE_ELEMENTS,
@@ -195,7 +200,7 @@ export function treeOf(text: string, layout: Partial<ReplyLayout>): string {
         palette: 'theme',
         ...layout,
       },
-      'folded',
+      fold,
       { copy: () => undefined, fold: () => undefined },
     ),
   )
