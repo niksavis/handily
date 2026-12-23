@@ -4445,12 +4445,8 @@ export const register: Register = (on, options) => {
     return closed
   })
 
-  const taskRows = {
-    component: ['ToolUse', 'ToolResult'],
-    props: { tool: /^mcp__handily-board__/ },
-  } as const
-  on('ui.render', taskRows, async ($, e, next) => {
-    if (e.props.isErrored) return next(e)
+  on('ui.render', { component: ['ToolUse', 'ToolResult'] }, async ($, e, next) => {
+    if (!isTaskTool(e.props.tool) || e.props.isErrored) return next(e)
     if (e.component === 'ToolUse' && (e.props.isRunning || e.props.isInterrupted)) return next(e)
     const row = await keptRow($, e.props.tool_use_id)
     if (row === undefined) return next(e)
@@ -4464,8 +4460,8 @@ export const register: Register = (on, options) => {
     return drawCallRow(look, row, e.viewport?.columns)
   })
 
-  on('ui.render', { component: 'ToolResult', props: { tool: PLAN_TOOL } }, async ($, e, next) => {
-    if (e.props.isErrored) return next(e)
+  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    if (e.props.tool !== PLAN_TOOL || e.props.isErrored) return next(e)
     const plans = plansOf($)
     const plan = await plans.read(e.props.tool_use_id)
     if (plan === undefined) return next(e)

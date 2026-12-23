@@ -1,3 +1,3 @@
-- **The mods draw fewer rows again.** A redraw of the board draws only the rows of its own tools, not
-  each tool row on the screen. A reply that streams no longer draws each reply on the screen at each
-  new line (handily-pqbc6r).
+- **A long session no longer slows down while a reply streams.** `handily-reply-view` drew each reply
+  on the screen again at each new line of a streamed reply. It now draws only the spinner line again
+  (handily-pqbc6r).

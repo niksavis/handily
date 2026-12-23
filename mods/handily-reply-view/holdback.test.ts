@@ -27,6 +27,7 @@ type Gate = { reached: Promise<void>; open: () => void; wait: () => Promise<void
 type World = {
   clock: MockClock
   mounts: number
+  replies: number
   messages: (string | null)[]
   debugLogs: string[]
   pulled: number
@@ -61,6 +62,7 @@ function engineBeneath(on: On, surface: 'terminal' | 'desktop', pluginConfigs?: 
   const world: World = {
     clock: mock.clock(on, { now: 1_000 }),
     mounts: 0,
+    replies: 0,
     messages: [],
     debugLogs: [],
     pulled: 0,
@@ -73,6 +75,7 @@ function engineBeneath(on: On, surface: 'terminal' | 'desktop', pluginConfigs?: 
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('ui.render', (_$, e) => {
     if (e.component === 'Spinner') world.messages.push(e.props.message)
+    if (e.component === 'AssistantMessage') world.replies += 1
     return ENGINE_ROW
   })
   on('ui.toast', () => ({ value: undefined }))
@@ -120,6 +123,17 @@ async function spinnerMessage($: Engine, world: World): Promise<string | null | 
     viewport: { columns: 80, rows: 40 },
   })
   return world.messages.at(-1)
+}
+
+function mountReply($: Engine, index: number) {
+  return $.ui.mount({
+    plugin: 'handily-reply-view',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: 'Done.', isFirstOfReply: true, isSummary: true },
+    requestId: `reply-${String(index)}`,
+    viewport: { columns: 80, rows: 40 },
+  })
 }
 
 type Watched = { isSettled: () => boolean; first: Promise<IteratorResult<TurnStepChunk, unknown>> }
@@ -175,6 +189,21 @@ describe('a streaming reply is held back', () => {
     expect(after.result).toEqual(RESULT)
     expect(await spinnerMessage($, world)).toBeNull()
   })
+
+  for (const rows of [100, 3000]) {
+    test(`a streamed line draws none of the ${String(rows)} replies on the screen again`, async ($, on) => {
+      const world = await started($, on)
+      const mounted = await Promise.all(
+        Array.from({ length: rows }, (_, index) => mountReply($, index)),
+      )
+      const first = world.replies
+      world.chunks = [text('Line one\n'), text('Line two\n'), text('Line three\n'), STOP]
+      await rest($.turn.step(STEP))
+      await Promise.all(mounted.map((row) => row.drawn()))
+      expect(first).toBe(rows)
+      expect(world.replies - first).toBe(0)
+    })
+  }
 
   test('a new block releases the text of the block before it', async ($, on) => {
     const world = await started($, on)
