@@ -113,9 +113,10 @@ buttons at the right edge:
   end, a code block or a diagram at its closing fence. Tables and diagrams that can share a row
   show together. A line that is on the screen does not change later. Only the fold row changes: it
   shows after 30 lines, and its count grows until the reply ends. Below the parts, the spinner line
-  shows the progress, such as `writing reply · 12 lines · 1 table`. No raw text shows. Esc shows
-  the text that has arrived, and the transcript keeps it. A reply over 60,000 characters shows its
-  parts, and at its end Claude Code draws it.
+  shows the progress, such as `writing reply · 12 lines · 1 table`. No raw text shows, except a link
+  by reference such as `[docs][d]` whose definition does not stand above it. Esc shows the text that
+  has arrived, and the transcript keeps it. A reply over 60,000 characters shows its parts, and at
+  its end Claude Code draws it.
 - The `streaming` setting `held` keeps the text back and draws the reply once, at its end. Text that
   streams longer than 8 seconds then shows one whole markdown block at a time, as Claude Code draws
   it, and a block that stays open past 6,000 characters streams as it comes. The setting `live`
@@ -295,7 +296,8 @@ A link by reference, such as `[docs][d]`, becomes a link when its definition, su
 `[d]: https://example.com`, stands above it in the reply. In each other case it stays as written,
 with its brackets, because the view reads only the text above it. So no row moves when a definition
 comes later. With `streaming` set to `held` or `live`, a definition below it counts too, and the
-link draws as a link. The line of a definition shows as written with each value, so a list of
+link draws as a link. When such a definition has its address on the next line, the link stays as
+written. On the terminal the line of a definition shows as written with each value, so a list of
 sources such as `[1]: https://example.com` keeps its addresses. Two rare forms still lose their
 address: a definition right after a task box, such as `- [ ] [1]: https://example.com`, and a
 definition whose label stands on two lines.
