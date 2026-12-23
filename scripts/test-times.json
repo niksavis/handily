@@ -23,6 +23,7 @@
   "handily-board/moved.test.ts": 6454,
   "handily-board/parity.test.ts": 47780,
   "handily-board/pressed-place.test.ts": 15414,
+  "handily-board/redraw.test.ts": 617,
   "handily-board/reload.test.ts": 391,
   "handily-board/remote.test.ts": 1052,
   "handily-board/retry.test.ts": 9789,
