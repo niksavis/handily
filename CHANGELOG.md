@@ -6,6 +6,65 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.40.0 - 2026-12-23
+
+A reply shows part by part while Claude writes it, and the buttons of old replies no longer keep
+their text in memory. To get the old way back, set `streaming` to `held`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **The reply view shows each finished part of a reply while Claude still writes it.** A heading,
+  a paragraph, a list, a table, a code block or a diagram shows once, at its end, in its final
+  layout. With all handily mods the first text of an answer of 62 lines now shows after about 80
+  ms, before after about 660 ms (medians of 12 answers on one machine). Each such answer needs
+  about 245 ms of processor time, before about 225 ms. The new value `parts` of the `streaming`
+  setting is the default. (handily-pqbc6r)
+- **To get the old way back, set `streaming` to `held`.** The reply then shows once, at its end.
+  The value `live` streams the reply as Claude Code draws it. (handily-pqbc6r)
+- **A line on the screen does not change later.** Only the fold row after 30 lines counts on. The
+  buttons work while the reply grows, and a reply that you open stays open at its end.
+  `/replies less` folds it. A reply over 60,000 characters shows its parts, and at its end Claude
+  Code draws it. (handily-pqbc6r)
+- **One form keeps its brackets.** No raw text shows, with one exception: a link by reference, such
+  as `[docs][d]`, stays as written when its definition is not above it. With `held` and `live` it
+  draws as a link, also with its definition below it, except for three rare forms of a definition:
+  an address on the next line, and an escaped quote or bracket in the title or the label.
+  (handily-pqbc6r)
+- **The line of a definition shows.** On the terminal a definition such as
+  `[d]: https://example.com` shows as its own line, so a list of sources keeps its addresses. Two
+  rare forms still lose their address: a definition right after a task box, and a label over two
+  lines. (handily-pqbc6r)
+
+### Fixed
+
+- **The buttons of old replies no longer keep the text of those replies in memory.** Each reply
+  button held its whole text for the life of the session. Now all buttons share one function that
+  holds no text. A press asks the row to draw again and takes the text from it, so an old reply
+  still copies its own text. When the row is gone, a toast says so and nothing is copied.
+  This does not solve all of the memory. In a test on one machine, with all handily mods and a
+  small memory limit, a session went from 104 MB at 10 answers to 203 MB at 960 answers before.
+  Now it goes from 105 MB to 144 MB. Claude Code with no mod goes from 39 MB to 62 MB. So all
+  handily mods together still need about 80 MB more than Claude Code alone after 960 answers, and
+  about 66 MB of that are there after 10 answers. (handily-pqbc6r)
+
+## handily-simple-view 0.18.2 - 2026-12-23
+
+The buttons of old tool calls no longer keep their text in memory.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The buttons of old tool calls no longer keep the text of those calls in memory.** Each
+  `[ more ]` and `[ copy ]` of a tool call held its whole text for the life of the session. Now all
+  buttons share one function that holds no text. A press takes the text from the row. When the row
+  is gone, a toast says so and nothing is copied. The notes of handily-reply-view 0.40.0 give the
+  measured memory of all handily mods together. (handily-pqbc6r)
+
 ## handily-board 0.78.3 - 2026-12-23
 
 An idle session with the board uses much less processor time.
