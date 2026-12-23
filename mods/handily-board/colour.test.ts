@@ -128,7 +128,7 @@ function world(on: On, heldCommands: readonly string[] = []): World {
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.log', () => ({ value: undefined }))
-  on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+  on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
     state.redraws += 1
     return next(e)
   })

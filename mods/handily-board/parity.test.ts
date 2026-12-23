@@ -196,7 +196,7 @@ function world(on: On): World {
   on('ui.log', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('ui.notify', () => ({ value: { isSent: true as const, channel: 'kitty' as const } }))
-  on('state.set', { plugin: PLUGIN, key: 'draws' }, (_$, e, next) => {
+  on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
     state.redraws += 1
     return next(e)
   })

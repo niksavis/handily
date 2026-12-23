@@ -4489,7 +4489,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: TASKS_PANE.id }, async ($, e) => {
-    await drawnWithBoard($)
+    const shown = await drawnWithBoard($)
     await noteTabSeen($, redraw)
     const { Box, Text, Button } = $.ui.resolve(e)
     const Input = e.surface === 'mobile' ? undefined : $.ui.resolve(e).Input
@@ -4547,7 +4547,7 @@ export const register: Register = (on, options) => {
       plansOf($),
       uiOf($, uiKeeps),
       work,
-      findingsOf($),
+      { ...findingsOf($), shown },
       sharedPaneOf($, places, TASKS_PANE.id),
     )
     notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))

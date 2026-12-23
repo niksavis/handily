@@ -1633,7 +1633,7 @@ const DRAW_WORK_CRITERION =
 
 const TASKS_PER_AGENT = 20
 const ROWS_OF_ACTIVE_AGENTS = 6
-const STATE_READS_PER_DRAW: Record<Surface, number> = { terminal: 10, desktop: 8 }
+const STATE_READS_PER_DRAW: Record<Surface, number> = { terminal: 9, desktop: 7 }
 const SLOW_RUNNER_FILL_TIMEOUT_MS = 30_000
 const withRoomToFillAgents = { ...withWorkitems, timeoutMs: SLOW_RUNNER_FILL_TIMEOUT_MS }
 
@@ -1653,7 +1653,7 @@ async function fillAgents($: Engine, seen: World, count: number): Promise<void> 
 describe(DRAW_WORK_CRITERION, () => {
   for (const agents of [1, 30]) {
     test(
-      `a draw with ${String(agents)} agents of ${String(TASKS_PER_AGENT)} tasks reads the state 10 times on terminal, with the glyph and palette settings, and 8 times on desktop`,
+      `a draw with ${String(agents)} agents of ${String(TASKS_PER_AGENT)} tasks reads the state 9 times on terminal, with the glyph and palette settings, and 7 times on desktop`,
       withRoomToFillAgents,
       async ($, on) => {
         const seen = world(on)
@@ -1677,7 +1677,6 @@ describe(DRAW_WORK_CRITERION, () => {
           const plans = lines.filter((line) => line.includes(`plan 0/${String(TASKS_PER_AGENT)}`))
           expect(plans).toHaveLength(Math.min(agents, ROWS_OF_ACTIVE_AGENTS))
           expect(reads, reads.join(', ')).toHaveLength(STATE_READS_PER_DRAW[surface])
-          expect(reads.filter((read) => read === `${PLUGIN}:draws`)).toHaveLength(1)
           expect(reads.includes(`${PLUGIN}:glyphs`)).toBe(surface === 'terminal')
           expect(reads.includes(`${PLUGIN}:palette`)).toBe(surface === 'terminal')
           await ui.unmount()
@@ -1687,7 +1686,7 @@ describe(DRAW_WORK_CRITERION, () => {
   }
 
   test(
-    'a session from a version that kept no agentPlans draws every plan on the first draw with no plan write, reads the state 10 times on terminal and 8 on desktop from the second, and keeps the plans at the next prompt',
+    'a session from a version that kept no agentPlans draws every plan on the first draw with no plan write, reads the state 9 times on terminal and 7 on desktop from the second, and keeps the plans at the next prompt',
     withRoomToFillAgents,
     async ($, on) => {
       const agents = 30

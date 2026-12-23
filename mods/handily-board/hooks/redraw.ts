@@ -1,6 +1,8 @@
 import { type EngineInterface, update } from 'claude-code'
+import type { BoardFindings } from '../types'
+import { EMPTY_FINDINGS } from './findings'
 
-const DRAWS = { plugin: 'handily-board', key: 'draws' } as const
+const FINDINGS = { plugin: 'handily-board', key: 'findings' } as const
 
 const asked = { count: 0, isRunning: false, isRetryDue: false }
 
@@ -17,7 +19,10 @@ async function countDraws($: EngineInterface, isRetry: boolean): Promise<void> {
   const { count } = asked
   asked.isRunning = true
   try {
-    await update($, DRAWS, (current = 0) => current + 1)
+    await update($, FINDINGS, (current = EMPTY_FINDINGS) => ({
+      ...current,
+      draws: (current.draws ?? 0) + 1,
+    }))
   } catch (error) {
     if (isRetry) {
       $.ui.log(`handily-board: the board was not drawn again: ${String(error)}`, { to: 'debug' })
@@ -33,6 +38,6 @@ export function redrawBoard($: EngineInterface): void {
   if (!asked.isRunning) void countDraws($, false)
 }
 
-export async function drawnWithBoard($: EngineInterface): Promise<void> {
-  await $.state.get(DRAWS)
+export async function drawnWithBoard($: EngineInterface): Promise<BoardFindings> {
+  return (await $.state.get(FINDINGS)).value ?? EMPTY_FINDINGS
 }
