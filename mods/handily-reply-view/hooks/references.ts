@@ -24,13 +24,13 @@ export function withShownDefinitions(lines: readonly string[], isNested: boolean
   return lines.map((line) => line.replace(label, (before) => `${before}\\`)).join('\n')
 }
 
-export function definitionsOf(lines: readonly string[]): Definitions {
+export function definitionsOf(lines: readonly string[], linksAhead = false): Definitions {
   const found = new Map<string, Definition>()
   for (const [at, line] of lines.entries()) {
     const [, label, address] = DEFINITION.exec(line) ?? []
     if (label === undefined || address === undefined) continue
     const name = nameOf(label)
-    if (!found.has(name)) found.set(name, { address, at })
+    if (!found.has(name)) found.set(name, { address, at: linksAhead ? -1 : at })
   }
   return found
 }

@@ -293,9 +293,12 @@ These keep the Markdown element of Claude Code, with no highlight:
 
 A link by reference, such as `[docs][d]`, becomes a link when its definition, such as
 `[d]: https://example.com`, stands above it in the reply. In each other case it stays as written,
-with its brackets, because the view reads only the text above it. So no text of the reply is lost,
-and no row moves when a definition comes later. The line of a definition always shows as written,
-so a list of sources such as `[1]: https://example.com` keeps its addresses.
+with its brackets, because the view reads only the text above it. So no row moves when a definition
+comes later. With `streaming` set to `held` or `live`, a definition below it counts too, and the
+link draws as a link. The line of a definition shows as written with each value, so a list of
+sources such as `[1]: https://example.com` keeps its addresses. Two rare forms still lose their
+address: a definition right after a task box, such as `- [ ] [1]: https://example.com`, and a
+definition whose label stands on two lines.
 
 The view draws a line itself only when its text is the same as CommonMark gives: `**bold**`,
 `*italic*`, `~~struck~~` and `_italic_` between spaces or punctuation, `snake_case` words, a `*`

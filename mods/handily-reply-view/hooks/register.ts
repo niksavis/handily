@@ -451,7 +451,13 @@ function partsPortOf($: EngineInterface, drafts: Drafts, reader: PartsPort['read
 
 type ReplyLook = Pick<
   Parameters<typeof replyTree>[3],
-  'drawsDiagrams' | 'tableStyle' | 'headingStyle' | 'highlight' | 'replyStyle' | 'sideBySide'
+  | 'drawsDiagrams'
+  | 'tableStyle'
+  | 'headingStyle'
+  | 'highlight'
+  | 'replyStyle'
+  | 'sideBySide'
+  | 'linksAhead'
 >
 
 async function drawReply(
@@ -843,6 +849,7 @@ export const register: Register = (on, options) => {
     highlight,
     replyStyle,
     sideBySide,
+    linksAhead: holdRule.streaming !== 'parts',
   }
   const drawnKinds = drawsDiagrams && defaultMode === 'on' ? DRAWN_HEADER_WORDS : []
   on('session.start', async ($, e, next) => {
