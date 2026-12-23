@@ -68,8 +68,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-reply-view",
-        "ref": "handily-reply-view--v0.39.2",
-        "sha": "71c0fb155c7a5ad8a7c19b8a8f114c17799c0605"
+        "ref": "handily-reply-view--v0.40.0",
+        "sha": "1b69903341543ea9ba94d557cdad79f4805912ab"
       },
       "description": "Long replies fold to their first lines, tables draw in a full box or with rules between their columns with Table style rules, numbers, paths and inline code in replies draw in their own colours, each table and code block gets a copy button, and each prompt you type opens under a coloured rule labelled you."
     },
@@ -79,8 +79,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-simple-view",
-        "ref": "handily-simple-view--v0.18.1",
-        "sha": "cfe7c8ad53c4c41bf5e200892b4687d396673ecb"
+        "ref": "handily-simple-view--v0.18.2",
+        "sha": "1b69903341543ea9ba94d557cdad79f4805912ab"
       },
       "description": "One short row for each tool call, except a call that asks you or shows you a plan, with buttons to open and copy a Bash output, /simple to switch it and /simple show to print a call in full."
     },
