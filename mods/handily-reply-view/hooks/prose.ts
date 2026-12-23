@@ -12,7 +12,13 @@ import {
   type ListMark,
 } from './blocks'
 import { isSimpleLine, PLAIN_MARK, shownText, type Run } from './markdown'
-import { definitionsOf, isDefinition, resolvedReferences, type Definitions } from './references'
+import {
+  definitionsOf,
+  isDefinition,
+  resolvedReferences,
+  withShownDefinitions,
+  type Definitions,
+} from './references'
 
 export type DrawnLine = { indent: number; marker: string; mark: ListMark; runs: Run[] }
 
@@ -220,6 +226,10 @@ function sourceLines(unit: Unit): ProsePart[] | null {
   return unit.lines.every(isDefinition) ? unit.lines.map(sourceLine) : null
 }
 
+function engineText(unit: Unit): string {
+  return withShownDefinitions(unit.lines, unit.kind === 'list' || unit.kind === 'quote')
+}
+
 export function prosePartsOf(
   lines: readonly string[],
   doneGlyph: string,
@@ -236,14 +246,14 @@ export function prosePartsOf(
     const last = parts.at(-1)
     isAfterEngine = own === null
     if (own === null && last?.kind === 'engine') {
-      last.text += `${'\n'.repeat(unit.blanksBefore + 1)}${unit.lines.join('\n')}`
+      last.text += `${'\n'.repeat(unit.blanksBefore + 1)}${engineText(unit)}`
       isAfterHeading = false
       continue
     }
     if (last !== undefined && (unit.blanksBefore > 0 || isAfterHeading)) {
       parts.push({ kind: 'blank' })
     }
-    if (own === null) parts.push({ kind: 'engine', text: unit.lines.join('\n') })
+    if (own === null) parts.push({ kind: 'engine', text: engineText(unit) })
     else parts.push(...own)
     isAfterHeading = own?.at(-1)?.kind === 'heading'
   }

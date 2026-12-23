@@ -755,8 +755,12 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
     if (line.trim() !== '') return rowsOf(line, context.width)
     return (lines[index - 1] ?? '').trim() === '' ? 0 : 1
   })
-  const draw = (shown: readonly string[]) =>
-    context.elements.Markdown({ ...(key === undefined ? {} : { key }), text: shown.join('\n') })
+  const draw = (shown: readonly string[], shownKey = key) =>
+    context.elements.Markdown({
+      ...(shownKey === undefined ? {} : { key: shownKey }),
+      text: shown.join('\n'),
+    })
+  const restKey = key === undefined ? undefined : `${key}-rest`
   return {
     rows: sum(rows),
     whole: () => draw(lines),
@@ -780,7 +784,7 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
         break
       }
       if (shown.length === 0) return null
-      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest)) }
+      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest, restKey)) }
     },
   }
 }
@@ -832,8 +836,11 @@ function keptItem(context: Context, key: string, make: () => ProseItem): ProseIt
   return reused
 }
 
-function proseItems(context: Context, parts: readonly ProsePart[]): ProseItem[] {
+const PARTS_OF_A_LINE_AT_MOST = 2
+
+function proseItems(context: Context, parts: readonly ProsePart[], start = 0): ProseItem[] {
   const items: ProseItem[] = []
+  const first = start * PARTS_OF_A_LINE_AT_MOST
   let isSpaced = false
   for (const [index, part] of parts.entries()) {
     if (part.kind === 'blank') {
@@ -842,8 +849,8 @@ function proseItems(context: Context, parts: readonly ProsePart[]): ProseItem[] 
     }
     const space = isSpaced
     items.push(
-      keptItem(context, `${String(index)} ${String(space)} ${JSON.stringify(part)}`, () => {
-        const item = proseItem(context, part, `prose-${String(index)}`)
+      keptItem(context, `${String(first + index)} ${String(space)} ${JSON.stringify(part)}`, () => {
+        const item = proseItem(context, part, `prose-${String(first + index)}`)
         return space ? spacedItem(context, item) : item
       }),
     )
@@ -906,8 +913,9 @@ function prosePiece(context: Context, prose: Prose): Piece {
       },
     }
   }
-  const parts = prosePartsOf(prose.lines, context.doneGlyph, context.places.get(prose))
-  return itemsPiece(context, proseItems(context, parts))
+  const place = context.places.get(prose)
+  const parts = prosePartsOf(prose.lines, context.doneGlyph, place)
+  return itemsPiece(context, proseItems(context, parts, place?.start))
 }
 
 type Buttons = { element: RenderElement; columns: number; shown: number }

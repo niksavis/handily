@@ -227,6 +227,34 @@ describe('the line of a definition always shows', () => {
     })
   }
 
+  for (const [what, lines] of [
+    ['a list with one other item', ['- [docs]: https://x.example', '- other text']],
+    ['a list with a nested item', ['- Sources', '    - [docs]: https://x.example']],
+    ['a quote with a title', ['> Sources:', '>', '> [docs]: https://x.example']],
+    ['the text under a heading line', ['Sources', '---', '[docs]: https://x.example']],
+    ['an address on the next line', ['[docs]:', '  https://x.example']],
+    ['a title with quotes in it', ['[docs]: https://x.example "a \\" b"']],
+    ['a label with a bracket in it', ['[a\\]b]: https://x.example']],
+  ] as const) {
+    test(`${what} goes to Claude Code with no definition that it can hide`, () => {
+      const text = `Use [docs] here.\n\n${lines.join('\n')}\n\nEnd.\n`
+      const tree = treeOf(text, { isWhole: true })
+      const sent = nodesOf(JSON.parse(tree)).flatMap((node) =>
+        node.type === 'Markdown' ? String(node.props?.text).split('\n') : [],
+      )
+      expect(sent.filter((line) => /^[\s>-]*\[(?:\\.|[^\]\\])+\]:/.test(line))).toEqual([])
+      expect(tree).toContain('https://x.example')
+      expect(linksOf(text)).toEqual([])
+      expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+    })
+  }
+
+  test('indented code is no definition and goes to Claude Code as written', () => {
+    const text = 'Plain.\n\n    [C]: https://x.example\n\nPress [Ctrl][C].\n'
+    expect(rowsOf(text, { isWhole: true }).at(-1)).toBe('  Press [Ctrl][C].')
+    expect(treeOf(text, { isWhole: true })).toContain('    [C]: https://x.example')
+  })
+
   test('two tables with a definition between them do not move', () => {
     const table = '| Key | Use |\n| --- | --- |\n| a | one |'
     const text = ['See [docs][d].', table, DEFINED, table, 'End.'].join('\n\n')
@@ -237,6 +265,33 @@ describe('the line of a definition always shows', () => {
     const text = `See [one][d] and [two][b].\n\n${DEFINED}\n\nText.\n\n[b]: https://y.example/A_(b)\n`
     expect(rowsOf(text, { isWhole: true })[0]).toBe('● See [one][d] and [two][b].')
     expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  })
+})
+
+describe('each Markdown of a reply has its own key', () => {
+  const keysOf = (tree: string) =>
+    nodesOf(JSON.parse(tree)).flatMap((node) => (node.type === 'Markdown' ? [node.props?.key] : []))
+
+  test('three texts with a code block between them', () => {
+    const text = [
+      '# A\n# B\n# C\nUse [docs].',
+      PARTS.code,
+      '# D\nUse [docs].',
+      PARTS.code,
+      'Use [docs].',
+    ].join('\n\n')
+    for (const kept of [undefined, newKeptReply()]) {
+      const keys = keysOf(treeOf(text, { isWhole: true, kept }))
+      expect(keys.length).toBe(3)
+      expect(new Set(keys).size).toBe(3)
+    }
+  })
+
+  test('an open reply where the fold row stands inside one text', () => {
+    const text = Array.from({ length: 60 }, (_, at) => `Line ${String(at)} of [docs]`).join('\n')
+    const keys = keysOf(treeOf(text, {}, 'open'))
+    expect(keys.length).toBe(2)
+    expect(new Set(keys).size).toBe(2)
   })
 })
 
