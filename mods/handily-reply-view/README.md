@@ -291,18 +291,11 @@ These keep the Markdown element of Claude Code, with no highlight:
   shallower line right after a deeper one;
 - a block that follows one of these with no blank line between them.
 
-A link by reference, such as `[docs][d]`, shows its words and no brackets. It becomes a link when
-its definition, such as `[d]: https://example.com`, stands anywhere in the reply. While the reply
-grows, the words stand alone until the definition arrives, and the row does not move. So a link
-that gets its address late shows no host after its words. These references keep the look that they
-have when they first show, so they stay without an address when the definition comes later: a
-reference in a line that Claude Code draws, a reference inside bold or italic text, a reference
-whose words hold a code span, and single brackets such as `[docs]`, which stay as written. A
-table cell shows only the words too, when the definition stands below the table. An index such
-as `[i][j]` is no reference.
-
-The line of a definition shows as it is written, unless a link above it already has its address.
-So a list of sources such as `[1]: https://example.com` keeps its addresses.
+A link by reference, such as `[docs][d]`, becomes a link when its definition, such as
+`[d]: https://example.com`, stands above it in the reply. In each other case it stays as written,
+with its brackets, because the view reads only the text above it. So no text of the reply is lost,
+and no row moves when a definition comes later. The line of a definition always shows as written,
+so a list of sources such as `[1]: https://example.com` keeps its addresses.
 
 The view draws a line itself only when its text is the same as CommonMark gives: `**bold**`,
 `*italic*`, `~~struck~~` and `_italic_` between spaces or punctuation, `snake_case` words, a `*`

@@ -1398,16 +1398,16 @@ function columnsFor(context: Context, look: TableLook, frame: TableFrame): numbe
   return columnWidths(look, roomInside(context.width, frame))
 }
 
-function withWords(context: Context, table: Table): Table {
+function withLinks(context: Context, table: Table): Table {
   const place = context.places.get(table)
   if (place === undefined) return table
-  const wordsOf = (cells: readonly string[]) =>
-    cells.flatMap((cell) => resolvedReferences([cell], place.start, place.definitions, 'words'))
-  return { ...table, header: wordsOf(table.header), rows: table.rows.map(wordsOf) }
+  const linksOf = (cells: readonly string[]) =>
+    cells.flatMap((cell) => resolvedReferences([cell], place.start, place.definitions))
+  return { ...table, header: linksOf(table.header), rows: table.rows.map(linksOf) }
 }
 
 function tablePiece(context: Context, table: Table, key: string): Piece {
-  const look = tableLook(withWords(context, table))
+  const look = tableLook(withLinks(context, table))
   const frame = frameOf(context)
   const widths = columnsFor(context, look, frame)
   return widths === null
@@ -2170,10 +2170,9 @@ function placesOf(blocks: readonly Block[]): ReadonlyMap<Block, ProsePlace> {
     blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
   )
   const places = new Map<Block, ProsePlace>()
-  const linked = new Set<string>()
   let start = 0
   for (const block of blocks) {
-    places.set(block, { definitions, start, linked })
+    places.set(block, { definitions, start })
     if (block.kind === 'prose') start += block.lines.length
   }
   return places

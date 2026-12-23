@@ -138,19 +138,27 @@ describe('a row on the screen does not change while the reply grows', () => {
 })
 
 const DEFINED = '[d]: https://x.example'
-const REFERENCES = [
-  ['a full reference with its definition at the end', 'See [docs][d].', '● See docs.', 1],
-  ['a reference with empty brackets', 'See [d][].', '● See d.', 1],
-  ['a picture reference', 'See ![docs][d].', '● See docs.', 1],
-  ['a picture inside a reference', 'See [![docs][d]][d].', '● See docs.', 1],
-  ['bold words in a reference', 'See **[docs][d]** now.', '● See docs now.', 0],
-  ['a reference in a numbered list', '1. See [docs][d]', '● 1. See docs', 1],
-  ['a reference in a list', '- See [docs][d]', '● • See docs', 1],
-  ['a reference in a quote', '> See [docs][d]', '● ▌ See docs', 1],
-  ['a reference with no definition', 'See [docs][other].', '● See docs.', 0],
-  ['an index that looks like a reference', 'See [i][j].', '● See [i][j].', 0],
-  ['a reference in a code span', 'See `[docs][d]`.', '● See `[docs][d]`.', 0],
-  ['words in single brackets', 'See [d] now.', '● See [d] now.', 0],
+const PAIRS = [
+  ['a full reference', 'See [docs][d].', '● See [docs][d].', '  See docs (x.example).'],
+  ['a reference with empty brackets', 'See [d][].', '● See [d][].', '  See d (x.example).'],
+  ['words in single brackets', 'See [d] now.', '● See [d] now.', '  See d (x.example) now.'],
+  [
+    'words with no letter',
+    'Fixed in [#343][d].',
+    '● Fixed in [#343][d].',
+    '  Fixed in #343 (x.example).',
+  ],
+  ['a picture reference', 'See ![docs][d].', '● See ![docs][d].', '  See docs (x.example).'],
+  ['a picture inside a reference', '[![docs][d]][d]', '● [![docs][d]][d]', '  docs (x.example)'],
+  ['a reference in a list', '- See [docs][d]', '● - See [docs][d]', '  • See docs (x.example)'],
+  ['a reference in a quote', '> See [docs][d]', '● > See [docs][d]', '  ▌ See docs (x.example)'],
+  ['a reference in a heading', '## See [docs][d]', '● ## See [docs][d]', '  See docs (x.example)'],
+] as const
+const PLAIN_PAIRS = [
+  ['two keys', 'Press [Ctrl][C] to stop.'],
+  ['two sets of a pattern', 'Match [a-z][0-9] or [A-Za-z][A-Za-z0-9]* here.'],
+  ['an index', 'See [i][j].'],
+  ['a pair in a code span', 'See `[docs][d]`.'],
 ] as const
 
 function linksOf(text: string): unknown[] {
@@ -159,103 +167,75 @@ function linksOf(text: string): unknown[] {
     .map((node) => node.props?.href)
 }
 
-describe('a link by reference never shows its brackets', () => {
-  for (const [what, line, row, links] of REFERENCES) {
-    const text = `${line}\n\nPlain text.\n\n${DEFINED}\n`
-    const address = Array.from({ length: links }, () => 'https://x.example')
-
-    test(`${what} while the reply grows`, () => {
-      const [first = ''] = finishedTexts(text, 1)
-      expect(first.trimEnd()).toBe(line)
-      expect(rowsOf(first, { isWhole: true })).toEqual([row])
+describe('a link by reference reads only the text above it', () => {
+  for (const [what, line, written, linked] of PAIRS) {
+    test(`${what} stays as written when its definition comes later`, () => {
+      const text = `${line}\n\nPlain text.\n\n${DEFINED}\n`
+      const rows = rowsOf(text, { isWhole: true })
+      expect(rows[0]).toBe(written)
+      expect(rows.at(-1)).toBe(`  ${DEFINED}`)
+      expect(linksOf(text)).toEqual([])
       expect(movedRow(text, 1, { isWhole: true })).toBeNull()
     })
 
-    test(`${what} at the end`, () => {
-      const source = links === 0 ? ['', `  ${DEFINED}`] : []
-      expect(rowsOf(text, { isWhole: true })).toEqual([row, '', '  Plain text.', ...source])
-      expect(linksOf(text)).toEqual(address)
+    test(`${what} is a link when its definition stands above`, () => {
+      const text = `${DEFINED}\n\n${line}\n\nPlain text.\n`
+      const rows = rowsOf(text, { isWhole: true })
+      expect(rows.slice(0, 3)).toEqual([`● ${DEFINED}`, '', linked])
+      expect(linksOf(text)).toEqual(['https://x.example'])
+      expect(movedRow(text, 1, { isWhole: true })).toBeNull()
     })
   }
 
-  test('a definition above gives the address at once, also to words in single brackets', () => {
-    const text = `${DEFINED}\n\nSee [d] and [docs][D].\n`
-    expect(rowsOf(text, { isWhole: true })).toEqual([
-      `● ${DEFINED}`,
-      '',
-      '  See d (x.example) and docs (x.example).',
-    ])
-    expect(linksOf(text)).toEqual(['https://x.example', 'https://x.example'])
-    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
-  })
+  for (const [what, line] of PLAIN_PAIRS) {
+    test(`${what} with no definition is whole while the reply grows and at its end`, () => {
+      const text = `${line}\n\nPlain text.\n`
+      const [first = ''] = finishedTexts(text, 1)
+      expect(rowsOf(first, { isWhole: true })).toEqual([`● ${line}`])
+      expect(rowsOf(text, { isWhole: true })[0]).toBe(`● ${line}`)
+      expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+    })
+  }
 
-  test('a list of sources keeps each address that no link above it has', () => {
-    const sources = [
-      '[1]: https://x.example/_a_b_',
-      '[2]: https://y.example',
-      '[3]: https://z.example',
-    ]
-    const text = `Read [1].\n\nRead [the second][2].\n\n${sources.join('\n')}\n`
-    expect(rowsOf(text, { isWhole: true })).toEqual([
-      '● Read [1].',
-      '',
-      '  Read the second.',
-      '',
-      '  [1]: https://x.example/_a_b_',
-      '  [3]: https://z.example',
-    ])
-    expect(linksOf(text)).toEqual(['https://y.example'])
-    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  test('a table cell keeps a pair as written and links it to a definition above', () => {
+    const table = '| A |\n| --- |\n| [docs][d] |'
+    const below = [table, 'End.', DEFINED].join('\n\n')
+    expect(rowsOf(below, { isWhole: true }).join('\n')).toContain('│ [docs][d] │')
+    expect(movedRow(`${below}\n`, 1, { isWhole: true })).toBeNull()
+    const above = [DEFINED, table, 'End.'].join('\n\n')
+    const rows = rowsOf(above, { isWhole: true }).join('\n')
+    expect(rows).toContain('│ docs')
+    expect(rows).not.toContain('[docs][d]')
   })
+})
 
-  test('a reference in prose that Claude Code draws keeps the address in its own line', () => {
-    const text = `See [docs][d] and <b>more</b>.\n\n${DEFINED}\n`
-    const engine = nodesOf(JSON.parse(treeOf(text, { columns: COLUMNS })))
-      .filter((node) => node.type === 'Markdown')
-      .map((node) => node.props?.text ?? node.children)
-    expect(JSON.stringify(engine)).toContain('See docs and')
-    expect(rowsOf(text, { isWhole: true }).at(-1)).toBe(`  ${DEFINED}`)
-    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
-  })
-
-  test('a reference in a heading shows its words over the rule of the heading', () => {
-    const text = `## See [docs][d]\n\nPlain text.\n\n${DEFINED}\n`
-    expect(rowsOf(text, { isWhole: true }).slice(0, 2)).toEqual(['● See docs', '  ━━━━━━━━'])
-    expect(linksOf(text)).toEqual(['https://x.example'])
-    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
-  })
-
-  test('a definition behind a code block reaches a reference before it', () => {
-    const text = `See [docs][d].\n\n${PARTS.code}\n\n${DEFINED}\n`
-    expect(linksOf(text)).toEqual(['https://x.example'])
-    expect(movedRow(text, 7, { isWhole: true })).toBeNull()
-  })
-
-  for (const [place, before, cell] of [
-    ['below', false, '│ docs │'],
-    ['above', true, '│ docs'],
+describe('the line of a definition always shows', () => {
+  for (const [what, lines] of [
+    ['a list of sources', ['[1]: https://x.example/_a_b_', '[2]: https://y.example']],
+    ['footnotes', ['[^1]: https://x.example', '[^2]: https://y.example']],
+    ['a list with bullets', ['- [1]: https://x.example', '- [2]: https://y.example']],
+    ['lines of a log', ['[info]: started', '[warn]: deprecated']],
+    ['one address with two names', ['[d]: https://x.example', '[1]: https://x.example']],
+    ['an address that is no web link', ['[d]: javascript:alert']],
   ] as const) {
-    test(`a reference in a table cell with its definition ${place}`, () => {
-      const table = '| A |\n| --- |\n| [docs][d] |'
-      const text = (before ? [DEFINED, table, 'End.'] : [table, 'End.', DEFINED]).join('\n\n')
-      const rows = rowsOf(`${text}\n`, { isWhole: true }).join('\n')
-      expect(rows).toContain(cell)
-      expect(rows).not.toContain('[docs][d]')
-      expect(rows).toContain(DEFINED)
-      expect(movedRow(`${text}\n`, 1, { isWhole: true })).toBeNull()
+    test(what, () => {
+      const text = `See [docs][d] and [1].\n\nPlain text.\n\n${lines.join('\n')}\n\nEnd.\n`
+      const rows = rowsOf(text, { isWhole: true })
+      expect(rows.slice(4, -2)).toEqual(lines.map((line) => `  ${line}`))
+      expect(linksOf(text)).toEqual([])
+      expect(movedRow(text, 1, { isWhole: true })).toBeNull()
     })
   }
 
-  test('an address that would show beside its words does not change the row', () => {
-    const text = 'See [docs][d].\n\nPlain text.\n\n[d]: javascript:alert\n'
-    expect(rowsOf(text, { isWhole: true })).toEqual([
-      '● See docs.',
-      '',
-      '  Plain text.',
-      '',
-      '  [d]: javascript:alert',
-    ])
-    expect(linksOf(text)).toEqual([])
+  test('two tables with a definition between them do not move', () => {
+    const table = '| Key | Use |\n| --- | --- |\n| a | one |'
+    const text = ['See [docs][d].', table, DEFINED, table, 'End.'].join('\n\n')
+    expect(movedRow(text, 7, { isWhole: true, columns: 130 })).toBeNull()
+  })
+
+  test('two references where the second address has brackets do not move', () => {
+    const text = `See [one][d] and [two][b].\n\n${DEFINED}\n\nText.\n\n[b]: https://y.example/A_(b)\n`
+    expect(rowsOf(text, { isWhole: true })[0]).toBe('● See [one][d] and [two][b].')
     expect(movedRow(text, 1, { isWhole: true })).toBeNull()
   })
 })

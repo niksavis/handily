@@ -11,14 +11,8 @@ import {
   type ListLine,
   type ListMark,
 } from './blocks'
-import { isSimpleLine, PLAIN_MARK, shownText, textOfRuns, type Run } from './markdown'
-import {
-  definedAddress,
-  definitionsOf,
-  resolvedReferences,
-  type Definitions,
-  type ReferenceLook,
-} from './references'
+import { isSimpleLine, PLAIN_MARK, shownText, type Run } from './markdown'
+import { definitionsOf, isDefinition, resolvedReferences, type Definitions } from './references'
 
 export type DrawnLine = { indent: number; marker: string; mark: ListMark; runs: Run[] }
 
@@ -204,80 +198,17 @@ function partsOf(unit: Unit, doneGlyph: string): ProsePart[] | null {
   }
 }
 
-export type ProsePlace = { definitions: Definitions; start: number; linked: Set<string> }
+export type ProsePlace = { definitions: Definitions; start: number }
 
 function keepsReferences(unit: Unit): boolean {
   const [first = ''] = unit.lines
   return unit.kind === 'engine' && (INDENTED.test(first) || HTML_BLOCK.test(first))
 }
 
-function resolvedUnit(unit: Unit, place: ProsePlace, look: ReferenceLook): Unit {
+function resolvedUnit(unit: Unit, place: ProsePlace): Unit {
   if (keepsReferences(unit)) return unit
   const start = place.start + unit.start
-  return { ...unit, lines: resolvedReferences(unit.lines, start, place.definitions, look) }
-}
-
-function linkedRuns(words: readonly Run[], links: readonly Run[]): Run[] {
-  const text = textOfRuns(words)
-  const shown: Run[] = []
-  let at = 0
-  for (const run of links) {
-    const isSame = text.startsWith(run.text, at)
-    if (!isSame && run.isDim === true) continue
-    if (!isSame) return [...words]
-    shown.push(run)
-    at += run.text.length
-  }
-  return at === text.length ? shown : [...words]
-}
-
-function linkedPart(words: ProsePart, link: ProsePart | undefined): ProsePart {
-  if (words.kind === 'drawn' && link?.kind === 'drawn') {
-    return {
-      ...words,
-      line: { ...words.line, runs: linkedRuns(words.line.runs, link.line.runs) },
-    }
-  }
-  if (words.kind === 'heading' && link?.kind === 'heading') {
-    return { ...words, runs: linkedRuns(words.runs, link.runs) }
-  }
-  if (words.kind === 'quote' && link?.kind === 'quote') {
-    const lines = words.lines.map((line, index) => ({
-      ...line,
-      runs: linkedRuns(line.runs, link.lines[index]?.runs ?? []),
-    }))
-    return { ...words, lines }
-  }
-  if (words.kind === 'alert' && link?.kind === 'alert') {
-    const lines = words.lines.map((runs, index) => linkedRuns(runs, link.lines[index] ?? []))
-    return { ...words, lines }
-  }
-  return words
-}
-
-function linkedParts(words: readonly ProsePart[], links: readonly ProsePart[] | null): ProsePart[] {
-  return words.map((part, index) => linkedPart(part, links?.[index]))
-}
-
-function runsOfPart(part: ProsePart): Run[] {
-  switch (part.kind) {
-    case 'drawn':
-      return part.line.runs
-    case 'heading':
-      return part.runs
-    case 'quote':
-      return part.lines.flatMap((line) => line.runs)
-    case 'alert':
-      return part.lines.flat()
-    case 'engine':
-    case 'blank':
-    case 'tally':
-      return []
-  }
-}
-
-function noteLinks(linked: Set<string>, parts: readonly ProsePart[]): void {
-  for (const { href } of parts.flatMap(runsOfPart)) if (href !== undefined) linked.add(href)
+  return { ...unit, lines: resolvedReferences(unit.lines, start, place.definitions) }
 }
 
 function sourceLine(line: string): ProsePart {
@@ -285,41 +216,23 @@ function sourceLine(line: string): ProsePart {
   return { kind: 'drawn', line: { indent: 0, marker: '', mark: 'none', runs } }
 }
 
-function sourceLines(unit: Unit, linked: ReadonlySet<string>): ProsePart[] | null {
-  if (unit.kind !== 'engine') return null
-  const addresses = unit.lines.map(definedAddress)
-  if (addresses.includes(null)) return null
-  return unit.lines
-    .filter((_, index) => !linked.has(addresses[index] ?? ''))
-    .map((line) => sourceLine(line))
-}
-
-function linkedUnit(found: Unit, unit: Unit, doneGlyph: string, place: ProsePlace) {
-  const words = partsOf(unit, doneGlyph)
-  if (words === null) return null
-  const own = linkedParts(words, partsOf(resolvedUnit(found, place, 'link'), doneGlyph))
-  noteLinks(place.linked, own)
-  return own
+function sourceLines(unit: Unit): ProsePart[] | null {
+  return unit.lines.every(isDefinition) ? unit.lines.map(sourceLine) : null
 }
 
 export function prosePartsOf(
   lines: readonly string[],
   doneGlyph: string,
-  place: ProsePlace = { definitions: definitionsOf(lines), start: 0, linked: new Set() },
+  place: ProsePlace = { definitions: definitionsOf(lines), start: 0 },
 ): ProsePart[] {
   const parts: ProsePart[] = []
   let isAfterEngine = false
   let isAfterHeading = false
-  let blanks = 0
-  for (const unread of unitsOf(lines)) {
-    const found = { ...unread, blanksBefore: Math.max(blanks, unread.blanksBefore) }
-    const sources = sourceLines(found, place.linked)
-    blanks = sources?.length === 0 ? found.blanksBefore : 0
-    if (sources?.length === 0) continue
-    const unit = resolvedUnit(found, place, 'words')
+  for (const found of unitsOf(lines)) {
+    const unit = resolvedUnit(found, place)
     const follows = parts.length > 0 && unit.blanksBefore === 0
     const own: ProsePart[] | null =
-      sources ?? (follows && isAfterEngine ? null : linkedUnit(found, unit, doneGlyph, place))
+      sourceLines(found) ?? (follows && isAfterEngine ? null : partsOf(unit, doneGlyph))
     const last = parts.at(-1)
     isAfterEngine = own === null
     if (own === null && last?.kind === 'engine') {
