@@ -667,8 +667,9 @@ function stoppedText(
 ): string | null {
   const text = keptErrorText(memory, props)
   if (text === null || isInterruption(text) || personRejection(text) !== null) return null
-  const isKept = memory.errors.has(props.tool_use_id)
-  if (typeof props.output === 'string' && !isKept && !hasErrorShape(props.output)) return null
+  const id = props.tool_use_id
+  const isKnownError = memory.errors.has(id) || memory.unheard.has(id)
+  if (typeof props.output === 'string' && !isKnownError && !hasErrorShape(props.output)) return null
   return text
 }
 

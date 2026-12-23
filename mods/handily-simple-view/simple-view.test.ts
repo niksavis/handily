@@ -4745,6 +4745,70 @@ describe('a call that a plugin before simple-view answers, its rows held by an o
   }
 })
 
+function slowStoreMod(): Plugin {
+  return {
+    name: 'slow-store-mod',
+    tier: 'append',
+    register(on) {
+      on('session.append', { door: 'tool-result' }, async ($, e, next) => {
+        const stored = await next({
+          ...e,
+          message: {
+            ...e.message,
+            content: e.message.content.map((block) =>
+              block.type === 'tool_result' ? { ...block, content: 'plan as stored' } : block,
+            ),
+          },
+        })
+        await $.clock.sleep(100)
+        return stored
+      })
+    },
+  }
+}
+
+describe('an error that a plugin before simple-view answers, drawn while its result is stored', () => {
+  for (const surface of SURFACES) {
+    test(
+      `shows the error row with the text as stored, on ${surface}`,
+      { plugins: [fakeQuietItems, slowStoreMod()] },
+      async ($, on) => {
+        const world = engineBeneath(on)
+        await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+        const id = 'toolu_refused_read'
+        const input = { file_path: `${ROOT}/src/app.ts` }
+        await appendToolUse($, id, 'Read', input)
+        const storing = $.session.append({
+          message: {
+            type: 'user',
+            role: 'user',
+            content: [
+              { type: 'tool_result', tool_use_id: id, content: 'plan as sent', is_error: true },
+            ],
+          },
+          door: 'tool-result',
+          origin: { kind: 'tool', tool: 'Read' },
+          uuid: `result-${id}`,
+        })
+        await world.clock.settle()
+        const row = await $.ui.mount({
+          plugin: 'handily-simple-view',
+          surface,
+          component: 'ToolUse',
+          props: useProps(id, 'Read', input, failed('plan as stored')),
+        })
+        await world.clock.advance(100)
+        await storing
+        await world.clock.settle()
+        const line = shown(await row.drawn())
+        expect(line).toContain('src/app.ts')
+        expect(line).toContain('plan as stored')
+        await row.unmount()
+      },
+    )
+  }
+})
+
 function scrubbingMod(): Plugin {
   return {
     name: 'scrubbing-mod',
