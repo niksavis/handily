@@ -41,13 +41,14 @@ import { drawRequirements } from './requirement'
 import { paletteColor, type PaletteRole, type PaletteSetting } from './palette'
 import { drawQuadrant } from './quadrant'
 import {
-  holdsLinkDefinition,
   prosePartsOf,
   type DrawnLine,
   type ProsePart,
+  type ProsePlace,
   type QuoteLine,
 } from './prose'
 import { drawRadar } from './radar'
+import { definitionsOf, resolvedReferences } from './references'
 import { DIAGRAM_CYCLES, ROLE_LOOKS, type ReplyRole, type RoleLook } from './roles'
 import { drawSankey } from './sankey'
 import { drawSequence } from './sequence'
@@ -207,6 +208,18 @@ export type ReplyLayout = {
   marks?: ReplyMarks
   copyMark?: ReplyViewCopyMark | null
   isWhole?: boolean
+  linksAhead?: boolean
+  kept?: KeptReply | undefined
+}
+
+export type KeptReply = {
+  look: string
+  made: number
+  items: Map<string, ProseItem>
+  pieces: Map<string, { piece: Piece; nodesLeft: number }>
+  used: Set<string>
+  tree: { key: string; element: RenderElement | null; isLong: boolean } | null
+  actions: ReplyActions
 }
 
 type ReplyEdge = 'none' | 'bullet' | 'frame'
@@ -252,11 +265,72 @@ type Context = {
   highlight: boolean
   palette: PaletteSetting
   drawsProse: boolean
+  places: ReadonlyMap<Block, ProsePlace>
   codeFolds: ReadonlyMap<string, ReplyViewFold>
   codeBudget: { nodesLeft: number }
   actions: ReplyActions
   marks: ReplyMarks
   copyMark: ReplyViewCopyMark | null
+  kept: KeptReply | undefined
+}
+
+export function newKeptReply(): KeptReply {
+  return {
+    look: '',
+    made: 0,
+    items: new Map(),
+    pieces: new Map(),
+    used: new Set(),
+    tree: null,
+    actions: { copy: () => undefined, fold: () => undefined },
+  }
+}
+
+function dropUnused({ items, pieces, used }: KeptReply): void {
+  for (const map of [items, pieces]) {
+    for (const key of map.keys()) if (!used.has(key)) map.delete(key)
+  }
+}
+
+function lateActions(kept: KeptReply): ReplyActions {
+  return {
+    copy: (copy, surface) => {
+      kept.actions.copy(copy, surface)
+    },
+    fold: (next, block) => {
+      kept.actions.fold(next, block)
+    },
+  }
+}
+
+function keepLook(kept: KeptReply, look: string): void {
+  if (kept.look === look) return
+  kept.look = look
+  kept.items.clear()
+  kept.pieces.clear()
+  kept.tree = null
+}
+
+function lookKey(layout: ReplyLayout): string {
+  const opened = [...(layout.codeFolds ?? [])].filter(([, fold]) => fold !== 'folded')
+  return JSON.stringify({ ...layout, codeFolds: opened, kept: null })
+}
+
+function once<Made>(make: () => Made): () => Made {
+  let made: { value: Made } | null = null
+  return () => {
+    made ??= { value: make() }
+    return made.value
+  }
+}
+
+function onceEach<Made>(make: (size: number) => Made): (size: number) => Made {
+  const made = new Map<number, { value: Made }>()
+  return (size) => {
+    const known = made.get(size) ?? { value: make(size) }
+    made.set(size, known)
+    return known.value
+  }
 }
 
 function rowsOf(line: string, width: number): number {
@@ -700,8 +774,12 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
     if (line.trim() !== '') return rowsOf(line, context.width)
     return (lines[index - 1] ?? '').trim() === '' ? 0 : 1
   })
-  const draw = (shown: readonly string[]) =>
-    context.elements.Markdown({ ...(key === undefined ? {} : { key }), text: shown.join('\n') })
+  const draw = (shown: readonly string[], shownKey = key) =>
+    context.elements.Markdown({
+      ...(shownKey === undefined ? {} : { key: shownKey }),
+      text: shown.join('\n'),
+    })
+  const restKey = key === undefined ? undefined : `${key}-rest`
   return {
     rows: sum(rows),
     whole: () => draw(lines),
@@ -725,7 +803,7 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
         break
       }
       if (shown.length === 0) return null
-      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest)) }
+      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest, restKey)) }
     },
   }
 }
@@ -764,16 +842,37 @@ function spacedItem(context: Context, item: ProseItem): ProseItem {
   }
 }
 
-function proseItems(context: Context, parts: readonly ProsePart[]): ProseItem[] {
+function keptItem(context: Context, key: string, make: () => ProseItem): ProseItem {
+  const { kept } = context
+  if (kept === undefined) return make()
+  kept.used.add(key)
+  const known = kept.items.get(key)
+  if (known !== undefined) return known
+  const item = make()
+  const reused = { rows: item.rows, whole: once(item.whole), cut: onceEach(item.cut) }
+  kept.made += 1
+  kept.items.set(key, reused)
+  return reused
+}
+
+const PARTS_OF_A_LINE_AT_MOST = 2
+
+function proseItems(context: Context, parts: readonly ProsePart[], start = 0): ProseItem[] {
   const items: ProseItem[] = []
+  const first = start * PARTS_OF_A_LINE_AT_MOST
   let isSpaced = false
   for (const [index, part] of parts.entries()) {
     if (part.kind === 'blank') {
       isSpaced = items.length > 0
       continue
     }
-    const item = proseItem(context, part, `prose-${String(index)}`)
-    items.push(isSpaced ? spacedItem(context, item) : item)
+    const space = isSpaced
+    items.push(
+      keptItem(context, `${String(first + index)} ${String(space)} ${JSON.stringify(part)}`, () => {
+        const item = proseItem(context, part, `prose-${String(first + index)}`)
+        return space ? spacedItem(context, item) : item
+      }),
+    )
     isSpaced = false
   }
   return items
@@ -833,7 +932,9 @@ function prosePiece(context: Context, prose: Prose): Piece {
       },
     }
   }
-  return itemsPiece(context, proseItems(context, prosePartsOf(prose.lines, context.doneGlyph)))
+  const place = context.places.get(prose)
+  const parts = prosePartsOf(prose.lines, context.doneGlyph, place)
+  return itemsPiece(context, proseItems(context, parts, place?.start))
 }
 
 type Buttons = { element: RenderElement; columns: number; shown: number }
@@ -975,7 +1076,7 @@ export function replyCopy(text: string): BlockCopy {
   return { text, what: 'the reply as markdown' }
 }
 
-function drawsAsDiagram(drawsDiagrams: boolean, fence: Fence): boolean {
+export function drawsAsDiagram(drawsDiagrams: boolean, fence: Fence): boolean {
   return drawsDiagrams && fence.isClosed && fence.tag === MERMAID_TAG
 }
 
@@ -1306,8 +1407,16 @@ function columnsFor(context: Context, look: TableLook, frame: TableFrame): numbe
   return columnWidths(look, roomInside(context.width, frame))
 }
 
+function withLinks(context: Context, table: Table): Table {
+  const place = context.places.get(table)
+  if (place === undefined) return table
+  const linksOf = (cells: readonly string[]) =>
+    cells.flatMap((cell) => resolvedReferences([cell], place.start, place.definitions))
+  return { ...table, header: linksOf(table.header), rows: table.rows.map(linksOf) }
+}
+
 function tablePiece(context: Context, table: Table, key: string): Piece {
-  const look = tableLook(table)
+  const look = tableLook(withLinks(context, table))
   const frame = frameOf(context)
   const widths = columnsFor(context, look, frame)
   return widths === null
@@ -2004,12 +2113,45 @@ function blockPiece(context: Context, block: Block, key: string): Piece {
   }
 }
 
-function pieceOf(context: Context, block: Block, index: number): Piece {
+function reusedPiece(piece: Piece): Piece {
+  const { beside } = piece
+  return {
+    ...piece,
+    ...(beside === undefined
+      ? {}
+      : {
+          beside: {
+            columns: beside.columns,
+            at: onceEach((width) => reusedPiece(beside.at(width))),
+          },
+        }),
+    whole: once(piece.whole),
+    cut: onceEach(piece.cut),
+  }
+}
+
+function drawnPiece(context: Context, block: Table | Fence, index: number): Piece {
   const piece = blockPiece(context, block, `block-${String(index)}`)
-  if (block.kind === 'prose') return piece
   const kind: KindWord =
     block.kind === 'table' ? { word: 'table', role: 'tableKind' } : fenceKind(context, block)
   return { ...piece, kinds: [kind] }
+}
+
+function pieceOf(context: Context, block: Block, index: number): Piece {
+  const { kept, codeBudget } = context
+  if (block.kind === 'prose') return blockPiece(context, block, `block-${String(index)}`)
+  if (kept === undefined) return drawnPiece(context, block, index)
+  const key = `${String(index)} ${String(codeBudget.nodesLeft)} ${JSON.stringify(block)}`
+  kept.used.add(key)
+  const known = kept.pieces.get(key)
+  if (known !== undefined) {
+    codeBudget.nodesLeft = known.nodesLeft
+    return known.piece
+  }
+  const piece = reusedPiece(drawnPiece(context, block, index))
+  kept.made += 1
+  kept.pieces.set(key, { piece, nodesLeft: codeBudget.nodesLeft })
+  return piece
 }
 
 export function blockCopyOf(block: Block, layout: CopyLayout): KindCopy | null {
@@ -2032,8 +2174,18 @@ function isProse(block: Block): boolean {
   return block.kind === 'prose'
 }
 
-function isDefiningProse(block: Block): boolean {
-  return block.kind === 'prose' && holdsLinkDefinition(block.lines)
+function placesOf(blocks: readonly Block[], linksAhead: boolean): ReadonlyMap<Block, ProsePlace> {
+  const definitions = definitionsOf(
+    blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
+    linksAhead,
+  )
+  const places = new Map<Block, ProsePlace>()
+  let start = 0
+  for (const block of blocks) {
+    places.set(block, { definitions, start })
+    if (block.kind === 'prose') start += block.lines.length
+  }
+  return places
 }
 
 const EDGE_COLUMNS: Readonly<Record<ReplyEdge, number>> = {
@@ -2343,6 +2495,36 @@ export function replyTree(
   fold: ReplyViewFold,
   actions: ReplyActions,
 ): RenderElement | null {
+  const { kept } = layout
+  if (kept === undefined) return drawnTree(elements, text, blocks, layout, fold, actions)
+  keepLook(kept, lookKey(layout))
+  kept.actions = actions
+  const key = `${fold} ${text}`
+  if (kept.tree?.key !== key) {
+    let isLong = false
+    const late: ReplyActions = {
+      ...lateActions(kept),
+      long: (next) => {
+        isLong = next
+      },
+    }
+    kept.used.clear()
+    const element = drawnTree(elements, text, blocks, layout, fold, late)
+    dropUnused(kept)
+    kept.tree = { key, element, isLong }
+  }
+  actions.long?.(kept.tree.isLong)
+  return kept.tree.element
+}
+
+function drawnTree(
+  elements: ReplyElements,
+  text: string,
+  blocks: readonly Block[],
+  layout: ReplyLayout,
+  fold: ReplyViewFold,
+  actions: ReplyActions,
+): RenderElement | null {
   const width = replyWidth(layout.columns, layout.hasBullet, layout.replyStyle)
   const context: Context = {
     elements,
@@ -2357,12 +2539,16 @@ export function replyTree(
     palette: layout.palette,
     codeFolds: layout.codeFolds ?? new Map(),
     codeBudget: { nodesLeft: CODE_NODES_AT_MOST },
-    drawsProse: layout.surface === PROSE_SURFACE && !blocks.some(isDefiningProse),
+    drawsProse: layout.surface === PROSE_SURFACE,
+    places: placesOf(blocks, layout.linksAhead === true),
     actions,
     marks: layout.marks ?? PLAIN_MARKS,
     copyMark: layout.copyMark ?? null,
+    kept: layout.kept,
   }
-  const blockPieces = blocks.map((block, index) => pieceOf(context, block, index))
+  const blockPieces = blocks
+    .map((block, index) => pieceOf(context, block, index))
+    .filter((piece) => piece.rows > 0)
   const pieces = sharesRows(layout) ? rowsOfPieces(context, blockPieces) : blockPieces
   const total = sum(pieces.map((piece) => piece.rows)) + Math.max(pieces.length - 1, 0)
   const preview = total > FOLD_AFTER_ROWS && layout.isWhole !== true ? foldedPreview(pieces) : null
@@ -2370,7 +2556,7 @@ export function replyTree(
   const isLong = preview !== null && previewRows < total
   actions.long?.(isLong)
   const isEngineReply = layout.surface !== PROSE_SURFACE && blocks.every(isProse)
-  if (blocks.length === 0 || (!isLong && isEngineReply)) return null
+  if (pieces.length === 0 || (!isLong && isEngineReply)) return null
   const { Box } = elements
   const shown = isLong
     ? preview.shown

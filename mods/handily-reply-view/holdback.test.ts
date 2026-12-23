@@ -18,9 +18,10 @@ const SPINNER: RenderPropsOf['Spinner'] = {
   suffix: '…',
   mode: 'responding',
 }
+const HELD = { options: { streaming: 'held' } }
 const STOP: TurnStepChunk = { kind: 'stop', stopReason: 'end_turn', usage: null }
 const SETTING_LOG =
-  'handily-reply-view: userConfig streaming is "fast"; set it to held or live in /config. Streaming stays held.'
+  'handily-reply-view: userConfig streaming is "fast"; set it to parts or held or live in /config. Streaming stays parts.'
 
 type Gate = { reached: Promise<void>; open: () => void; wait: () => Promise<void> }
 
@@ -166,78 +167,90 @@ function texts(chunks: readonly TurnStepChunk[]): string[] {
 }
 
 describe('a streaming reply is held back', () => {
-  test('the text of a block waits while it streams and arrives whole in order when the block ends', async ($, on) => {
-    const world = await started($, on)
-    const wait = gate()
-    world.gates.push(wait)
-    world.chunks = [
-      text('Line one\n'),
-      text('| a | b |\n|---|---|\n'),
-      'gate',
-      text('Line two\n'),
-      STOP,
-    ]
-    const stream = $.turn.step(STEP)
-    const read = watched(stream)
-    await wait.reached
-    expect(world.pulled).toBe(2)
-    expect(read.isSettled()).toBe(false)
-    expect(await spinnerMessage($, world)).toBe('writing reply · 3 lines · 1 table')
-    wait.open()
-    const first = await read.first
-    expect(first.value).toEqual(text('Line one\n'))
-    const after = await rest(stream)
-    expect(texts(after.chunks)).toEqual(['| a | b |\n|---|---|\n', 'Line two\n', 'stop'])
-    expect(after.result).toEqual(RESULT)
-    expect(await spinnerMessage($, world)).toBeNull()
-  })
+  test(
+    'the text of a block waits while it streams and arrives whole in order when the block ends',
+    HELD,
+    async ($, on) => {
+      const world = await started($, on)
+      const wait = gate()
+      world.gates.push(wait)
+      world.chunks = [
+        text('Line one\n'),
+        text('| a | b |\n|---|---|\n'),
+        'gate',
+        text('Line two\n'),
+        STOP,
+      ]
+      const stream = $.turn.step(STEP)
+      const read = watched(stream)
+      await wait.reached
+      expect(world.pulled).toBe(2)
+      expect(read.isSettled()).toBe(false)
+      expect(await spinnerMessage($, world)).toBe('writing reply · 3 lines · 1 table')
+      wait.open()
+      const first = await read.first
+      expect(first.value).toEqual(text('Line one\n'))
+      const after = await rest(stream)
+      expect(texts(after.chunks)).toEqual(['| a | b |\n|---|---|\n', 'Line two\n', 'stop'])
+      expect(after.result).toEqual(RESULT)
+      expect(await spinnerMessage($, world)).toBeNull()
+    },
+  )
 
-  test('a spinner on the screen follows the held lines and gets its own words back', async ($, on) => {
-    const world = await started($, on)
-    const spinner = await $.ui.mount({
-      plugin: 'handily-reply-view',
-      surface: 'terminal',
-      component: 'Spinner',
-      props: SPINNER,
-      requestId: 'spinner',
-      viewport: { columns: 80, rows: 40 },
-    })
-    expect(world.messages.at(-1)).toBeNull()
-    const [one, two] = [gate(), gate()]
-    world.gates.push(one, two)
-    world.chunks = [text('Line one\n'), 'gate', text('Line two\nLine three\n'), 'gate', STOP]
-    const stream = $.turn.step(STEP)
-    const read = watched(stream)
-    await one.reached
-    await spinner.drawn()
-    expect(world.messages.at(-1)).toBe('writing reply · 1 line')
-    one.open()
-    await two.reached
-    await spinner.drawn()
-    expect(world.messages.at(-1)).toBe('writing reply · 3 lines')
-    two.open()
-    await read.first
-    await rest(stream)
-    await spinner.drawn()
-    expect(world.messages.at(-1)).toBeNull()
-  })
+  test(
+    'a spinner on the screen follows the held lines and gets its own words back',
+    HELD,
+    async ($, on) => {
+      const world = await started($, on)
+      const spinner = await $.ui.mount({
+        plugin: 'handily-reply-view',
+        surface: 'terminal',
+        component: 'Spinner',
+        props: SPINNER,
+        requestId: 'spinner',
+        viewport: { columns: 80, rows: 40 },
+      })
+      expect(world.messages.at(-1)).toBeNull()
+      const [one, two] = [gate(), gate()]
+      world.gates.push(one, two)
+      world.chunks = [text('Line one\n'), 'gate', text('Line two\nLine three\n'), 'gate', STOP]
+      const stream = $.turn.step(STEP)
+      const read = watched(stream)
+      await one.reached
+      await spinner.drawn()
+      expect(world.messages.at(-1)).toBe('writing reply · 1 line')
+      one.open()
+      await two.reached
+      await spinner.drawn()
+      expect(world.messages.at(-1)).toBe('writing reply · 3 lines')
+      two.open()
+      await read.first
+      await rest(stream)
+      await spinner.drawn()
+      expect(world.messages.at(-1)).toBeNull()
+    },
+  )
 
   for (const rows of [10, 100]) {
-    test(`a streamed line draws none of the ${String(rows)} replies on the screen again`, async ($, on) => {
-      const world = await started($, on)
-      const mounted = await Promise.all(
-        Array.from({ length: rows }, (_, index) => mountReply($, index)),
-      )
-      const first = world.replies
-      world.chunks = [text('Line one\n'), text('Line two\n'), text('Line three\n'), STOP]
-      await rest($.turn.step(STEP))
-      await Promise.all(mounted.map((row) => row.drawn()))
-      expect(first).toBe(rows)
-      expect(world.replies - first).toBe(0)
-    })
+    test(
+      `a streamed line draws none of the ${String(rows)} replies on the screen again`,
+      HELD,
+      async ($, on) => {
+        const world = await started($, on)
+        const mounted = await Promise.all(
+          Array.from({ length: rows }, (_, index) => mountReply($, index)),
+        )
+        const first = world.replies
+        world.chunks = [text('Line one\n'), text('Line two\n'), text('Line three\n'), STOP]
+        await rest($.turn.step(STEP))
+        await Promise.all(mounted.map((row) => row.drawn()))
+        expect(first).toBe(rows)
+        expect(world.replies - first).toBe(0)
+      },
+    )
   }
 
-  test('a new block releases the text of the block before it', async ($, on) => {
+  test('a new block releases the text of the block before it', HELD, async ($, on) => {
     const world = await started($, on)
     const wait = gate()
     world.gates.push(wait)
@@ -254,39 +267,43 @@ describe('a streaming reply is held back', () => {
     )
   })
 
-  test('text that streams past the bound draws by complete markdown block and never a part of one', async ($, on) => {
-    const world = await started($, on)
-    const [late, live] = [gate(), gate()]
-    world.gates.push(late, live)
-    world.chunks = [
-      text('Para one.\n'),
-      'gate',
-      text('\nPara two'),
-      text('.\n\n'),
-      text('Tail'),
-      'gate',
-      text(' end.'),
-      STOP,
-    ]
-    const stream = $.turn.step(STEP)
-    const read = watched(stream)
-    await late.reached
-    expect(read.isSettled()).toBe(false)
-    await world.clock.advance(HOLD_BOUND_MS)
-    late.open()
-    expect((await read.first).value).toEqual(text('Para one.\n'))
-    expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['\nPara two'])
-    expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['.\n\n'])
-    const last = watched(stream)
-    await live.reached
-    expect(last.isSettled()).toBe(false)
-    live.open()
-    expect((await last.first).value).toEqual(text('Tail'))
-    expect(texts((await rest(stream)).chunks)).toEqual([' end.', 'stop'])
-    expect(
-      world.debugLogs.some((line) => line.includes('streams by markdown block after 8000 ms')),
-    ).toBe(true)
-  })
+  test(
+    'text that streams past the bound draws by complete markdown block and never a part of one',
+    HELD,
+    async ($, on) => {
+      const world = await started($, on)
+      const [late, live] = [gate(), gate()]
+      world.gates.push(late, live)
+      world.chunks = [
+        text('Para one.\n'),
+        'gate',
+        text('\nPara two'),
+        text('.\n\n'),
+        text('Tail'),
+        'gate',
+        text(' end.'),
+        STOP,
+      ]
+      const stream = $.turn.step(STEP)
+      const read = watched(stream)
+      await late.reached
+      expect(read.isSettled()).toBe(false)
+      await world.clock.advance(HOLD_BOUND_MS)
+      late.open()
+      expect((await read.first).value).toEqual(text('Para one.\n'))
+      expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['\nPara two'])
+      expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['.\n\n'])
+      const last = watched(stream)
+      await live.reached
+      expect(last.isSettled()).toBe(false)
+      live.open()
+      expect((await last.first).value).toEqual(text('Tail'))
+      expect(texts((await rest(stream)).chunks)).toEqual([' end.', 'stop'])
+      expect(
+        world.debugLogs.some((line) => line.includes('streams by markdown block after 8000 ms')),
+      ).toBe(true)
+    },
+  )
 
   test('past the bound a fenced block draws at its closing fence and a block over the cap draws at once', () => {
     const fence = [text('```mermaid\n'), text('a\n\n'), text('b\n'), text('```\n'), text('after')]
@@ -299,35 +316,57 @@ describe('a streaming reply is held back', () => {
     expect(BLOCK_HELD_AT_MOST).toBeLessThan(10_000)
   })
 
-  test('past the bound an unclosed block longer than the cap streams as it comes', async ($, on) => {
-    const world = await started($, on)
-    const late = gate()
-    world.gates.push(late)
-    const long = 'x'.repeat(BLOCK_HELD_AT_MOST)
-    world.chunks = [text('```\n'), 'gate', text(long), text('y'), text('z'), STOP]
-    const stream = $.turn.step(STEP)
-    const read = watched(stream)
-    await late.reached
-    await world.clock.advance(HOLD_BOUND_MS)
-    late.open()
-    expect((await read.first).value).toEqual(text('```\n'))
-    expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual([long])
-    expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['y'])
-    expect(texts((await rest(stream)).chunks)).toEqual(['z', 'stop'])
-  })
+  test(
+    'past the bound an unclosed block longer than the cap streams as it comes',
+    HELD,
+    async ($, on) => {
+      const world = await started($, on)
+      const late = gate()
+      world.gates.push(late)
+      const long = 'x'.repeat(BLOCK_HELD_AT_MOST)
+      world.chunks = [text('```\n'), 'gate', text(long), text('y'), text('z'), STOP]
+      const stream = $.turn.step(STEP)
+      const read = watched(stream)
+      await late.reached
+      await world.clock.advance(HOLD_BOUND_MS)
+      late.open()
+      expect((await read.first).value).toEqual(text('```\n'))
+      expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual([long])
+      expect(texts([(await stream.next()).value as TurnStepChunk])).toEqual(['y'])
+      expect(texts((await rest(stream)).chunks)).toEqual(['z', 'stop'])
+    },
+  )
 
-  test('held text still reaches the transcript when the stream beneath stops mid block', async ($, on) => {
+  test(
+    'held text still reaches the transcript when the stream beneath stops mid block',
+    HELD,
+    async ($, on) => {
+      const world = await started($, on)
+      world.chunks = [text('Line one\n'), text('Line two'), 'throw']
+      const stream = $.turn.step(STEP)
+      const out: TurnStepChunk[] = []
+      await expect(
+        (async () => {
+          for await (const chunk of stream) out.push(chunk)
+        })(),
+      ).rejects.toThrow()
+      expect(texts(out)).toEqual(['Line one\n', 'Line two'])
+      expect(world.debugLogs.some((line) => line.includes('released by stream end'))).toBe(true)
+      expect(await spinnerMessage($, world)).toBeNull()
+    },
+  )
+
+  test('in the parts setting each chunk reaches the transcript in order when the stream beneath stops', async ($, on) => {
     const world = await started($, on)
-    world.chunks = [text('Line one\n'), text('Line two'), 'throw']
-    const stream = $.turn.step(STEP)
+    const chunks = ['One.\n\n', '| a |\n|---|\n', '| 1 |\n\nTwo **half', ' and a ```']
+    world.chunks = [...chunks.map((chunk) => text(chunk)), 'throw']
     const out: TurnStepChunk[] = []
     await expect(
       (async () => {
-        for await (const chunk of stream) out.push(chunk)
+        for await (const chunk of $.turn.step(STEP)) out.push(chunk)
       })(),
     ).rejects.toThrow()
-    expect(texts(out)).toEqual(['Line one\n', 'Line two'])
-    expect(world.debugLogs.some((line) => line.includes('released by stream end'))).toBe(true)
+    expect(texts(out)).toEqual(chunks)
     expect(await spinnerMessage($, world)).toBeNull()
   })
 })

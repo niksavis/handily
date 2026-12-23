@@ -11,7 +11,14 @@ import {
   type ListLine,
   type ListMark,
 } from './blocks'
-import { isSimpleLine, shownText, type Run } from './markdown'
+import { isSimpleLine, PLAIN_MARK, shownText, type Run } from './markdown'
+import {
+  definitionsOf,
+  isDefinition,
+  resolvedReferences,
+  withShownDefinitions,
+  type Definitions,
+} from './references'
 
 export type DrawnLine = { indent: number; marker: string; mark: ListMark; runs: Run[] }
 
@@ -28,14 +35,13 @@ export type ProsePart =
 
 type UnitKind = 'paragraph' | 'list' | 'heading' | 'quote' | 'engine'
 
-type Unit = { kind: UnitKind; lines: string[]; blanksBefore: number }
+type Unit = { kind: UnitKind; lines: string[]; blanksBefore: number; start: number }
 
 const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/
 const QUOTE = /^ {0,3}>/
 const HTML_BLOCK = /^ {0,3}<(?:\/?[A-Za-z][\w-]*|!--)/
 const LINK_DEFINITION = /^ {0,3}\[[^\]]+\]:/
-const NESTED_LINK_DEFINITION = /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+[\s>]*)*\[[^\]]+\]:/
 const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])(?: +(.*))?$/
 const INDENTED = /^(?: {4}|\t)/
 const INDENTED_AT_ALL = /^\s/
@@ -70,22 +76,44 @@ function joins(unit: Unit | null, line: string, blanks: number): unit is Unit {
   return blanks === 0 && !interruptsText(line)
 }
 
+function takes(unit: Unit | null, line: string, blanks: number): unit is Unit {
+  if (unit?.kind === 'paragraph' && blanks === 0 && SETEXT_UNDERLINE.test(line)) {
+    unit.kind = 'engine'
+    return true
+  }
+  return joins(unit, line, blanks)
+}
+
+export function unitLength(lines: readonly string[]): number | null {
+  const [first = '', ...rest] = lines
+  if (isSingleLine(first)) return 1
+  const unit: Unit = { kind: openingKind(first), lines: [], blanksBefore: 0, start: 0 }
+  let blanks = 0
+  for (const [index, line] of rest.entries()) {
+    if (isBlank(line)) {
+      if (unit.kind !== 'list') return index + 1
+      blanks += 1
+      continue
+    }
+    if (!takes(unit, line, blanks)) return index + 1
+    blanks = 0
+  }
+  return null
+}
+
 function unitsOf(lines: readonly string[]): Unit[] {
   const units: Unit[] = []
   let blanks = 0
   let current: Unit | null = null
-  for (const line of lines) {
+  for (const [start, line] of lines.entries()) {
     if (isBlank(line)) {
       blanks += 1
       continue
     }
-    if (current?.kind === 'paragraph' && blanks === 0 && SETEXT_UNDERLINE.test(line)) {
-      current.kind = 'engine'
-      current.lines.push(line)
-    } else if (joins(current, line, blanks)) {
+    if (takes(current, line, blanks)) {
       current.lines.push(...(blanks > 0 ? [''] : []), line)
     } else {
-      current = { kind: openingKind(line), lines: [line], blanksBefore: blanks }
+      current = { kind: openingKind(line), lines: [line], blanksBefore: blanks, start }
       units.push(current)
       if (isSingleLine(line)) current = null
     }
@@ -100,6 +128,7 @@ function eachList(unit: Unit): Unit[] {
     kind: 'list',
     lines: list.lines,
     blanksBefore: index === 0 ? unit.blanksBefore : list.blanksBefore,
+    start: unit.start,
   }))
 }
 
@@ -108,10 +137,6 @@ function hasParagraphAfterBlank(unit: Unit): boolean {
     (line, index) =>
       index > 0 && isBlank(unit.lines[index - 1] ?? '') && !isBlank(line) && !LIST_ITEM.test(line),
   )
-}
-
-export function holdsLinkDefinition(lines: readonly string[]): boolean {
-  return lines.some((line) => NESTED_LINK_DEFINITION.test(line))
 }
 
 function runsOf(text: string): Run[] {
@@ -179,24 +204,56 @@ function partsOf(unit: Unit, doneGlyph: string): ProsePart[] | null {
   }
 }
 
-export function prosePartsOf(lines: readonly string[], doneGlyph: string): ProsePart[] {
+export type ProsePlace = { definitions: Definitions; start: number }
+
+function keepsReferences(unit: Unit): boolean {
+  const [first = ''] = unit.lines
+  return unit.kind === 'engine' && (INDENTED.test(first) || HTML_BLOCK.test(first))
+}
+
+function resolvedUnit(unit: Unit, place: ProsePlace): Unit {
+  if (keepsReferences(unit)) return unit
+  const start = place.start + unit.start
+  return { ...unit, lines: resolvedReferences(unit.lines, start, place.definitions) }
+}
+
+function sourceLine(line: string): ProsePart {
+  const runs = [{ text: shownText(line.trim()), mark: PLAIN_MARK }]
+  return { kind: 'drawn', line: { indent: 0, marker: '', mark: 'none', runs } }
+}
+
+function sourceLines(unit: Unit): ProsePart[] | null {
+  return unit.lines.every(isDefinition) ? unit.lines.map(sourceLine) : null
+}
+
+function engineText(unit: Unit): string {
+  return withShownDefinitions(unit.lines, unit.kind === 'list' || unit.kind === 'quote')
+}
+
+export function prosePartsOf(
+  lines: readonly string[],
+  doneGlyph: string,
+  place: ProsePlace = { definitions: definitionsOf(lines), start: 0 },
+): ProsePart[] {
   const parts: ProsePart[] = []
   let isAfterEngine = false
   let isAfterHeading = false
-  for (const unit of unitsOf(lines)) {
+  for (const found of unitsOf(lines)) {
+    const unit = resolvedUnit(found, place)
     const follows = parts.length > 0 && unit.blanksBefore === 0
-    const own: ProsePart[] | null = follows && isAfterEngine ? null : partsOf(unit, doneGlyph)
+    const own: ProsePart[] | null =
+      sourceLines(found) ?? (follows && isAfterEngine ? null : partsOf(unit, doneGlyph))
     const last = parts.at(-1)
     isAfterEngine = own === null
     if (own === null && last?.kind === 'engine') {
-      last.text += `${'\n'.repeat(unit.blanksBefore + 1)}${unit.lines.join('\n')}`
+      last.text += `${'\n'.repeat(unit.blanksBefore + 1)}${engineText(unit)}`
       isAfterHeading = false
       continue
     }
     if (last !== undefined && (unit.blanksBefore > 0 || isAfterHeading)) {
       parts.push({ kind: 'blank' })
     }
-    if (own === null) parts.push({ kind: 'engine', text: unit.lines.join('\n') })
+    if (own === null) parts.push({ kind: 'engine', text: engineText(unit) })
     else parts.push(...own)
     isAfterHeading = own?.at(-1)?.kind === 'heading'
   }
