@@ -172,6 +172,7 @@ import {
 import { sessionBlockText } from './session'
 import { SESSION_DETAILS, detailsText } from './details'
 import { drawnOrGone, isPaneShown } from './draws'
+import { drawnWithBoard, redrawBoard } from './redraw'
 import { statsText } from './stats'
 import {
   type ListEdit,
@@ -965,7 +966,7 @@ async function refreshHistory($: EngineInterface): Promise<void> {
   } finally {
     historyView.isReading = false
   }
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function readTestRuns($: EngineInterface): Promise<readonly BoardTestsRun[] | undefined> {
@@ -993,7 +994,7 @@ async function keepHistory($: EngineInterface, before: BoardList): Promise<void>
     if (rows.length === 0) return
     historyView.own = withOwnRows(historyView.own, rows)
     historyView.ownProblem = await noteHistory(host, historyQueue, rows, now)
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   } catch (error) {
     $.ui.log(`handily-board: the history file was not written: ${String(error)}`, { to: 'debug' })
   }
@@ -1252,7 +1253,7 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
     sharedView.boards = boards
     sharedView.readAt = now
     sharedView.isCapped = isCapped
-    if (isChanged) $.ui.invalidate('ui.render')
+    if (isChanged) redrawBoard($)
   } catch (error) {
     $.ui.log(`handily-board: the shared tasks were not read: ${String(error)}`, { to: 'debug' })
   } finally {
@@ -1286,7 +1287,7 @@ async function refreshWaiting($: EngineInterface): Promise<void> {
     const read = { needs, claude, claudeOldAt, places, ownId, isInHerdr }
     const isChanged = JSON.stringify(read) !== JSON.stringify(waits.read)
     waits.read = read
-    if (isChanged) $.ui.invalidate('ui.render')
+    if (isChanged) redrawBoard($)
   } catch (error) {
     debug(`handily-board: the waiting sessions were not read: ${String(error)}`)
   } finally {
@@ -1346,7 +1347,7 @@ async function openWaiting(
   const at = await $.clock.now()
   const note = (text: string) => {
     opened.set(key, { at, text })
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   }
   const { run, home, every, debug } = sessionsHost($)
   const pane = () => $.env.get('HERDR_PANE_ID')
@@ -1362,7 +1363,7 @@ async function openWaiting(
     if (await answerHere(host, { id, attachId })) {
       opened.delete(key)
       await refreshWaiting($)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
       return
     }
   }
@@ -1372,7 +1373,7 @@ async function openWaiting(
     note('copied, run it in a terminal')
   } else {
     opened.delete(key)
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   }
 }
 
@@ -1413,7 +1414,7 @@ function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
   const refuse = (key: string) => {
     markRows(places.refused, [key])
     places.unseen.add(key)
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
     showGlyphToast($, NOT_PRESSED)
   }
   const write = (what: PressEntry['what'], key: string, at = key) => {
@@ -1462,10 +1463,10 @@ function notePlaces($: EngineInterface, places: RowPlaces, spans: RowSpans): voi
   const end = markRows(places.refused, [...places.unseen])
   places.unseen.clear()
   $.clock.after(REFUSED_AGAIN_MS, () => {
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   })
   $.clock.after(REFUSED_FOR_MS, () => {
-    if (end()) $.ui.invalidate('ui.render')
+    if (end()) redrawBoard($)
   })
 }
 
@@ -1487,10 +1488,10 @@ async function holdShared(
   holds: ReadonlyMap<string, SharedHold>,
 ): Promise<void> {
   for (const [key, hold] of holds) held.set(key, hold)
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
   for (const ms of [SENT_FOR_MS, HELD_FOR_MS]) {
     $.clock.after(ms, () => {
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     })
   }
   const at = await $.clock.now()
@@ -1514,7 +1515,7 @@ function endShared($: EngineInterface, key: string, isFailed: boolean): void {
     const hold = held.get(key)
     if (hold !== undefined) held.set(key, { ...hold, isSettled: true, isFailed })
   }
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function sendRemote(
@@ -1598,7 +1599,7 @@ async function jumpToSession(
         },
         note: (jump) => {
           sharedView.jumps.set(key, jump)
-          $.ui.invalidate('ui.render')
+          redrawBoard($)
         },
       },
       board,
@@ -1612,7 +1613,7 @@ async function jumpToSession(
     sharedView.jumping.delete(key)
   }
   $.clock.after(SENT_FOR_MS, () => {
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   })
 }
 
@@ -1643,7 +1644,7 @@ async function jumpToOwn($: EngineInterface, board: SharedBoard, task: SharedTas
     terminal: undefined,
     end,
   })
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function fillFromBoard($: EngineInterface, ask: FillAsk): Promise<string> {
@@ -2026,7 +2027,7 @@ function keepBandTime($: EngineInterface, redraw: Redraw, isTimed: boolean): voi
   }
   redraw.bandTimer ??= $.clock.every(REDRAW_INTERVAL_MS, () => {
     redraw.strip.isTickDue = true
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   })
 }
 
@@ -2057,7 +2058,7 @@ async function noteTabSeen($: EngineInterface, redraw: Redraw): Promise<void> {
   const isSeen = await isSessionTabSeen($)
   if (!isBandBehind(redraw, isSeen)) return
   redraw.bandSawTab = undefined
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 function stopRedraw(redraw: Redraw): void {
@@ -2082,7 +2083,7 @@ function dropUndrawnSurfaces(redraw: Redraw): void {
 
 async function tickClock($: EngineInterface, redraw: Redraw): Promise<void> {
   dropUndrawnSurfaces(redraw)
-  if (redraw.clockSurfaces.size > 0 && (await isSessionTabSeen($))) $.ui.invalidate('ui.render')
+  if (redraw.clockSurfaces.size > 0 && (await isSessionTabSeen($))) redrawBoard($)
   else stopClock(redraw)
 }
 
@@ -2120,11 +2121,11 @@ async function redrawShownPane($: EngineInterface, redraw: Redraw): Promise<void
     return
   }
   if (!panes.some((pane) => pane.isShown)) {
-    if (redraw.bandSawTab === true) $.ui.invalidate('ui.render')
+    if (redraw.bandSawTab === true) redrawBoard($)
     return
   }
   await noteAgentList(agentHostOf($))
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 function startRedraw($: EngineInterface, redraw: Redraw, attention: AttentionKeep): void {
@@ -2238,7 +2239,7 @@ function noteShownFailures(
   const unseen = rows.filter((row) => stripGroup(row) === 'failed')
   if (unseen.length === 0) return
   for (const row of unseen) failures.shown.add(row.id)
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function keepShownFailures($: EngineInterface, failures: FailureKeep): Promise<void> {
@@ -2382,7 +2383,7 @@ function noteEvent(
   event: { kind: LogKind; agentId: string | null; detail: string },
 ): void {
   keep.current = withEvent(keep.current, { at, ...event, detail: logDetail(event.detail) })
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 function isPersonPrompt(e: PromptSubmitInput): boolean {
@@ -2433,7 +2434,7 @@ async function noteFix(
   if (kind === null) return
   const before = fixes.current
   fixes.current = withOutcome(before, kind, isError, await $.clock.now())
-  if (fixes.current !== before) $.ui.invalidate('ui.render')
+  if (fixes.current !== before) redrawBoard($)
   void shareOpenTasks($)
 }
 
@@ -2477,7 +2478,7 @@ function noteStep(
   if (step === undefined) return
   const drawn = stepText(steps.last.get(agentId) ?? null)
   steps.last.set(agentId, step)
-  if (stepText(step) !== drawn) $.ui.invalidate('ui.render')
+  if (stepText(step) !== drawn) redrawBoard($)
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -2591,7 +2592,7 @@ async function settleAsk(
   attention.asks.delete(callId)
   if (ask.agentId === undefined) return
   await noteSettled(agentHostOf($), ask.agentId, callId)
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
   await refreshStatus($, attention)
 }
 
@@ -2653,7 +2654,7 @@ async function noteCheck(
   const target = isRecord(e.input) ? toolTarget(e.input, await $.session.cwd()) : null
   const check = { decision: verdict.decision, tool: e.tool, target, agentId: e.agentId ?? null }
   keeps.checks.current = withCheck(keeps.checks.current, check)
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
   if (verdict.decision === 'deny') {
     keepCallId(keeps.log.denied, e.tool_use_id)
     const detail = callDetail({ tool: e.tool, target })
@@ -2669,7 +2670,7 @@ async function noteCheck(
     since: await $.clock.now(),
   })
   $.clock.after(NEEDS_YOU_AFTER_MS, () => {
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
     void refreshStatus($, attention)
     void noticeWait($, attention, callId)
   })
@@ -2683,7 +2684,7 @@ async function noteVitals(
   const now = await $.clock.now()
   const drawn = vitalsText(keep.current, now)
   keep.current = change(keep.current, now)
-  if (vitalsText(keep.current, now) !== drawn) $.ui.invalidate('ui.render')
+  if (vitalsText(keep.current, now) !== drawn) redrawBoard($)
 }
 
 function vitalsText(vitals: Vitals, now: number): string {
@@ -2708,7 +2709,7 @@ function noteRequest(
 ): void {
   const drawn = JSON.stringify(keep.current)
   keep.current = change(keep.current)
-  if (JSON.stringify(keep.current) !== drawn) $.ui.invalidate('ui.render')
+  if (JSON.stringify(keep.current) !== drawn) redrawBoard($)
 }
 
 type ClassicFacts = { permission_mode?: string; agent_id?: string }
@@ -2793,7 +2794,7 @@ async function refreshUsage($: EngineInterface, now: number): Promise<void> {
     const read = await readUsageFile($)
     const isChanged = JSON.stringify(read) !== JSON.stringify(usageView.read)
     usageView.read = read
-    if (isChanged) $.ui.invalidate('ui.render')
+    if (isChanged) redrawBoard($)
   } catch (error) {
     $.ui.log(`handily-board: the usage snapshot was not read: ${String(error)}`, { to: 'debug' })
   } finally {
@@ -2836,7 +2837,7 @@ async function countParts($: EngineInterface, keep: PartsKeep): Promise<void> {
   keep.isStale = false
   if (keep.view.kind !== 'read') {
     keep.view = COUNTING_PARTS
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   }
   try {
     const { breakdown } = (await $.session.usage({ breakdown: BREAKDOWN_DETAIL })).context
@@ -2845,7 +2846,7 @@ async function countParts($: EngineInterface, keep: PartsKeep): Promise<void> {
     $.ui.log(`handily-board: the context parts were not counted: ${String(error)}`)
     keep.view = FAILED_PARTS
   }
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function trendOf($: EngineInterface, keep: TrendKeep): Promise<BoardTrend> {
@@ -2872,7 +2873,7 @@ async function noteTrend(
   const after = change(before)
   if (after === before) return
   await setTrend($, keep, after)
-  if (after.tokens !== before.tokens) $.ui.invalidate('ui.render')
+  if (after.tokens !== before.tokens) redrawBoard($)
 }
 
 async function resetAgentLists($: EngineInterface): Promise<void> {
@@ -2948,7 +2949,7 @@ function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id
     holds: () => holds,
     hold: (id, hold) => {
       holds.set(id, hold)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     drawn: () => drawnIn($, paneId),
     delivered: (id, isFailed) => {
@@ -2958,14 +2959,14 @@ function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id
       const held = holds.get(id)
       if (held === undefined) return
       holds.set(id, { ...held, isBusy: false })
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     drafts: () => drafts,
     noteRow: (id, note) => {
       if (notes.get(id) === note) return
       if (note === undefined) notes.delete(id)
       else notes.set(id, note)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     chat: () => ({
       kept: words.kept,
@@ -2980,14 +2981,14 @@ function uiOf($: EngineInterface, keeps: UiKeeps, paneId: string = TASKS_PANE.id
       keepChatOpen(words, id)
       await storeWords($, words)
       holdByPerson(words, await readList(hostOf($)), id, now)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     keepRanOpen: async (id, now) => {
       const list = await readList(hostOf($))
       keepRanOpen(words, list, id)
       await storeWords($, words)
       holdByPerson(words, list, id, now)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     countParts: () => countParts($, parts),
     keepClock: (surface, isTicking) => {
@@ -3009,7 +3010,7 @@ function sessionsHost($: EngineInterface): SessionsHost {
     store: { list: (path) => $.fs.list(path), read: (path) => $.fs.read(path), debug },
     run: (argv, init) => $.process.run(argv, init),
     redraw: () => {
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
     },
     every: (ms, fn) => $.clock.every(ms, fn),
     after: (ms, fn) => $.clock.after(ms, fn),
@@ -3034,7 +3035,7 @@ async function fillAsk(
     refusal = 'the prompt box did not take it'
   }
   machine.fills.set(record, { text, refusal })
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 function listAnswer(list: BoardList): string {
@@ -3391,7 +3392,7 @@ async function tellWithResult($: EngineInterface): Promise<void> {
     const deny = await appendNote($, notes)
     if (deny === undefined) {
       await keepDecisions($)
-      $.ui.invalidate('ui.render')
+      redrawBoard($)
       return
     }
     $.ui.log(`handily-board: the note for Claude waits for the next prompt: ${deny}`, {
@@ -3488,7 +3489,7 @@ async function closeTyped(
   try {
     const at = await $.clock.now()
     const closed = await hostOf($).edit((list) => withTypedClose(list, answer, at))
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
     return closed
   } catch (error) {
     $.ui.log(`handily-board: the typed answer did not close the task: ${String(error)}`)
@@ -3508,7 +3509,7 @@ async function enterTyped($: EngineInterface, closed: TypedClose | undefined): P
 async function reopenTyped($: EngineInterface, closed: TypedClose | undefined): Promise<void> {
   if (closed === undefined) return
   await hostOf($).edit((list) => withTypedBack(list, closed))
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function keepPersonWords($: EngineInterface, words: PersonWords, text: string) {
@@ -3550,7 +3551,7 @@ async function keepPersonCommand(
     const ran = { text, at: await $.clock.now(), seq: words.seq }
     words.commands = keptSinceAsked(words.commands, ran, list)
     await storeWords($, words)
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
   } catch (error) {
     $.ui.log(`handily-board: the command was not kept for task_close: ${String(error)}`, {
       to: 'debug',
@@ -3566,7 +3567,7 @@ async function noteChatAnswers($: EngineInterface, words: PersonWords): Promise<
       to: 'debug',
     })
   }
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
 }
 
 async function takeAnswered($: EngineInterface, isPersonPrompt: boolean): Promise<TakenAnswers> {
@@ -3595,7 +3596,7 @@ function keepBackgroundTick($: EngineInterface, redraw: Redraw, attention: Atten
     return
   }
   redraw.backgroundTimer ??= $.clock.every(BACKGROUND_TICK_MS, () => {
-    $.ui.invalidate('ui.render')
+    redrawBoard($)
     void refreshStatus($, attention)
   })
 }
@@ -3606,7 +3607,7 @@ async function noteBackground(
   attention: AttentionKeep,
 ): Promise<void> {
   keepBackgroundTick($, redraw, attention)
-  $.ui.invalidate('ui.render')
+  redrawBoard($)
   await refreshStatus($, attention)
 }
 
@@ -3716,7 +3717,7 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (result.deny !== undefined) return result
     if (await keepChangedGlyphSetting($, e)) await refreshStatus($, attention)
-    if (await keepChangedPaletteSetting($, e)) $.ui.invalidate('ui.render')
+    if (await keepChangedPaletteSetting($, e)) redrawBoard($)
     return result
   })
 
@@ -3762,7 +3763,7 @@ export const register: Register = (on, options) => {
       noteTurnStart(background)
       if (wasWaiting) {
         keepBackgroundTick($, redraw, attention)
-        $.ui.invalidate('ui.render')
+        redrawBoard($)
         await refreshStatus($, attention)
       }
     } else {
@@ -3896,7 +3897,7 @@ export const register: Register = (on, options) => {
       if (e.source === 'resume') resume.isNoteDue = true
       const wasIdle = background.current.kind === 'idle'
       noteStartSource(background, e.source)
-      if (wasIdle && background.current.kind !== 'idle') $.ui.invalidate('ui.render')
+      if (wasIdle && background.current.kind !== 'idle') redrawBoard($)
     }
     return next(e)
   })
@@ -3987,7 +3988,7 @@ export const register: Register = (on, options) => {
         for (const places of panePlaces.values()) places.log = new Set()
       }
       if (entered.drop === undefined && isPersonPrompt(e)) await clearSentFixes($, e.text)
-      if (entered.drop === undefined && isPersonPrompt(e)) $.ui.invalidate('ui.render')
+      if (entered.drop === undefined && isPersonPrompt(e)) redrawBoard($)
       return entered
     }
     try {
@@ -4213,7 +4214,7 @@ export const register: Register = (on, options) => {
     const input = { id: e.id, reason: e.reason }
     const now = await $.clock.now()
     const kept = await modelKeep(hostOf($), input, e.agentId, words, now)
-    if (!('deny' in kept)) $.ui.invalidate('ui.render')
+    if (!('deny' in kept)) redrawBoard($)
     return answerWithRow($, e.tool_use_id, kept)
   }).catch(($, e, next) => toolFailed($, e.tool, next.error))
   on('tool.call', { tool: TOOL_FINDING }, async ($, e) =>
@@ -4331,7 +4332,7 @@ export const register: Register = (on, options) => {
         return { text: await forYouCommand(host, command.kind, command.text, await $.clock.now()) }
       case 'keep': {
         const text = await personKeep(host, words, command.text, await $.clock.now())
-        $.ui.invalidate('ui.render')
+        redrawBoard($)
         return { text }
       }
       case 'said':
@@ -4357,6 +4358,7 @@ export const register: Register = (on, options) => {
       return next(e)
     }
     if (band === 'off' || e.props.hasSurvey) return yieldBand()
+    await drawnWithBoard($)
     await $.state.get(PANE_CHANGES)
     const isTabSeen = await isSessionTabSeen($)
     redraw.bandSawTab = isTabSeen
@@ -4487,6 +4489,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: TASKS_PANE.id }, async ($, e) => {
+    const shown = await drawnWithBoard($)
     await noteTabSeen($, redraw)
     const { Box, Text, Button } = $.ui.resolve(e)
     const Input = e.surface === 'mobile' ? undefined : $.ui.resolve(e).Input
@@ -4510,7 +4513,7 @@ export const register: Register = (on, options) => {
               isShown: boardKeys.isShown,
               toggle: () => {
                 boardKeys.isShown = !boardKeys.isShown
-                $.ui.invalidate('ui.render')
+                redrawBoard($)
               },
             },
           }
@@ -4544,7 +4547,7 @@ export const register: Register = (on, options) => {
       plansOf($),
       uiOf($, uiKeeps),
       work,
-      findingsOf($),
+      { ...findingsOf($), shown },
       sharedPaneOf($, places, TASKS_PANE.id),
     )
     notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))
@@ -4553,6 +4556,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: HISTORY_PANE.id }, async ($, e) => {
+    await drawnWithBoard($)
     const { Box, Text, Button } = $.ui.resolve(e)
     const now = await $.clock.now()
     if (historyView.read === undefined || now - historyView.at >= HISTORY_READ_EVERY_MS) {
@@ -4566,11 +4570,11 @@ export const register: Register = (on, options) => {
       toggle: (key: string) => {
         if (historyView.open.has(key)) historyView.open.delete(key)
         else historyView.open.add(key)
-        $.ui.invalidate('ui.render')
+        redrawBoard($)
       },
       more: (firstAdded: string | undefined) => {
         historyView.count += HISTORY_PANE_ROWS
-        $.ui.invalidate('ui.render')
+        redrawBoard($)
         if (firstAdded !== undefined) {
           $.ui.focus({ requestId: HISTORY_PANE.id, key: firstAdded }).catch((error: unknown) => {
             $.ui.log(`handily-board: the focus did not move: ${String(error)}`, { to: 'debug' })
@@ -4579,7 +4583,7 @@ export const register: Register = (on, options) => {
       },
       keys: () => {
         historyView.isKeysShown = !historyView.isKeysShown
-        $.ui.invalidate('ui.render')
+        redrawBoard($)
       },
     }
     const glyphs = GLYPH_SETS[await keptGlyphs($)]
@@ -4591,6 +4595,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: SESSIONS_PANE.id }, async ($, e) => {
+    await drawnWithBoard($)
     await noteTabSeen($, redraw)
     const { Box, Text, Button } = $.ui.resolve(e)
     const host = hostOf($)

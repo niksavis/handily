@@ -17,6 +17,8 @@ export type FindingsHost = {
   fillPrompt: (text: string) => Promise<PromptFill>
 }
 
+export type ShownFindings = FindingsHost & { shown: BoardFindings }
+
 export type FindingsPress = {
   file: (id: number) => void
   fix: (id: number) => void
@@ -58,7 +60,11 @@ export function withFinding(
   const finding = { id: current.nextId, text: text.trim(), at }
   return {
     finding,
-    findings: { findings: [...current.findings, finding], nextId: current.nextId + 1 },
+    findings: {
+      ...current,
+      findings: [...current.findings, finding],
+      nextId: current.nextId + 1,
+    },
   }
 }
 

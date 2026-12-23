@@ -87,7 +87,11 @@ export type BoardPersonWords = {
 
 export type BoardFinding = { id: number; text: string; at: number }
 
-export type BoardFindings = { findings: readonly BoardFinding[]; nextId: number }
+export type BoardFindings = {
+  findings: readonly BoardFinding[]
+  nextId: number
+  draws?: number
+}
 
 export type BoardPersonChange = { text: string; tasks: readonly BoardTask[] }
 

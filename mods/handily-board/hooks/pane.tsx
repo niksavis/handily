@@ -68,7 +68,7 @@ import { refusalText } from './machine'
 import { closeWithPrompt } from './said'
 import { type CopyMark, copyMarked, openMarked } from './marks'
 import {
-  type FindingsHost,
+  type ShownFindings,
   dismissFinding,
   drawFindings,
   fileFinding,
@@ -1211,13 +1211,13 @@ export async function drawPane(
   plans: PlanHost,
   ui: PaneUi,
   work: PaneWork,
-  findingsHost: FindingsHost,
+  findingsHost: ShownFindings,
   shared: SharedPane,
 ): Promise<RenderElement> {
   const { Box, Text } = elements
   const act = actor(ui)
   const all = await readList(host)
-  const findings = drawFindings(elements, await findingsHost.read(), {
+  const findings = drawFindings(elements, findingsHost.shown, {
     file: (id) => {
       act(() => fileFinding(findingsHost, id))
     },
