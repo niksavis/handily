@@ -41,6 +41,7 @@ import {
 import {
   clearDrafts,
   closeDraft,
+  draftIdOf,
   draftOf,
   hasLeftPlace,
   leavePlace,
@@ -398,10 +399,10 @@ function foldPortOf($: EngineInterface): FoldPort {
   }
 }
 
-function foldKeysPortOf($: EngineInterface): FoldKeysPort {
+function foldKeysPortOf($: EngineInterface, drafts: Drafts): FoldKeysPort {
   const port = foldPortOf($)
   return {
-    foldOf: (id) => foldOf($, id),
+    foldOf: (id) => foldOf($, id, draftIdOf(drafts, id)),
     keep: (id, next) => port.keep(id, next),
   }
 }
@@ -447,7 +448,6 @@ type DrawnRow = {
   draftId?: string | undefined
   text: string
   isFirstOfReply: boolean
-  isDraft: boolean
   kept: KeptReply | undefined
 }
 
@@ -500,7 +500,6 @@ async function drawReply(
       copyMark: (await $.state.get(COPIED)).value ?? null,
       palette: await shownPalette($, row.surface),
       codeFolds: await codeFoldsOf($, row.id, blocks, row.draftId),
-      isDraft: row.isDraft,
       kept: row.kept,
     },
     await foldOf($, row.id, row.draftId),
@@ -531,7 +530,6 @@ async function drawDraft(
         id: draft.id,
         text: draft.text,
         isFirstOfReply: true,
-        isDraft: true,
         kept: draft.kept,
       },
       actions,
@@ -938,7 +936,7 @@ export const register: Register = (on, options) => {
     const [first, second, ...rest] = words
     if (first === undefined) return { text: await toggle($, defaultMode, promptStyle) }
     if ((first === MORE_ARGUMENT || first === LESS_ARGUMENT) && second === undefined) {
-      return { text: await runFoldKey(longReplies, foldKeysPortOf($), first) }
+      return { text: await runFoldKey(longReplies, foldKeysPortOf($, drafts), first) }
     }
     if (first === MESSAGE_ARGUMENT && rest.length === 0) {
       const picked = pickedMessage(messageSite, second)
@@ -1300,7 +1298,6 @@ export const register: Register = (on, options) => {
             draftId: draft?.id,
             text: e.props.text,
             isFirstOfReply: e.props.isFirstOfReply,
-            isDraft: draft !== null,
             kept: draft?.kept,
           },
           {

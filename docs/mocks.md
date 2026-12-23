@@ -3909,8 +3909,9 @@ An empty block:
   ── mermaid ─────────────────────────────────────────────────────────  [ copy ]
 ```
 
-While the reply streams on the terminal, no text of it shows, and the spinner line shows its
-progress (handily-sr0k5y):
+With the `streaming` setting on `held`, no text of the reply shows while it streams on the
+terminal, and the spinner line shows its progress (handily-sr0k5y). The default shows each
+finished part (handily-pqbc6r):
 
 ```text
 ✻ writing reply · 13 lines · 1 table… (4s · ↓ 203 tokens)
@@ -7504,9 +7505,10 @@ Section 19 (handily-d75xdi) supersedes the block heads, the button places and th
   None is wider than its screen.
 - **Environment.** Terminal first. The desktop app is stated in each part. Mobile draws as the
   desktop does (no pointer: the buttons are native).
-- **Streaming.** On the terminal, reply-view holds back the text of a reply while it streams, and
-  draws the complete reply once (handily-sr0k5y). A text block that streams past 8 seconds draws
-  one whole markdown block at a time (handily-j2wg8z). This holds for every mock here.
+- **Streaming.** On the terminal, reply-view draws each part of a reply when that part is
+  finished (handily-pqbc6r). With the `streaming` setting on `held`, it draws the complete reply
+  once (handily-sr0k5y), and a text block that streams past 8 seconds draws one whole markdown
+  block at a time (handily-j2wg8z). This holds for every mock here.
 
 ### 15.1 Every reply: paragraphs, headings, lists, task lists, quotes and alerts
 

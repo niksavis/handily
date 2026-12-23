@@ -1,5 +1,4 @@
 import { newKeptReply, type KeptReply } from './draw'
-import { holdsLinkDefinition } from './prose'
 
 export type Draft = {
   id: string
@@ -66,12 +65,16 @@ export function draftOf(drafts: Drafts, requestId: string, text: string): Draft 
   const { last } = drafts
   if (last !== null && last.requestId === null && last.text === text.trim()) {
     last.requestId = requestId
-    if (last.isPressed || holdsLinkDefinition(last.text.split('\n'))) {
+    if (last.isPressed) {
       drafts.adopted.set(requestId, { ...last, text: '', kept: undefined })
     }
   }
   if (last?.requestId === requestId && last.text === text.trim()) return last
   return drafts.adopted.get(requestId) ?? null
+}
+
+export function draftIdOf({ last, adopted }: Drafts, requestId: string): string | undefined {
+  return last?.requestId === requestId ? last.id : adopted.get(requestId)?.id
 }
 
 export function clearDrafts(drafts: Drafts): void {

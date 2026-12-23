@@ -66,7 +66,7 @@ function finishedTexts(text: string, size: number): string[] {
 type View = { isWhole: boolean; columns?: number; kept?: KeptReply }
 
 function rowsOf(text: string, { isWhole, columns = COLUMNS, kept }: View): string[] {
-  const tree: unknown = JSON.parse(treeOf(text, { columns, isDraft: true, isWhole, kept }))
+  const tree: unknown = JSON.parse(treeOf(text, { columns, isWhole, kept }))
   return sketchOf(tree, columns).filter((line) => !FOLD_MARK.test(line))
 }
 
@@ -137,6 +137,86 @@ describe('a row on the screen does not change while the reply grows', () => {
   }
 })
 
+const DEFINED = '[d]: https://x.example'
+const REFERENCES = [
+  ['a full reference with its definition at the end', 'See [docs][d].', '● See docs.', 1],
+  ['a reference with empty brackets', 'See [d][].', '● See d.', 1],
+  ['a picture reference', 'See ![docs][d].', '● See docs.', 1],
+  ['a picture inside a reference', 'See [![docs][d]][d].', '● See docs.', 1],
+  ['bold words in a reference', 'See **[docs][d]** now.', '● See docs now.', 0],
+  ['a reference in a numbered list', '1. See [docs][d]', '● 1. See docs', 1],
+  ['a reference in a list', '- See [docs][d]', '● • See docs', 1],
+  ['a reference in a quote', '> See [docs][d]', '● ▌ See docs', 1],
+  ['a reference with no definition', 'See [docs][other].', '● See docs.', 0],
+  ['an index that looks like a reference', 'See [i][j].', '● See [i][j].', 0],
+  ['a reference in a code span', 'See `[docs][d]`.', '● See `[docs][d]`.', 0],
+  ['words in single brackets', 'See [d] now.', '● See [d] now.', 0],
+] as const
+
+function linksOf(text: string): unknown[] {
+  return nodesOf(JSON.parse(treeOf(text, { columns: COLUMNS })))
+    .filter((node) => node.type === 'Link')
+    .map((node) => node.props?.href)
+}
+
+describe('a link by reference never shows its brackets', () => {
+  for (const [what, line, row, links] of REFERENCES) {
+    const text = `${line}\n\nPlain text.\n\n${DEFINED}\n`
+    const address = Array.from({ length: links }, () => 'https://x.example')
+
+    test(`${what} while the reply grows`, () => {
+      const [first = ''] = finishedTexts(text, 1)
+      expect(first.trimEnd()).toBe(line)
+      expect(rowsOf(first, { isWhole: true })).toEqual([row])
+      expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+    })
+
+    test(`${what} at the end`, () => {
+      expect(rowsOf(text, { isWhole: true })).toEqual([row, '', '  Plain text.'])
+      expect(linksOf(text)).toEqual(address)
+    })
+  }
+
+  test('a definition above gives the address at once, also to words in single brackets', () => {
+    const text = `${DEFINED}\n\nSee [d] and [docs][D].\n`
+    expect(rowsOf(text, { isWhole: true })).toEqual(['● See d (x.example) and docs (x.example).'])
+    expect(linksOf(text)).toEqual(['https://x.example', 'https://x.example'])
+  })
+
+  test('a reference in a heading shows its words over the rule of the heading', () => {
+    const text = `## See [docs][d]\n\nPlain text.\n\n${DEFINED}\n`
+    expect(rowsOf(text, { isWhole: true }).slice(0, 2)).toEqual(['● See docs', '  ━━━━━━━━'])
+    expect(linksOf(text)).toEqual(['https://x.example'])
+    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  })
+
+  test('a definition behind a code block reaches a reference before it', () => {
+    const text = `See [docs][d].\n\n${PARTS.code}\n\n${DEFINED}\n`
+    expect(linksOf(text)).toEqual(['https://x.example'])
+    expect(movedRow(text, 7, { isWhole: true })).toBeNull()
+  })
+
+  for (const [place, before, cell] of [
+    ['below', false, '│ docs │'],
+    ['above', true, '│ docs'],
+  ] as const) {
+    test(`a reference in a table cell with its definition ${place}`, () => {
+      const table = '| A |\n| --- |\n| [docs][d] |'
+      const text = (before ? [DEFINED, table, 'End.'] : [table, 'End.', DEFINED]).join('\n\n')
+      const rows = rowsOf(`${text}\n`, { isWhole: true }).join('\n')
+      expect(rows).toContain(cell)
+      expect(rows).not.toContain('[d]')
+      expect(movedRow(`${text}\n`, 1, { isWhole: true })).toBeNull()
+    })
+  }
+
+  test('an address that would show beside its words does not change the row', () => {
+    const text = 'See [docs][d].\n\nPlain text.\n\n[d]: javascript:alert\n'
+    expect(rowsOf(text, { isWhole: true })[0]).toBe('● See docs.')
+    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  })
+})
+
 describe('a finished part is formatted once', () => {
   test('a reply that grows part by part formats each part one time and draws the same rows', () => {
     const text = Array.from(
@@ -151,12 +231,20 @@ describe('a finished part is formatted once', () => {
     expect(kept.made).toBe(12)
   })
 
+  test('a part that grows with its neighbors keeps only its last version', () => {
+    const text = Array.from({ length: 40 }, (_, at) => `See [${String(at)}].`).join('\n\n')
+    const kept = newKeptReply()
+    for (const part of [...finishedTexts(text, 24), text]) rowsOf(part, { isWhole: true, kept })
+    expect(kept.made).toBeGreaterThan(10)
+    expect(kept.items.size).toBe(1)
+  })
+
   test('a new width formats the parts again', () => {
     const kept = newKeptReply()
     const text = join('paragraph', 'table')
-    treeOf(text, { columns: 80, isDraft: true, kept })
-    const narrow = treeOf(text, { columns: 50, isDraft: true, kept })
-    expect(narrow).toBe(treeOf(text, { columns: 50, isDraft: true }))
+    treeOf(text, { columns: 80, kept })
+    const narrow = treeOf(text, { columns: 50, kept })
+    expect(narrow).toBe(treeOf(text, { columns: 50 }))
   })
 })
 
@@ -301,6 +389,23 @@ describe('a streaming reply draws part by part', () => {
     const reply = await finish()
     expect((await shown(reply)).join('\n')).toContain('Last.')
     await reply.press({ key: 'fold' })
+    expect((await shown(reply)).join('\n')).not.toContain('Last.')
+  })
+
+  test('/replies less folds a reply that was opened while it streamed', async ($, on) => {
+    const { spinner, finish } = await streaming($, on, LONG, 'Last.\n')
+    await spinner.press({ key: 'fold' })
+    const reply = await finish()
+    expect((await shown(reply)).join('\n')).toContain('Last.')
+    const { text: answer } = await $.command.run({
+      command: 'replies',
+      args: 'less',
+      origin: { kind: 'sdk' },
+      presentation: { isFullscreen: false, columns: COLUMNS },
+    })
+    expect(answer).toBe(
+      'Folded the last opened reply. /replies more opens the last long reply again.',
+    )
     expect((await shown(reply)).join('\n')).not.toContain('Last.')
   })
 
