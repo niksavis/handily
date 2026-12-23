@@ -70,6 +70,31 @@ function joins(unit: Unit | null, line: string, blanks: number): unit is Unit {
   return blanks === 0 && !interruptsText(line)
 }
 
+function takes(unit: Unit | null, line: string, blanks: number): unit is Unit {
+  if (unit?.kind === 'paragraph' && blanks === 0 && SETEXT_UNDERLINE.test(line)) {
+    unit.kind = 'engine'
+    return true
+  }
+  return joins(unit, line, blanks)
+}
+
+export function unitLength(lines: readonly string[]): number | null {
+  const [first = '', ...rest] = lines
+  if (isSingleLine(first)) return 1
+  const unit: Unit = { kind: openingKind(first), lines: [], blanksBefore: 0 }
+  let blanks = 0
+  for (const [index, line] of rest.entries()) {
+    if (isBlank(line)) {
+      if (unit.kind !== 'list') return index + 1
+      blanks += 1
+      continue
+    }
+    if (!takes(unit, line, blanks)) return index + 1
+    blanks = 0
+  }
+  return null
+}
+
 function unitsOf(lines: readonly string[]): Unit[] {
   const units: Unit[] = []
   let blanks = 0
@@ -79,10 +104,7 @@ function unitsOf(lines: readonly string[]): Unit[] {
       blanks += 1
       continue
     }
-    if (current?.kind === 'paragraph' && blanks === 0 && SETEXT_UNDERLINE.test(line)) {
-      current.kind = 'engine'
-      current.lines.push(line)
-    } else if (joins(current, line, blanks)) {
+    if (takes(current, line, blanks)) {
       current.lines.push(...(blanks > 0 ? [''] : []), line)
     } else {
       current = { kind: openingKind(line), lines: [line], blanksBefore: blanks }

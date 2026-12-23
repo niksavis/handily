@@ -321,7 +321,7 @@ function delimiterOf(line: string, columns: number): Alignment[] | null {
   return cells.map(alignmentOf)
 }
 
-function isTableRow(line: string): boolean {
+export function isTableRow(line: string): boolean {
   return line.trim() !== '' && line.includes('|') && !INDENTED_CODE.test(line)
 }
 
@@ -329,7 +329,10 @@ function fitted(cells: string[], columns: number): string[] {
   return Array.from({ length: columns }, (_, index) => cells[index] ?? '')
 }
 
-function tableAt(lines: readonly string[], start: number): { table: Table; end: number } | null {
+export function tableAt(
+  lines: readonly string[],
+  start: number,
+): { table: Table; end: number } | null {
   const headerLine = lines[start] ?? ''
   if (!isTableRow(headerLine)) return null
   const header = cellsOf(headerLine)
@@ -362,7 +365,7 @@ function isClosing(line: string, fence: string): boolean {
 
 type Opening = { indent: number; marks: string; info: string }
 
-function openingOf(line: string): Opening | null {
+export function openingOf(line: string): Opening | null {
   const found = FENCE_OPENING.exec(line)
   const indent = found?.[1]
   const marks = found?.[2]
@@ -377,7 +380,10 @@ function withoutIndent(line: string, indent: number): string {
   return line.slice(Math.min(spaces, indent))
 }
 
-function fenceAt(lines: readonly string[], start: number): { fence: Fence; end: number } | null {
+export function fenceAt(
+  lines: readonly string[],
+  start: number,
+): { fence: Fence; end: number } | null {
   const opening = openingOf(lines[start] ?? '')
   if (opening === null) return null
   let end = start + 1

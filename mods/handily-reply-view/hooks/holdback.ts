@@ -1,18 +1,21 @@
 import type { HookStream, TurnStepChunk, TurnStepResult } from 'claude-code'
 import type { ReplyViewHeld } from '../types'
 import { DRAWN_CHARACTERS_AT_MOST, plural } from './draw'
+import type { PartReader } from './parts'
 
 export const HOLD_BOUND_MS = 8_000
 
 export const BLOCK_HELD_AT_MOST = 6_000
 
+export const COUNT_SHOWN_EVERY_MS = 250
+
 const FENCE_LINE = /^\s*(```|~~~)/
 
-export const STREAMINGS = ['held', 'live'] as const
+export const STREAMINGS = ['parts', 'held', 'live'] as const
 
 export type Streaming = (typeof STREAMINGS)[number]
 
-export const DEFAULT_STREAMING: Streaming = 'held'
+export const DEFAULT_STREAMING: Streaming = 'parts'
 
 export function isStreaming(value: unknown): value is Streaming {
   return STREAMINGS.some((option) => option === value)
@@ -59,6 +62,20 @@ export type HoldPort = {
   note: (text: string) => Promise<void>
 }
 
+export type PartsPort = {
+  reader: () => PartReader
+  draw: (text: string, now: number) => Promise<void>
+  close: (text: string) => void
+}
+
+type PartHold = {
+  reader: PartReader
+  text: string
+  finished: number
+  parts: number
+  shownAt: number
+}
+
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/
 const PROGRESS_WORD = 'writing reply'
 
@@ -75,9 +92,15 @@ type Hold = {
   engines: number
   line: string
   held: ReplyViewHeld
+  part: PartHold | null
 }
 
-function newHold(index: number, startedAt: number): Hold {
+function newPartHold(port: PartsPort | null): PartHold | null {
+  if (port === null) return null
+  return { reader: port.reader(), text: '', finished: 0, parts: 0, shownAt: -COUNT_SHOWN_EVERY_MS }
+}
+
+function newHold(index: number, startedAt: number, port: PartsPort | null): Hold {
   return {
     index,
     startedAt,
@@ -91,6 +114,7 @@ function newHold(index: number, startedAt: number): Hold {
     engines: 0,
     line: '',
     held: { lines: 0, tables: 0 },
+    part: newPartHold(port),
   }
 }
 
@@ -118,9 +142,32 @@ function releaseNote(hold: Hold, release: Release, now: number): string {
   return `reply-view: block ${String(hold.index)} released by ${release} after ${String(now - hold.startedAt)} ms: ${String(hold.texts)} text and ${String(hold.engines)} engine chunks held`
 }
 
+async function showParts(
+  hold: Hold,
+  part: PartHold,
+  chunk: string,
+  port: HoldPort,
+  parts: PartsPort,
+): Promise<void> {
+  part.text += chunk
+  hold.held = counted(hold, chunk)
+  const finished = part.reader.read(chunk)
+  const isPart = finished > part.finished
+  const now = await port.now()
+  if (isPart) {
+    part.finished = finished
+    part.parts += 1
+    await parts.draw(part.text.slice(0, finished), now)
+  }
+  if (!isPart && now - part.shownAt < COUNT_SHOWN_EVERY_MS) return
+  part.shownAt = now
+  await port.show({ ...hold.held, parts: part.parts })
+}
+
 export async function* heldStep(
   stream: HookStream<TurnStepChunk, TurnStepResult>,
   port: HoldPort,
+  parts: PartsPort | null = null,
 ): AsyncGenerator<TurnStepChunk, TurnStepResult> {
   let hold: Hold | null = null
   const release = async (reason: Release): Promise<TurnStepChunk[]> => {
@@ -128,6 +175,7 @@ export async function* heldStep(
     const chunks = hold.chunks
     hold.chunks = []
     await port.note(releaseNote(hold, reason, await port.now()))
+    parts?.close(hold.part?.text ?? '')
     await port.show(null)
     return chunks
   }
@@ -150,7 +198,7 @@ export async function* heldStep(
       }
       if (hold?.index !== chunk.index) {
         yield* await release('block end')
-        hold = newHold(chunk.index, await port.now())
+        hold = newHold(chunk.index, await port.now(), parts)
       }
       if (hold.isLive) {
         yield chunk
@@ -175,6 +223,10 @@ export async function* heldStep(
       hold.chunks.push(chunk)
       hold.texts += 1
       hold.characters += chunk.text.length
+      if (parts !== null && hold.part !== null) {
+        await showParts(hold, hold.part, chunk.text, port, parts)
+        continue
+      }
       const now = await port.now()
       if (hold.characters > DRAWN_CHARACTERS_AT_MOST) {
         hold.isLive = true
@@ -206,6 +258,7 @@ export async function* heldStep(
       const chunks = hold.chunks
       hold.chunks = []
       await port.note(releaseNote(hold, 'stream end', await port.now()))
+      parts?.close(hold.part?.text ?? '')
       await port.show(null)
       yield* chunks
     }

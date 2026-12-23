@@ -13,6 +13,7 @@ import {
   COPY_WORD,
   DEFAULT_COLUMNS,
   DRAWN_CHARACTERS_AT_MOST,
+  drawsAsDiagram,
   plural,
   REPLY_COPY_LABEL,
   replyCopy,
@@ -21,6 +22,7 @@ import {
   type BlockCopy,
   type BlockKind,
   type CopyLayout,
+  type KeptReply,
   type ReplyActions,
   type ReplyMarks,
 } from './draw'
@@ -35,6 +37,17 @@ import {
   runFoldKey,
   type FoldKeysPort,
 } from './fold-keys'
+import {
+  clearDrafts,
+  closeDraft,
+  draftOf,
+  hasLeftPlace,
+  leavePlace,
+  newDrafts,
+  showDraft,
+  type Draft,
+  type Drafts,
+} from './draft'
 import { diagramHint } from './hint'
 import {
   DEFAULT_STREAMING,
@@ -43,6 +56,7 @@ import {
   progressText,
   STREAMINGS,
   type HoldPort,
+  type PartsPort,
   type Streaming,
 } from './holdback'
 import { jumpTo, PROMPTS_PANE, railCommandOf, runRailCommand, type RailPort } from './jump'
@@ -61,6 +75,7 @@ import {
 } from './footer'
 import { blocksOf, type Block } from './markdown'
 import { DRAWN_DIAGRAM_KINDS, DRAWN_HEADER_WORDS } from './mermaid'
+import { newPartReader } from './parts'
 import { isAsk, structuredMarkdown } from './plain-text'
 import {
   DEFAULT_PROMPT_STYLE,
@@ -111,6 +126,8 @@ const MODE = { plugin: 'handily-reply-view', key: 'mode' } as const
 const RAIL_VERSION = { plugin: 'handily-reply-view', key: 'railVersion' } as const
 const HINTS = { plugin: 'handily-reply-view', key: 'hints' } as const
 const COPIED = { plugin: 'handily-reply-view', key: 'copied' } as const
+const PLACE_LEFT_WITHIN_MS = 100
+
 const HELD = { plugin: 'handily-reply-view', key: 'held' } as const
 const VIEWED_MESSAGE = { plugin: 'handily-reply-view', key: 'viewedMessage' } as const
 const HINTS_ARGUMENT = 'hints'
@@ -387,6 +404,115 @@ function replyActions($: EngineInterface, id: string): ReplyActions {
   }
 }
 
+function draftActions($: EngineInterface, draft: Draft): ReplyActions {
+  const actions = replyActions($, draft.id)
+  return {
+    ...actions,
+    fold: (next, block) => {
+      draft.isPressed = true
+      actions.fold(next, block)
+    },
+  }
+}
+
+type DrawnRow = {
+  elements: Parameters<typeof replyTree>[0]
+  surface: RenderSurface
+  viewport: RenderViewport | undefined
+  id: string
+  draftId?: string | undefined
+  text: string
+  isFirstOfReply: boolean
+  isDraft: boolean
+  kept: KeptReply | undefined
+}
+
+async function hasPlacedRow($: EngineInterface, draft: Draft): Promise<boolean> {
+  try {
+    return (await $.ui.place({ id: draft.id })).isPlaced
+  } catch (error) {
+    logFailure($, 'the finished parts stand at the spinner', error)
+    return false
+  }
+}
+
+function partsPortOf($: EngineInterface, drafts: Drafts, reader: PartsPort['reader']): PartsPort {
+  return {
+    reader,
+    draw: async (text, now) => {
+      const draft = showDraft(drafts, text, now)
+      if (drafts.isFullscreen) draft.isPlaced ??= await hasPlacedRow($, draft)
+    },
+    close: (text) => {
+      closeDraft(drafts, text)
+    },
+  }
+}
+
+type ReplyLook = Pick<
+  Parameters<typeof replyTree>[3],
+  'drawsDiagrams' | 'tableStyle' | 'headingStyle' | 'highlight' | 'replyStyle' | 'sideBySide'
+>
+
+async function drawReply(
+  $: EngineInterface,
+  look: ReplyLook,
+  row: DrawnRow,
+  actions: ReplyActions,
+): Promise<RenderElement | null> {
+  const blocks = blocksOf(row.text)
+  return replyTree(
+    row.elements,
+    row.text,
+    blocks,
+    {
+      ...look,
+      columns: row.viewport?.columns ?? DEFAULT_COLUMNS,
+      hasBullet: hasBulletOn(row.surface),
+      isFirstOfReply: row.isFirstOfReply,
+      surface: row.surface,
+      doneGlyph: (await paneGlyphs($, row.surface)).done,
+      marks: await replyMarks($, row.surface),
+      copyMark: (await $.state.get(COPIED)).value ?? null,
+      palette: await shownPalette($, row.surface),
+      codeFolds: await codeFoldsOf($, row.id, blocks, row.draftId),
+      isDraft: row.isDraft,
+      kept: row.kept,
+    },
+    await foldOf($, row.id, row.draftId),
+    actions,
+  )
+}
+
+type DraftSite = Pick<DrawnRow, 'elements' | 'viewport'> & { draft: Draft }
+
+async function drawDraft(
+  $: EngineInterface,
+  look: ReplyLook,
+  { elements, viewport, draft }: DraftSite,
+): Promise<RenderElement | null> {
+  try {
+    return await drawReply(
+      $,
+      look,
+      {
+        elements,
+        surface: 'terminal',
+        viewport,
+        id: draft.id,
+        text: draft.text,
+        isFirstOfReply: true,
+        isDraft: true,
+        kept: draft.kept,
+      },
+      draftActions($, draft),
+    )
+  } catch (error) {
+    logFailure($, 'the finished parts of the reply wait for its end', error)
+    return null
+  }
+}
+
 type CopyRequest = {
   reply: string | undefined
   word: string
@@ -482,19 +608,29 @@ async function recheckWork($: EngineInterface): Promise<void> {
   }
 }
 
-async function foldOf($: EngineInterface, id: string): Promise<ReplyViewFold> {
-  const { value = 'folded' } = await $.state.get({ plugin: 'handily-reply-view', key: 'folds', id })
-  return value
+async function foldOf($: EngineInterface, id: string, draftId?: string): Promise<ReplyViewFold> {
+  const { value } = await $.state.get({ plugin: 'handily-reply-view', key: 'folds', id })
+  if (value !== undefined) return value
+  return draftId === undefined ? 'folded' : foldOf($, draftId)
 }
 
 async function codeFoldsOf(
   $: EngineInterface,
   id: string,
   blocks: readonly Block[],
+  draftId?: string,
 ): Promise<ReadonlyMap<string, ReplyViewFold>> {
   const folds = await Promise.all(
     codeFoldKeysOf(blocks).map(
-      async (block) => [block, await foldOf($, foldId(id, block))] as const,
+      async (block) =>
+        [
+          block,
+          await foldOf(
+            $,
+            foldId(id, block),
+            draftId === undefined ? undefined : foldId(draftId, block),
+          ),
+        ] as const,
     ),
   )
   return new Map(folds)
@@ -696,6 +832,20 @@ export const register: Register = (on, options) => {
   const railSite: RailSite = { rail: newRail(), version: 0 }
   const messageSite = newMessageSite()
   const longReplies = newLongReplies()
+  const drafts = newDrafts()
+  const newReader = () =>
+    newPartReader({
+      sharesRow: sideBySide === 'on',
+      drawsAsDiagram: (fence) => drawsAsDiagram(drawsDiagrams, fence),
+    })
+  const replyLook: ReplyLook = {
+    drawsDiagrams,
+    tableStyle,
+    headingStyle,
+    highlight,
+    replyStyle,
+    sideBySide,
+  }
   const drawnKinds = drawsDiagrams && defaultMode === 'on' ? DRAWN_HEADER_WORDS : []
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -768,7 +918,8 @@ export const register: Register = (on, options) => {
 
   on('session.end', async ($, e, next) => {
     lastReply = undefined
-    longReplies.ids = []
+    longReplies.ids.clear()
+    clearDrafts(drafts)
     messageSite.message = null
     messageSite.kept = []
     try {
@@ -798,7 +949,11 @@ export const register: Register = (on, options) => {
     if (!(await holdsStep($, e.agentId, holdRule))) return yield* next(e)
     const port = holdPort($)
     try {
-      return yield* heldStep(next(e), port)
+      return yield* heldStep(
+        next(e),
+        port,
+        holdRule.streaming === 'parts' ? partsPortOf($, drafts, newReader) : null,
+      )
     } finally {
       await port.show(null)
     }
@@ -807,9 +962,34 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     messageSite.widest = widestAfter(messageSite.widest, e.viewport)
     if (e.surface !== 'terminal') return next(e)
+    drafts.isFullscreen = e.viewport?.isFullscreen === true
     const { value: held = null } = await $.state.get(HELD)
     if (held === null) return next(e)
-    return next({ ...e, props: { ...e.props, message: progressText(held) } })
+    const engineRow = await next({ ...e, props: { ...e.props, message: progressText(held) } })
+    const draft = drafts.open
+    if (draft === null || draft.isPlaced === true) return engineRow
+    const elements = $.ui.resolve(e)
+    const drawn = await drawDraft($, replyLook, { elements, viewport: e.viewport, draft })
+    if (drawn === null) return engineRow
+    const { Box } = elements
+    return Box({
+      flexDirection: 'column',
+      children: [drawn, engineRow],
+    })
+  })
+
+  on('ui.render', { component: 'Placed' }, async ($, e, next) => {
+    const draft = drafts.open
+    if (e.surface !== 'terminal' || draft?.id !== e.props.id) {
+      leavePlace(drafts, e.props.id)
+      return next(e)
+    }
+    await $.state.get(HELD)
+    const elements = $.ui.resolve(e)
+    const drawn = await drawDraft($, replyLook, { elements, viewport: e.viewport, draft })
+    if (drawn === null) return next(e)
+    const { Box } = elements
+    return Box({ flexDirection: 'column', width: '100%', children: drawn })
   })
 
   on('tool.call', async ($, e, next) => {
@@ -1046,29 +1226,21 @@ export const register: Register = (on, options) => {
     try {
       const { value: mode = defaultMode } = await $.state.get(MODE)
       if (mode === 'on') {
-        const blocks = blocksOf(e.props.text)
-        drawn = replyTree(
-          $.ui.resolve(e),
-          e.props.text,
-          blocks,
+        const draft = draftOf(drafts, e.requestId, e.props.text)
+        drawn = await drawReply(
+          $,
+          replyLook,
           {
-            columns: e.viewport?.columns ?? DEFAULT_COLUMNS,
-            hasBullet: hasBulletOn(e.surface),
-            isFirstOfReply: e.props.isFirstOfReply,
+            elements: $.ui.resolve(e),
             surface: e.surface,
-            drawsDiagrams,
-            tableStyle,
-            headingStyle,
-            doneGlyph: (await paneGlyphs($, e.surface)).done,
-            marks: await replyMarks($, e.surface),
-            copyMark: (await $.state.get(COPIED)).value ?? null,
-            highlight,
-            palette: await shownPalette($, e.surface),
-            codeFolds: await codeFoldsOf($, e.requestId, blocks),
-            replyStyle,
-            sideBySide,
+            viewport: e.viewport,
+            id: e.requestId,
+            draftId: draft?.id,
+            text: e.props.text,
+            isFirstOfReply: e.props.isFirstOfReply,
+            isDraft: draft !== null,
+            kept: draft?.kept,
           },
-          await foldOf($, e.requestId),
           {
             ...replyActions($, e.requestId),
             long: (isLong) => {
@@ -1076,6 +1248,9 @@ export const register: Register = (on, options) => {
             },
           },
         )
+        if (draft?.isPlaced === true && !draft.hasLeft) {
+          await Promise.race([hasLeftPlace(draft), $.clock.sleep(PLACE_LEFT_WITHIN_MS)])
+        }
       }
     } catch (error) {
       logFailure($, `the engine draws reply ${e.requestId}`, error)

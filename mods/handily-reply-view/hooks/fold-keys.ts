@@ -1,6 +1,6 @@
 import type { ReplyViewFold } from '../types'
 
-export type LongReplies = { ids: string[] }
+export type LongReplies = { ids: Set<string> }
 
 export type FoldKeysPort = {
   foldOf: (id: string) => Promise<ReplyViewFold>
@@ -16,17 +16,16 @@ const FOLDED = 'Folded the last opened reply. /replies more opens the last long 
 const NO_OPENED_REPLY = 'No opened reply to fold. /replies more opens the last long reply.'
 
 export function newLongReplies(): LongReplies {
-  return { ids: [] }
+  return { ids: new Set() }
 }
 
 export function noteLong(replies: LongReplies, id: string, isLong: boolean): void {
-  const at = replies.ids.indexOf(id)
-  if (isLong && at === -1) replies.ids.push(id)
-  if (!isLong && at !== -1) replies.ids.splice(at, 1)
+  if (isLong) replies.ids.add(id)
+  else replies.ids.delete(id)
 }
 
 async function openLast(replies: LongReplies, port: FoldKeysPort): Promise<string> {
-  const id = replies.ids.at(-1)
+  const id = [...replies.ids].at(-1)
   if (id === undefined) return NO_LONG_REPLY
   if ((await port.foldOf(id)) === 'open') return ALREADY_OPEN
   await port.keep(id, 'open')
@@ -34,7 +33,7 @@ async function openLast(replies: LongReplies, port: FoldKeysPort): Promise<strin
 }
 
 async function foldLastOpened(replies: LongReplies, port: FoldKeysPort): Promise<string> {
-  for (const id of replies.ids.toReversed()) {
+  for (const id of [...replies.ids].toReversed()) {
     if ((await port.foldOf(id)) === 'open') {
       await port.keep(id, 'folded')
       return FOLDED

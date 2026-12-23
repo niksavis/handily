@@ -108,13 +108,17 @@ buttons at the right edge:
   app, such a reply draws as Claude Code draws it, unless it holds a table or a fenced block.
 - The fold never shows the title line of a diagram alone.
   [A folded diagram](#a-folded-diagram) gives the rule.
-- On the terminal, the view holds back the text of a reply while it streams and draws the reply
-  once, in its final layout. Meanwhile the spinner line shows the progress, such as
-  `writing reply · 12 lines · 1 table`. Text that streams longer than 8 seconds shows one whole
-  markdown block at a time: a paragraph or a list at its blank line, a table at its end, a code
-  block or a diagram at its closing fence. So a long reply never looks stopped, and no block draws
-  as raw text first. A block that stays open past 6,000 characters streams as it comes. Esc
-  shows the held text at once, and the transcript keeps it. The `streaming` setting `live`
+- On the terminal, the view shows a reply part by part while Claude writes it. Each part shows once,
+  when it is finished, in its final layout: a paragraph, a list or a table at its
+  end, a code block or a diagram at its closing fence. Tables and diagrams that can share a row
+  show together. A line that is on the screen does not change later. Only the fold row changes: it
+  shows after 30 lines, and its count grows until the reply ends. Below the parts, the spinner line
+  shows the progress, such as `writing reply · 12 lines · 1 table`. No raw text shows. Esc shows
+  the text that has arrived, and the transcript keeps it. A reply over 60,000 characters shows its
+  parts, and at its end Claude Code draws it.
+- The `streaming` setting `held` keeps the text back and draws the reply once, at its end. Text that
+  streams longer than 8 seconds then shows one whole markdown block at a time, as Claude Code draws
+  it, and a block that stays open past 6,000 characters streams as it comes. The setting `live`
   streams replies as Claude Code draws them.
   The replies of a subagent, and every reply on the desktop app, stream as Claude Code draws them.
 
@@ -2847,7 +2851,7 @@ the end time draw in the number colour of the palette, `planMode`, or `#a6e3a1` 
 | `promptStyle`  | `rule`   | `rule` draws a rule above a prompt that you type. `bar` draws a bar at its left, `bubble` a frame at the right |
 | `replyStyle`   | `off`    | `frame` draws each reply in a frame labelled `● Claude` at 40 columns or more. `off` draws the bullet          |
 | `sideBySide`   | `on`     | `on` draws tables and diagrams that follow each other in one row when they fit. `off` stacks them              |
-| `streaming`    | `held`   | `held` holds back the text of a reply until the view draws it whole. `live` streams it as Claude Code draws it |
+| `streaming`    | `parts`  | `parts` draws each part when it is finished. `held` waits for the whole reply. `live`: as Claude Code draws it |
 
 | Command                  | Effect                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------- |
