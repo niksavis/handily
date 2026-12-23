@@ -1160,6 +1160,11 @@ describe(SESSION_LINE_CRITERION, () => {
         nextId: 2,
         draws: 1,
       })
+      await $.tool.call({
+        tool: 'mcp__handily-board__finding_add',
+        text: 'The list keeps a closed row',
+      })
+      expect(kept.at(-1)).toMatchObject({ nextId: 3, draws: 1 })
     },
   )
 })
