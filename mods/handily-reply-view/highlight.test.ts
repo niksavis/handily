@@ -1063,7 +1063,7 @@ describe('prose that reply-view cannot prove simple goes whole to the engine Mar
       )
       expect(await proseLook(ui)).toEqual({
         markdown: ['Use [docs] for 3 s.'],
-        drawn: ['plain =7= here', 'more =9= text'],
+        drawn: ['plain =7= here', 'more =9= text', '[docs]: https://x.example'],
       })
       await ui.unmount()
     },

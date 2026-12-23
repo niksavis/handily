@@ -2170,9 +2170,10 @@ function placesOf(blocks: readonly Block[]): ReadonlyMap<Block, ProsePlace> {
     blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
   )
   const places = new Map<Block, ProsePlace>()
+  const linked = new Set<string>()
   let start = 0
   for (const block of blocks) {
-    places.set(block, { definitions, start })
+    places.set(block, { definitions, start, linked })
     if (block.kind === 'prose') start += block.lines.length
   }
   return places

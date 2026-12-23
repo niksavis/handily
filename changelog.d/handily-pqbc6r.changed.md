@@ -9,5 +9,6 @@
   its end as before, and `live` streams it as Claude Code draws it. A reply over 60,000 characters
   shows its parts, and at its end Claude Code draws it.
   A table cell shows the words of such a link too. Single brackets such as `[docs]` stay as
-  written when their definition comes later. `/replies less` folds a reply that you opened while
-  it grew. (handily-pqbc6r)
+  written when their definition comes later. The line of a definition stays in the reply unless a
+  link above it has its address, so a list of sources keeps its addresses. `/replies less` folds a
+  reply that you opened while it grew. (handily-pqbc6r)

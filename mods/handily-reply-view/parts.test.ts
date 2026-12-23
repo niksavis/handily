@@ -172,15 +172,50 @@ describe('a link by reference never shows its brackets', () => {
     })
 
     test(`${what} at the end`, () => {
-      expect(rowsOf(text, { isWhole: true })).toEqual([row, '', '  Plain text.'])
+      const source = links === 0 ? ['', `  ${DEFINED}`] : []
+      expect(rowsOf(text, { isWhole: true })).toEqual([row, '', '  Plain text.', ...source])
       expect(linksOf(text)).toEqual(address)
     })
   }
 
   test('a definition above gives the address at once, also to words in single brackets', () => {
     const text = `${DEFINED}\n\nSee [d] and [docs][D].\n`
-    expect(rowsOf(text, { isWhole: true })).toEqual(['● See d (x.example) and docs (x.example).'])
+    expect(rowsOf(text, { isWhole: true })).toEqual([
+      `● ${DEFINED}`,
+      '',
+      '  See d (x.example) and docs (x.example).',
+    ])
     expect(linksOf(text)).toEqual(['https://x.example', 'https://x.example'])
+    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  })
+
+  test('a list of sources keeps each address that no link above it has', () => {
+    const sources = [
+      '[1]: https://x.example/_a_b_',
+      '[2]: https://y.example',
+      '[3]: https://z.example',
+    ]
+    const text = `Read [1].\n\nRead [the second][2].\n\n${sources.join('\n')}\n`
+    expect(rowsOf(text, { isWhole: true })).toEqual([
+      '● Read [1].',
+      '',
+      '  Read the second.',
+      '',
+      '  [1]: https://x.example/_a_b_',
+      '  [3]: https://z.example',
+    ])
+    expect(linksOf(text)).toEqual(['https://y.example'])
+    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
+  })
+
+  test('a reference in prose that Claude Code draws keeps the address in its own line', () => {
+    const text = `See [docs][d] and <b>more</b>.\n\n${DEFINED}\n`
+    const engine = nodesOf(JSON.parse(treeOf(text, { columns: COLUMNS })))
+      .filter((node) => node.type === 'Markdown')
+      .map((node) => node.props?.text ?? node.children)
+    expect(JSON.stringify(engine)).toContain('See docs and')
+    expect(rowsOf(text, { isWhole: true }).at(-1)).toBe(`  ${DEFINED}`)
+    expect(movedRow(text, 1, { isWhole: true })).toBeNull()
   })
 
   test('a reference in a heading shows its words over the rule of the heading', () => {
@@ -205,14 +240,22 @@ describe('a link by reference never shows its brackets', () => {
       const text = (before ? [DEFINED, table, 'End.'] : [table, 'End.', DEFINED]).join('\n\n')
       const rows = rowsOf(`${text}\n`, { isWhole: true }).join('\n')
       expect(rows).toContain(cell)
-      expect(rows).not.toContain('[d]')
+      expect(rows).not.toContain('[docs][d]')
+      expect(rows).toContain(DEFINED)
       expect(movedRow(`${text}\n`, 1, { isWhole: true })).toBeNull()
     })
   }
 
   test('an address that would show beside its words does not change the row', () => {
     const text = 'See [docs][d].\n\nPlain text.\n\n[d]: javascript:alert\n'
-    expect(rowsOf(text, { isWhole: true })[0]).toBe('● See docs.')
+    expect(rowsOf(text, { isWhole: true })).toEqual([
+      '● See docs.',
+      '',
+      '  Plain text.',
+      '',
+      '  [d]: javascript:alert',
+    ])
+    expect(linksOf(text)).toEqual([])
     expect(movedRow(text, 1, { isWhole: true })).toBeNull()
   })
 })

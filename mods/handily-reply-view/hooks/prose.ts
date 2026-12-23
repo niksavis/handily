@@ -11,10 +11,10 @@ import {
   type ListLine,
   type ListMark,
 } from './blocks'
-import { isSimpleLine, shownText, textOfRuns, type Run } from './markdown'
+import { isSimpleLine, PLAIN_MARK, shownText, textOfRuns, type Run } from './markdown'
 import {
+  definedAddress,
   definitionsOf,
-  isDefinition,
   resolvedReferences,
   type Definitions,
   type ReferenceLook,
@@ -204,7 +204,7 @@ function partsOf(unit: Unit, doneGlyph: string): ProsePart[] | null {
   }
 }
 
-export type ProsePlace = { definitions: Definitions; start: number }
+export type ProsePlace = { definitions: Definitions; start: number; linked: Set<string> }
 
 function keepsReferences(unit: Unit): boolean {
   const [first = ''] = unit.lines
@@ -259,37 +259,67 @@ function linkedParts(words: readonly ProsePart[], links: readonly ProsePart[] | 
   return words.map((part, index) => linkedPart(part, links?.[index]))
 }
 
-function withoutDefinitions(units: readonly Unit[]): Unit[] {
-  const kept: Unit[] = []
-  let blanks = 0
-  for (const unit of units) {
-    const blanksBefore = Math.max(blanks, unit.blanksBefore)
-    if (unit.kind === 'engine' && unit.lines.every(isDefinition)) {
-      blanks = blanksBefore
-      continue
-    }
-    kept.push({ ...unit, blanksBefore })
-    blanks = 0
+function runsOfPart(part: ProsePart): Run[] {
+  switch (part.kind) {
+    case 'drawn':
+      return part.line.runs
+    case 'heading':
+      return part.runs
+    case 'quote':
+      return part.lines.flatMap((line) => line.runs)
+    case 'alert':
+      return part.lines.flat()
+    case 'engine':
+    case 'blank':
+    case 'tally':
+      return []
   }
-  return kept
+}
+
+function noteLinks(linked: Set<string>, parts: readonly ProsePart[]): void {
+  for (const { href } of parts.flatMap(runsOfPart)) if (href !== undefined) linked.add(href)
+}
+
+function sourceLine(line: string): ProsePart {
+  const runs = [{ text: shownText(line.trim()), mark: PLAIN_MARK }]
+  return { kind: 'drawn', line: { indent: 0, marker: '', mark: 'none', runs } }
+}
+
+function sourceLines(unit: Unit, linked: ReadonlySet<string>): ProsePart[] | null {
+  if (unit.kind !== 'engine') return null
+  const addresses = unit.lines.map(definedAddress)
+  if (addresses.includes(null)) return null
+  return unit.lines
+    .filter((_, index) => !linked.has(addresses[index] ?? ''))
+    .map((line) => sourceLine(line))
+}
+
+function linkedUnit(found: Unit, unit: Unit, doneGlyph: string, place: ProsePlace) {
+  const words = partsOf(unit, doneGlyph)
+  if (words === null) return null
+  const own = linkedParts(words, partsOf(resolvedUnit(found, place, 'link'), doneGlyph))
+  noteLinks(place.linked, own)
+  return own
 }
 
 export function prosePartsOf(
   lines: readonly string[],
   doneGlyph: string,
-  place: ProsePlace = { definitions: definitionsOf(lines), start: 0 },
+  place: ProsePlace = { definitions: definitionsOf(lines), start: 0, linked: new Set() },
 ): ProsePart[] {
   const parts: ProsePart[] = []
   let isAfterEngine = false
   let isAfterHeading = false
-  for (const found of withoutDefinitions(unitsOf(lines))) {
+  let blanks = 0
+  for (const unread of unitsOf(lines)) {
+    const found = { ...unread, blanksBefore: Math.max(blanks, unread.blanksBefore) }
+    const sources = sourceLines(found, place.linked)
+    blanks = sources?.length === 0 ? found.blanksBefore : 0
+    if (sources?.length === 0) continue
     const unit = resolvedUnit(found, place, 'words')
     const follows = parts.length > 0 && unit.blanksBefore === 0
-    const words: ProsePart[] | null = follows && isAfterEngine ? null : partsOf(unit, doneGlyph)
     const own: ProsePart[] | null =
-      words === null
-        ? null
-        : linkedParts(words, partsOf(resolvedUnit(found, place, 'link'), doneGlyph))
+      sources ?? (follows && isAfterEngine ? null : linkedUnit(found, unit, doneGlyph, place))
     const last = parts.at(-1)
     isAfterEngine = own === null
     if (own === null && last?.kind === 'engine') {

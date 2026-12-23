@@ -15,8 +15,8 @@ function nameOf(label: string): string {
   return label.trim().replaceAll(/\s+/g, ' ').toLowerCase()
 }
 
-export function isDefinition(line: string): boolean {
-  return DEFINITION.test(line)
+export function definedAddress(line: string): string | null {
+  return DEFINITION.exec(line)?.[2] ?? null
 }
 
 export function definitionsOf(lines: readonly string[]): Definitions {
