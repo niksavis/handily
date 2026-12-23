@@ -88,20 +88,20 @@ const QUOTED = /^"([^"]*)"$/
 const MARKDOWN_TEXT = /^`[\s\S]*`$/
 const NICE_TOPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
 const NICE_STEPS = [1, 2, 2.5, 5, 10]
-const FULL = '█'
-const UP_EIGHTHS = ['', '▁', '▂', '▃', '▄', '▅', '▆', '▇']
-const RIGHT_EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉']
-const SHADE = '▒'
-const LEFT_HALF = '▐'
-const ZERO_LINE = '┃'
-const POINT_GLYPHS = ['●', '◇']
+const FULL = '\u2588'
+const UP_EIGHTHS = ['', '\u2581', '\u2582', '\u2583', '\u2584', '\u2585', '\u2586', '\u2587']
+const RIGHT_EIGHTHS = ['', '\u258f', '\u258e', '\u258d', '\u258c', '\u258b', '\u258a', '\u2589']
+const SHADE = '\u2592'
+const LEFT_HALF = '\u2590'
+const ZERO_LINE = '\u2503'
+const POINT_GLYPHS = ['\u25cf', '\u25c7']
 const BAR_GLYPHS = [FULL, SHADE]
-const AXIS_TICK = '┤'
-const AXIS_DOWN = '│'
-const AXIS_CORNER = '└'
-const AXIS_ACROSS = '─'
-const STEP_UP = '╯'
-const STEP_DOWN = '╮'
+const AXIS_TICK = '\u2524'
+const AXIS_DOWN = '\u2502'
+const AXIS_CORNER = '\u2514'
+const AXIS_ACROSS = '\u2500'
+const STEP_UP = '\u256f'
+const STEP_DOWN = '\u256e'
 const SHARE_GAP = ' · '
 const VALUE_INK: Ink = 1
 const AXIS_INK: Ink = 'line'
@@ -153,7 +153,7 @@ function itemsOf(list: string): string[] {
 
 export function cutLabel(text: string, width: number): string {
   if (displayWidth(text) <= width) return text
-  return `${cutToWidth(text, Math.max(width - 1, 0)).trimEnd()}…`
+  return `${cutToWidth(text, Math.max(width - 1, 0)).trimEnd()}\u2026`
 }
 
 function decimalsFor(magnitude: number): number {
@@ -659,13 +659,13 @@ function verticalLines(chart: XyChart, width: number): InkedDrawing | number {
     })
   }
   for (const { series, at } of drawOrder) {
-    for (const [col, row] of pointsOf(series)) sheet.put(row, col, POINT_GLYPHS[at] ?? '●', at)
+    for (const [col, row] of pointsOf(series)) sheet.put(row, col, POINT_GLYPHS[at] ?? '\u25cf', at)
   }
   const base = top + PLOT_ROWS + 1
   putBase(sheet, base, undefined, columns)
   putCategories(sheet, base + 1, chart, columns)
   texts.forEach((row, at) => {
-    const glyph = POINT_GLYPHS[at] ?? '●'
+    const glyph = POINT_GLYPHS[at] ?? '\u25cf'
     sheet.put(base + 2 + at, columns.axis, glyph, at)
     row.forEach((text, category) => {
       const left = centerOf(category) - Math.floor((displayWidth(text) - 1) / 2)

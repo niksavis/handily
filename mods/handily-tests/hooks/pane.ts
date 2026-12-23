@@ -82,7 +82,7 @@ const NO_RUN_LINES = [
 const NO_RUN_TEXT = 'A Bash call that runs vitest, jest, node --test or pytest fills this tab.'
 const DOCK_NOTE = 'a dock (fullscreen, 110 columns) shows every run'
 const PLACE_GAP = 2
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 const COPY_WIDTH = displayWidth(`[ ${COPY_KEY} ]`)
 const DIFF_COLORS: Readonly<Record<string, ThemeKey>> = { '-': 'error', '+': 'success' }
 
@@ -94,7 +94,7 @@ const ROLE_COLORS: Readonly<Record<HeadRole, ThemeKey | undefined>> = {
 }
 
 function rule(elements: PaneElements): RenderElement {
-  return elements.Text({ color: 'subtle', children: '─'.repeat(elements.bodyColumns) })
+  return elements.Text({ color: 'subtle', children: '\u2500'.repeat(elements.bodyColumns) })
 }
 
 function headRow(elements: PaneElements, headline: Headline): RenderElement {

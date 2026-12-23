@@ -103,7 +103,7 @@ export const MAX_TITLE_LENGTH = 200
 
 export const MAX_FULL_TITLE_LENGTH = 2000
 
-const TITLE_CUT_MARK = '…'
+const TITLE_CUT_MARK = '\u2026'
 
 export function cutTitle(title: string): string {
   const characters = Array.from(title)

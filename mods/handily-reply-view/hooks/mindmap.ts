@@ -95,9 +95,19 @@ export function mindmapBuilder(header: Statement): MindmapBuilder | null {
 
 type Frame = { top: string; bottom: string; sides: string; inset: number }
 
-const ROUNDED: Frame = { top: '╭╮', bottom: '╰╯', sides: '││', inset: 0 }
-const SQUARE: Frame = { top: '┌┐', bottom: '└┘', sides: '││', inset: 0 }
-const CIRCLE: Frame = { top: '╭╮', bottom: '╰╯', sides: '()', inset: 1 }
+const ROUNDED: Frame = {
+  top: '\u256d\u256e',
+  bottom: '\u2570\u256f',
+  sides: '\u2502\u2502',
+  inset: 0,
+}
+const SQUARE: Frame = {
+  top: '\u250c\u2510',
+  bottom: '\u2514\u2518',
+  sides: '\u2502\u2502',
+  inset: 0,
+}
+const CIRCLE: Frame = { top: '\u256d\u256e', bottom: '\u2570\u256f', sides: '()', inset: 1 }
 const FRAMES: Readonly<Record<MindmapShape, Frame>> = {
   default: ROUNDED,
   rounded: ROUNDED,
@@ -107,14 +117,14 @@ const FRAMES: Readonly<Record<MindmapShape, Frame>> = {
   hexagon: SQUARE,
   circle: CIRCLE,
 }
-const ACROSS = '─'
-const TRUNK = '┬'
+const ACROSS = '\u2500'
+const TRUNK = '\u252c'
 const TRUNK_COLUMN = 2
 const ROOT_PADDING = 4
 const TRUNK_INDENT = ' '.repeat(TRUNK_COLUMN)
-const BRANCH = '├─ '
-const LAST_BRANCH = '└─ '
-const THROUGH = '│  '
+const BRANCH = '\u251c\u2500 '
+const LAST_BRANCH = '\u2514\u2500 '
+const THROUGH = '\u2502  '
 const PAST = '   '
 const LEAST_LABEL_COLUMNS = 10
 const ROOT_INK: Ink = 'head'

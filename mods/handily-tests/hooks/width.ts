@@ -58,7 +58,7 @@ export function lastToWidth(text: string, width: number): string {
   return kept
 }
 
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 
 export function fitted(text: string, width: number): string {
   if (displayWidth(text) <= width) return text

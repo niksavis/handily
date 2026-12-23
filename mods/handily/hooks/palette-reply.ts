@@ -18,7 +18,7 @@ export type PaletteReport = {
 
 const ROLE_COLUMNS = 17
 const KEY_COLUMNS = 13
-const SETTING_PLACE = '/config › handily'
+const SETTING_PLACE = '/config \u203a handily'
 const MOCHA: PaletteSetting = 'catppuccin-mocha'
 const UNREAD_THEME = 'not read'
 const STATES_LINE = 'States (done, failed, waits, git letters) keep the theme keys.'

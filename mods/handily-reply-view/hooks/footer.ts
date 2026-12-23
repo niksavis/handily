@@ -17,7 +17,7 @@ type FooterElements = Pick<ReplyElements, 'Box' | 'Text'>
 
 type LineEnd = { done: string; time: string }
 
-const GLYPH = '✻'
+const GLYPH = '\u273b'
 const GLYPH_COLUMNS = 2
 const SEPARATOR = ' · '
 const DONE = 'done '

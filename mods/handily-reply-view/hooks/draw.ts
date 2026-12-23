@@ -114,7 +114,7 @@ const HEAD_SEPARATOR = ' · '
 export const COPY_WORD = 'copy'
 const NOT_DRAWN_WORD = 'not drawn'
 export const REPLY_COPY_LABEL = `${COPY_WORD} reply`
-const RULE = '─'
+const RULE = '\u2500'
 const LANGUAGE_TAG = /^[\w+#.-]{1,32}$/
 const TAG_COLUMNS_AT_MOST = 24
 const RULE_COLUMNS_AT_LEAST = 2
@@ -134,9 +134,9 @@ const BOX_SURFACE: RenderSurface = 'terminal'
 const MARGIN_SURFACE: RenderSurface = 'terminal'
 const ROW_SURFACE: RenderSurface = 'terminal'
 const MOCHA = 'catppuccin-mocha'
-const BOX_SIDES = '│  │'.length
-const QUOTE_BAR = '▌ '
-const HEADING_RULE = '━'
+const BOX_SIDES = '\u2502  \u2502'.length
+const QUOTE_BAR = '\u258c '
+const HEADING_RULE = '\u2501'
 const RULED_LEVELS = 2
 const MINOR_LEVEL = 3
 const MARKER_ROLES: Readonly<Record<DrawnLine['mark'], ReplyRole | undefined>> = {
@@ -591,7 +591,7 @@ function headingItem(
   const textLines = lines.map((line, index) => {
     const spans = proseSpans(context, line, look)
     const children = isBoxed
-      ? [edge('│ '), ...spans, edge(`${' '.repeat(widest - runsWidth(line))} │`)]
+      ? [edge('\u2502 '), ...spans, edge(`${' '.repeat(widest - runsWidth(line))} \u2502`)]
       : spans
     return lineBox(context, children, `${key}-line-${String(index)}`)
   })
@@ -600,8 +600,8 @@ function headingItem(
     return framedItem(
       context,
       {
-        top: lineBox(context, [edge(`╭${rule}╮`)], `${key}-top`),
-        bottom: lineBox(context, [edge(`╰${rule}╯`)], `${key}-bottom`),
+        top: lineBox(context, [edge(`\u256d${rule}\u256e`)], `${key}-top`),
+        bottom: lineBox(context, [edge(`\u2570${rule}\u256f`)], `${key}-bottom`),
       },
       textLines,
       key,
@@ -692,20 +692,20 @@ function alertItem(
   const inner = context.width - BOX_SIDES
   const edge = (text: string) => Text({ color, children: text })
   const body = part.lines.flatMap((runs) => wrappedRuns(runs, inner))
-  const top = `╭${RULE} ${word} ${RULE.repeat(Math.max(inner - displayWidth(word) - 1, 0))}╮`
+  const top = `\u256d${RULE} ${word} ${RULE.repeat(Math.max(inner - displayWidth(word) - 1, 0))}\u256e`
   return framedItem(
     context,
     {
       top: lineBox(context, [edge(top)], `${key}-top`),
-      bottom: lineBox(context, [edge(`╰${RULE.repeat(inner + 2)}╯`)], `${key}-bottom`),
+      bottom: lineBox(context, [edge(`\u2570${RULE.repeat(inner + 2)}\u256f`)], `${key}-bottom`),
     },
     body.map((runs, index) =>
       lineBox(
         context,
         [
-          edge('│ '),
+          edge('\u2502 '),
           ...proseSpans(context, runs, {}),
-          edge(`${' '.repeat(Math.max(inner - runsWidth(runs), 0))} │`),
+          edge(`${' '.repeat(Math.max(inner - runsWidth(runs), 0))} \u2502`),
         ],
         `${key}-line-${String(index)}`,
       ),
@@ -2438,7 +2438,7 @@ function withEdge(elements: ReplyElements, layout: ReplyLayout, body: RenderElem
       Box({
         width: BULLET_COLUMNS,
         flexShrink: 0,
-        children: layout.isFirstOfReply ? Text({ children: '●' }) : null,
+        children: layout.isFirstOfReply ? Text({ children: '\u25cf' }) : null,
       }),
       Box({ flexDirection: 'column', flexGrow: 1, flexShrink: 1, children: body }),
     ],

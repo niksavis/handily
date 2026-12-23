@@ -12,7 +12,7 @@ const NARROW_BELOW_COLUMNS = 60
 const BUTTON_CELLS = '[ shown ]'.length
 const GAP = '  '
 const MARK = '>'
-const RULE = '─'
+const RULE = '\u2500'
 const HINT_TEXT = 'ctrl+o shows the whole message.'
 const EMPTY_TEXT = 'No message is shown here yet. Press more on a message row.'
 

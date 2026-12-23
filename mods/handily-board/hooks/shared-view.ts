@@ -585,7 +585,7 @@ export function drawShared(
       ? [Text({ dimColor: true, children: `+${String(hidden)} more in other sessions` })]
       : []),
     ...note,
-    Text({ dimColor: true, children: '─'.repeat(elements.bodyColumns) }),
+    Text({ dimColor: true, children: '\u2500'.repeat(elements.bodyColumns) }),
   ]
 }
 

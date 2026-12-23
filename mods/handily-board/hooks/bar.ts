@@ -1,5 +1,5 @@
-export const BAR_FILLED = '▰'
-export const BAR_EMPTY = '▱'
+export const BAR_FILLED = '\u25b0'
+export const BAR_EMPTY = '\u25b1'
 
 const BAR_CELLS_AT_MOST = 8
 

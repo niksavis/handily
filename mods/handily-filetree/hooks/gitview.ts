@@ -45,9 +45,9 @@ function ageText(ms: number): string {
 
 function aheadBehind(status: GitStatus): HeaderPart[] {
   const ahead: HeaderPart[] =
-    status.ahead > 0 ? [{ text: ` ↑${String(status.ahead)}`, color: 'success' }] : []
+    status.ahead > 0 ? [{ text: ` \u2191${String(status.ahead)}`, color: 'success' }] : []
   const behind: HeaderPart[] =
-    status.behind > 0 ? [{ text: ` ↓${String(status.behind)}`, color: 'warning' }] : []
+    status.behind > 0 ? [{ text: ` \u2193${String(status.behind)}`, color: 'warning' }] : []
   return [...ahead, ...behind]
 }
 
@@ -99,7 +99,7 @@ const GIT_MISSING: readonly NoteLine[] = [
   line('is not shown.', 'plain'),
 ]
 
-const READING: readonly NoteLine[] = [line('Reading git status…', 'dim')]
+const READING: readonly NoteLine[] = [line('Reading git status\u2026', 'dim')]
 
 const LINES_OFF: readonly NoteLine[] = [line('line counts off: git is slow here.', 'dim')]
 

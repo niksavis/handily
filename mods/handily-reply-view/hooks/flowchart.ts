@@ -57,9 +57,9 @@ const LABELS_KEPT = 4096
 const NARROW_TEXT = /^[\x20-\x7e\u2500-\u257f]*$/
 const FRAME_INSETS: Readonly<Record<FlowDirection, number>> = { TD: 2, LR: 1 }
 const FRAME_GAPS: Readonly<Record<FlowDirection, number>> = { TD: 1, LR: 0 }
-const FRAME_ACROSS = '┄'
-const FRAME_DOWN = '┆'
-export const DECISION_MARK = '◇ '
+const FRAME_ACROSS = '\u2504'
+const FRAME_DOWN = '\u2506'
+export const DECISION_MARK = '\u25c7 '
 export const DECISION_INDENT = '  '
 const CONTROL = /\p{Cc}/gu
 const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
@@ -71,44 +71,44 @@ export const RIGHT = 8
 const VERTICAL = UP | DOWN
 const HORIZONTAL = LEFT | RIGHT
 
-const SOLID_VERTICAL = '│'
+const SOLID_VERTICAL = '\u2502'
 
 export const SOLID_GLYPHS: Readonly<Record<number, string>> = {
   [UP]: SOLID_VERTICAL,
   [DOWN]: SOLID_VERTICAL,
   [VERTICAL]: SOLID_VERTICAL,
-  [LEFT]: '─',
-  [RIGHT]: '─',
-  [HORIZONTAL]: '─',
-  [DOWN | RIGHT]: '┌',
-  [DOWN | LEFT]: '┐',
-  [UP | RIGHT]: '└',
-  [UP | LEFT]: '┘',
-  [VERTICAL | RIGHT]: '├',
-  [VERTICAL | LEFT]: '┤',
-  [HORIZONTAL | DOWN]: '┬',
-  [HORIZONTAL | UP]: '┴',
-  [VERTICAL | HORIZONTAL]: '┼',
+  [LEFT]: '\u2500',
+  [RIGHT]: '\u2500',
+  [HORIZONTAL]: '\u2500',
+  [DOWN | RIGHT]: '\u250c',
+  [DOWN | LEFT]: '\u2510',
+  [UP | RIGHT]: '\u2514',
+  [UP | LEFT]: '\u2518',
+  [VERTICAL | RIGHT]: '\u251c',
+  [VERTICAL | LEFT]: '\u2524',
+  [HORIZONTAL | DOWN]: '\u252c',
+  [HORIZONTAL | UP]: '\u2534',
+  [VERTICAL | HORIZONTAL]: '\u253c',
 }
 
-const DASHED_VERTICAL = '╎'
-const DASHED_HORIZONTAL = '╌'
+const DASHED_VERTICAL = '\u254e'
+const DASHED_HORIZONTAL = '\u254c'
 
 type Corners = readonly [string, string, string, string]
 
-export const SQUARE_CORNERS: Corners = ['┌', '┐', '└', '┘']
-export const ROUNDED_CORNERS: Corners = ['╭', '╮', '╰', '╯']
+export const SQUARE_CORNERS: Corners = ['\u250c', '\u2510', '\u2514', '\u2518']
+export const ROUNDED_CORNERS: Corners = ['\u256d', '\u256e', '\u2570', '\u256f']
 const TOO_WIDE_REMEDY = 'Widen the window or shorten the labels'
-const BORDER_ACROSS = '─'
-const BORDER_DOWN = '│'
-const PORT_BELOW = '┬'
-const PORT_ABOVE = '┴'
-const POINT_BAR_ACROSS = '━'
-const POINT_BAR_DOWN = '┃'
-export const ARROW_DOWN = '▼'
-export const ARROW_RIGHT = '▶'
-export const ARROW_LEFT = '◀'
-export const ARROW_UP = '▲'
+const BORDER_ACROSS = '\u2500'
+const BORDER_DOWN = '\u2502'
+const PORT_BELOW = '\u252c'
+const PORT_ABOVE = '\u2534'
+const POINT_BAR_ACROSS = '\u2501'
+const POINT_BAR_DOWN = '\u2503'
+export const ARROW_DOWN = '\u25bc'
+export const ARROW_RIGHT = '\u25b6'
+export const ARROW_LEFT = '\u25c0'
+export const ARROW_UP = '\u25b2'
 
 type Attempt = {
   direction: FlowDirection

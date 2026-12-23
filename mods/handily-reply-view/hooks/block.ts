@@ -314,15 +314,15 @@ const LEAST_ARROW = 3
 const SPACE_ROWS = 1
 const LABEL_ROOM = 4
 const LABEL_GAP_ROOM = 6
-const FRAME_ACROSS = '┄'
-const FRAME_DOWN = '┆'
-const BORDER_ACROSS = '─'
-const BORDER_DOWN = '│'
-const PORT_BELOW = '┬'
-const PORT_ABOVE = '┴'
+const FRAME_ACROSS = '\u2504'
+const FRAME_DOWN = '\u2506'
+const BORDER_ACROSS = '\u2500'
+const BORDER_DOWN = '\u2502'
+const PORT_BELOW = '\u252c'
+const PORT_ABOVE = '\u2534'
 const STROKES: Readonly<Record<Stroke, { across: string; down: string }>> = {
-  solid: { across: '─', down: '│' },
-  dashed: { across: '╌', down: '╎' },
+  solid: { across: '\u2500', down: '\u2502' },
+  dashed: { across: '\u254c', down: '\u254e' },
 }
 const LINE_INK: Ink = 'line'
 const HEAD_INK: Ink = 'head'

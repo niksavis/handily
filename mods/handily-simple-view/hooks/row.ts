@@ -26,7 +26,7 @@ export type BashView = {
 const LABEL_KEPT_CELLS = 40
 const LABEL_SHOWN_AT_LEAST = 8
 const ACTIONS_SPACE_CELLS = 2
-const PENDING_TEXT = '…'
+const PENDING_TEXT = '\u2026'
 const MARKER_CELLS = 2
 const CELL_GAP = 2
 const REFUSED_WORD = 'refused'
@@ -48,7 +48,7 @@ const NO_REASON_TEXT = 'no error text'
 const NO_OUTPUT_TEXT = 'no output'
 const OUTPUT_FILE_TEXT = 'output went to'
 const REASON_JOIN = ' · '
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 const EXIT_NAMES: Readonly<Record<number, string>> = {
   126: 'not executable',
   127: 'command not found',
@@ -94,7 +94,7 @@ function line(
   const dot = elements.Box({
     flexShrink: 0,
     marginRight: MARKER_CELLS - 1,
-    children: elements.Text({ color: marker, children: '●' }),
+    children: elements.Text({ color: marker, children: '\u25cf' }),
   })
   return elements.Box({ key, flexDirection: 'row', children: [dot, ...parts] })
 }

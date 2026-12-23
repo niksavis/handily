@@ -70,9 +70,9 @@ const FOLD_KEY = 'machine:more'
 const FOLD_FROM = 12
 const FOLDED_ROWS = 6
 const SHORT_ID = 8
-const CARD_RULE = '─'
+const CARD_RULE = '\u2500'
 const OWN_BADGE = 'this'
-const NOW_MARK = '▸'
+const NOW_MARK = '\u25b8'
 const CODE_COLOR: ThemeKey = 'permission'
 const RECORD_ID = /\b[a-z][a-z0-9]*-(?=[a-z0-9]*\d)[a-z0-9]{4,7}(?:\.\d+)*\b/
 const DEAD_KEPT_MS = 2 * 60 * 60 * 1000
@@ -89,7 +89,7 @@ const NO_PROCESS_CHECK = 'No process check on this system; a session that ended 
 const DESKTOP_TEXT = 'The store is read only in a terminal session.'
 const UNSET_TEXT =
   'No store folder is set. Set the handily-board option store in /config to the folder that holds sessions/ and asks/.'
-const LOADING_TEXT = 'Reading the store…'
+const LOADING_TEXT = 'Reading the store\u2026'
 const NO_SESSION_TEXT = 'No session has written to the store.'
 const NO_ASK_TEXT = 'No ask is open.'
 

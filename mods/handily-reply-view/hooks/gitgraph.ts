@@ -342,9 +342,9 @@ const RIGHT = 8
 const LANE_COLUMNS = 2
 const LABEL_GAP = 2
 const LEAST_LABEL_COLUMNS = 10
-const ACROSS = '─'
-const DOWNWARD = '│'
-const START = '╷'
+const ACROSS = '\u2500'
+const DOWNWARD = '\u2502'
+const START = '\u2577'
 const GLYPHS: Readonly<Record<number, string>> = {
   [UP | DOWN]: DOWNWARD,
   [DOWN]: START,
@@ -352,22 +352,22 @@ const GLYPHS: Readonly<Record<number, string>> = {
   [LEFT]: ACROSS,
   [RIGHT]: ACROSS,
   [LEFT | RIGHT]: ACROSS,
-  [DOWN | RIGHT]: '╭',
-  [DOWN | LEFT]: '╮',
-  [UP | RIGHT]: '╰',
-  [UP | LEFT]: '╯',
-  [UP | DOWN | RIGHT]: '├',
-  [UP | DOWN | LEFT]: '┤',
-  [DOWN | LEFT | RIGHT]: '┬',
-  [UP | LEFT | RIGHT]: '┴',
-  [UP | DOWN | LEFT | RIGHT]: '┼',
+  [DOWN | RIGHT]: '\u256d',
+  [DOWN | LEFT]: '\u256e',
+  [UP | RIGHT]: '\u2570',
+  [UP | LEFT]: '\u256f',
+  [UP | DOWN | RIGHT]: '\u251c',
+  [UP | DOWN | LEFT]: '\u2524',
+  [DOWN | LEFT | RIGHT]: '\u252c',
+  [UP | LEFT | RIGHT]: '\u2534',
+  [UP | DOWN | LEFT | RIGHT]: '\u253c',
 }
 const COMMIT_GLYPHS: Readonly<Record<CommitType, string>> = {
-  normal: '●',
-  reverse: '⊗',
-  highlight: '▮',
+  normal: '\u25cf',
+  reverse: '\u2297',
+  highlight: '\u25ae',
 }
-const MERGE_GLYPH = '◉'
+const MERGE_GLYPH = '\u25c9'
 const BOLD = { ...PLAIN_LOOKS, isBold: true }
 const ITALIC = { ...PLAIN_LOOKS, isItalic: true }
 

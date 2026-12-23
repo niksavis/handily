@@ -44,7 +44,7 @@ function stepLines(plan: BoardPlan, elements: PaneElements): string[] {
   const lines = shown.map((step, index) => fitted(`${String(index + 1)} ${escaped(step)}`, room))
   const more = plan.steps.length - shown.length
   if (more === 0) return lines
-  return [...lines, `… ${String(more)} more ${more === 1 ? 'step' : 'steps'}`]
+  return [...lines, `\u2026 ${String(more)} more ${more === 1 ? 'step' : 'steps'}`]
 }
 
 function refusalElements(elements: PaneElements, plan: BoardPlan): RenderElement[] {

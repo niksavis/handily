@@ -29,7 +29,7 @@ const ROLE_LABELS: Readonly<Record<GlyphRole, string>> = {
 
 const LABEL_COLUMNS = 10
 
-const SETTING_PLACE = '/config › handily'
+const SETTING_PLACE = '/config \u203a handily'
 
 const PLAIN_TEST_LINES = [
   'The nerd column is a test: when each icon fills one cell between its bars, Glyphs nerd is safe in this terminal.',

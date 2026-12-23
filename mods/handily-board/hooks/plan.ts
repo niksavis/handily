@@ -18,7 +18,7 @@ import { marked, type ToastParts } from './toast'
 export const PLAN_TOOL = 'ExitPlanMode'
 
 const STEPS_AT_LEAST = 2
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 const NUMBERED_ITEM = /^(\d{1,9})[.)][ \t]+(.*)$/
 const FENCE = /^\s*(```|~~~)/
 const INDENTED = /^[ \t]/

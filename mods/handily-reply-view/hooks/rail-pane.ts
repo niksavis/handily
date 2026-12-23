@@ -33,15 +33,15 @@ export type RailActions = {
 
 export const PROMPTS_DRAWN = 100
 const INLINE_ROWS = 8
-const SELECTED_MARK = '▸'
-const RULE = '─'
+const SELECTED_MARK = '\u25b8'
+const RULE = '\u2500'
 const TIME_COLUMNS = 5
 const LEAST_NUMBER_COLUMNS = 2
 const LEAST_TEXT_COLUMNS = 12
 const DETAIL_INDENT = 4
 const DETAIL_PROMPT_LINES = 3
-const MORE_LINES_MARK = ' ⏎ …'
-const CUT_MARK = '…'
+const MORE_LINES_MARK = ' \u23ce \u2026'
+const CUT_MARK = '\u2026'
 const SEPARATOR = ' · '
 const INLINE_GAP = 3
 const BUTTON_CHROME_COLUMNS = '[  ]'.length
@@ -189,7 +189,10 @@ function compactionLine(context: Context, at: number): RenderElement {
   const { Text } = context.elements
   return Text({
     dimColor: true,
-    children: fitted(`── compacted at ${clockTime(at)} ──`, context.layout.bodyColumns),
+    children: fitted(
+      `\u2500\u2500 compacted at ${clockTime(at)} \u2500\u2500`,
+      context.layout.bodyColumns,
+    ),
   })
 }
 

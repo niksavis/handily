@@ -101,14 +101,14 @@ export function timelineBuilder(header: Statement): TimelineBuilder | null {
   return new TimelineBuilder()
 }
 
-const POINT = '● '
-const AXIS = '│ '
+const POINT = '\u25cf '
+const AXIS = '\u2502 '
 const NO_AXIS = '  '
-const BULLET = '• '
+const BULLET = '\u2022 '
 const BULLET_ROOM = '  '
 const COLUMN_GAP = '  '
-const RULE_HEAD = '┄┄ '
-const RULE_FILL = '┄'
+const RULE_HEAD = '\u2504\u2504 '
+const RULE_FILL = '\u2504'
 const RULE_TAIL_AT_LEAST = 2
 const LEAST_LABEL_COLUMNS = 10
 const PERIOD_SHARE = 3

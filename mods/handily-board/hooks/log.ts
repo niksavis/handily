@@ -57,7 +57,7 @@ const MAIN_LOOP = 'main'
 const EMPTY_TEXT = 'Prompts, spawns, edits, errors and denials show here, newest first.'
 const NOTHING_YET = 'nothing yet'
 const BUTTON_CHROME = 4
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 const SHORT_ID = 8
 
 export function withEvent(log: BoardLog, event: LogEvent): BoardLog {
@@ -258,7 +258,7 @@ export function drawLog(outer: PaneElements, view: LogView): RenderElement[] {
       children: [
         Text({
           color: paletteColor('rules', elements.palette),
-          children: '─'.repeat(elements.bodyColumns),
+          children: '\u2500'.repeat(elements.bodyColumns),
         }),
       ],
     }),
