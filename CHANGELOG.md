@@ -6,6 +6,21 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.78.3 - 2026-12-23
+
+An idle session with the board uses much less processor time.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **An idle session with the board uses much less processor time.** Every redraw of the board also
+  drew each tool row on the screen again, through every mod. Now a redraw draws only the board and
+  the line above the prompt. With 40 tool rows on the screen, an idle session went from 9.4 to 2.2
+  percent of a processor core, measured over 57 seconds. A long session still becomes slower with
+  each answer. That is a different cause, and this version does not change it. (handily-4aybeg)
+
 ## handily-reply-view 0.39.2 - 2026-12-23
 
 A streamed reply uses much less processor time.
