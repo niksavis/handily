@@ -126,11 +126,13 @@ async function spinnerMessage($: Engine, world: World): Promise<string | null | 
 }
 
 function mountReply($: Engine, index: number) {
+  const readsState = { text: '', isFirstOfReply: true }
+  const readsNothing = { text: 'Done.', isFirstOfReply: true, isSummary: true } as const
   return $.ui.mount({
     plugin: 'handily-reply-view',
     surface: 'terminal',
     component: 'AssistantMessage',
-    props: { text: 'Done.', isFirstOfReply: true, isSummary: true },
+    props: index % 30 === 0 ? readsState : readsNothing,
     requestId: `reply-${String(index)}`,
     viewport: { columns: 80, rows: 40 },
   })
@@ -188,6 +190,36 @@ describe('a streaming reply is held back', () => {
     expect(texts(after.chunks)).toEqual(['| a | b |\n|---|---|\n', 'Line two\n', 'stop'])
     expect(after.result).toEqual(RESULT)
     expect(await spinnerMessage($, world)).toBeNull()
+  })
+
+  test('a spinner on the screen follows the held lines and gets its own words back', async ($, on) => {
+    const world = await started($, on)
+    const spinner = await $.ui.mount({
+      plugin: 'handily-reply-view',
+      surface: 'terminal',
+      component: 'Spinner',
+      props: SPINNER,
+      requestId: 'spinner',
+      viewport: { columns: 80, rows: 40 },
+    })
+    expect(world.messages.at(-1)).toBeNull()
+    const [one, two] = [gate(), gate()]
+    world.gates.push(one, two)
+    world.chunks = [text('Line one\n'), 'gate', text('Line two\nLine three\n'), 'gate', STOP]
+    const stream = $.turn.step(STEP)
+    const read = watched(stream)
+    await one.reached
+    await spinner.drawn()
+    expect(world.messages.at(-1)).toBe('writing reply · 1 line')
+    one.open()
+    await two.reached
+    await spinner.drawn()
+    expect(world.messages.at(-1)).toBe('writing reply · 3 lines')
+    two.open()
+    await read.first
+    await rest(stream)
+    await spinner.drawn()
+    expect(world.messages.at(-1)).toBeNull()
   })
 
   for (const rows of [100, 3000]) {
