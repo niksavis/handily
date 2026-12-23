@@ -6,6 +6,22 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-reply-view 0.39.2 - 2026-12-23
+
+A streamed reply uses much less processor time.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **A streamed reply uses much less processor time.** The reply view drew each reply on the screen
+  again at each new line of a streamed reply. It now draws only the spinner line again. In a scripted
+  session of 210 seconds with all handily mods, the mods used 63 percent of one processor core before
+  and 12 percent after. Longer sessions were not measured. In the prompts tab, the time of the running
+  prompt, such as `runs 3s`, now changes at the next tool call or at the end of the turn, not at each
+  new line. (handily-pqbc6r)
+
 ## handily-board 0.78.2 - 2026-12-22
 
 An answer that you press on the board leaves after the board shows `received`.
