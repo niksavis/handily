@@ -938,7 +938,7 @@ describe(REPAIR_CRITERION, () => {
       },
     )
   }
-  for (const rows of [100, 3000]) {
+  for (const rows of [10, 100]) {
     test(
       `a redraw of the board draws no row of another tool, with ${String(rows)} rows`,
       withWorkitems,

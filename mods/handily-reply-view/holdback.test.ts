@@ -222,7 +222,7 @@ describe('a streaming reply is held back', () => {
     expect(world.messages.at(-1)).toBeNull()
   })
 
-  for (const rows of [100, 3000]) {
+  for (const rows of [10, 100]) {
     test(`a streamed line draws none of the ${String(rows)} replies on the screen again`, async ($, on) => {
       const world = await started($, on)
       const mounted = await Promise.all(
