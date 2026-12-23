@@ -1,6 +1,12 @@
-import type { On, RenderPropsOf } from 'claude-code'
+import type { On, RenderElement, RenderPropsOf } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
-import { diagramOf, replyTree, type ReplyElements, type ReplyLayout } from '../hooks/draw'
+import {
+  diagramOf,
+  replyTree,
+  type ReplyActions,
+  type ReplyElements,
+  type ReplyLayout,
+} from '../hooks/draw'
 import { blocksOf } from '../hooks/markdown'
 import { displayWidth } from '../hooks/width'
 import { DIAGRAM_BUTTONS, DIAGRAM_RESERVED } from './buttons'
@@ -176,29 +182,35 @@ const FAKE_ELEMENTS = {
   Link: fakeElement('Link'),
 } as unknown as ReplyElements
 
-export function treeOf(text: string, layout: Partial<ReplyLayout>): string {
-  return JSON.stringify(
-    replyTree(
-      FAKE_ELEMENTS,
-      text,
-      blocksOf(text),
-      {
-        columns: COLUMNS,
-        hasBullet: true,
-        isFirstOfReply: true,
-        surface: 'terminal',
-        drawsDiagrams: true,
-        tableStyle: 'box',
-        headingStyle: 'banner',
-        doneGlyph: '✓',
-        highlight: true,
-        palette: 'theme',
-        ...layout,
-      },
-      'folded',
-      { copy: () => undefined, fold: () => undefined },
-    ),
+export function fakeTree(
+  text: string,
+  layout: Partial<ReplyLayout> = {},
+  actions: ReplyActions = { press: () => Promise.resolve() },
+): RenderElement | null {
+  return replyTree(
+    FAKE_ELEMENTS,
+    text,
+    blocksOf(text),
+    {
+      columns: COLUMNS,
+      hasBullet: true,
+      isFirstOfReply: true,
+      surface: 'terminal',
+      drawsDiagrams: true,
+      tableStyle: 'box',
+      headingStyle: 'banner',
+      doneGlyph: '✓',
+      highlight: true,
+      palette: 'theme',
+      ...layout,
+    },
+    'folded',
+    actions,
   )
+}
+
+export function treeOf(text: string, layout: Partial<ReplyLayout>): string {
+  return JSON.stringify(fakeTree(text, layout))
 }
 
 export function diagramBlock(source: string, kind: string, room: number): Drawn {

@@ -1,5 +1,6 @@
-import type { RenderElement, RenderSurface } from 'claude-code'
+import type { RenderElement } from 'claude-code'
 import { erroredOutput, isRecord } from './output'
+import type { PressedButton } from './press'
 import type { RowLook } from './row'
 
 export const DRAWN_CHARACTERS_AT_MOST = 60_000
@@ -20,9 +21,12 @@ export const FOLD_BUTTONS_CELLS =
 
 export type CallOutput = { text: string; lines: string[]; savedTo: string | null }
 
+export const FOLD_KEY = 'fold'
+export const COPY_KEY = 'copy'
+
 export type FoldActions = {
-  press: () => void
-  copy?: (surface: RenderSurface) => void
+  press: (pressed: PressedButton) => Promise<void>
+  hasCopy: boolean
 }
 
 function outputOf(copied: string, drawn: string, savedTo: string | null): CallOutput | null {
@@ -66,23 +70,14 @@ export function foldButtons(look: RowLook, label: FoldLabel, actions: FoldAction
     gap: BUTTON_GAP,
     children: [
       Button({
-        key: 'fold',
+        key: FOLD_KEY,
         label: FOLD_LABELS[label],
         dimColor: label === 'folded',
-        onPress: () => {
-          actions.press()
-        },
+        onPress: actions.press,
       }),
-      actions.copy === undefined
-        ? null
-        : Button({
-            key: 'copy',
-            label: COPY_LABEL,
-            dimColor: true,
-            onPress: (press) => {
-              actions.copy?.(press.surface)
-            },
-          }),
+      actions.hasCopy
+        ? Button({ key: COPY_KEY, label: COPY_LABEL, dimColor: true, onPress: actions.press })
+        : null,
     ],
   })
 }

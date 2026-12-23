@@ -15,6 +15,11 @@ const COPY_REFUSALS: Readonly<Record<CopyRefusal, readonly [string] | readonly [
 
 export const COPY_FAILED: ToastParts = [NOT_COPIED, 'the transcript shows why']
 
+export const BUTTON_GONE: ToastParts = [
+  marked('blocked', 'Nothing done'),
+  'the text of this button is gone',
+]
+
 export function copiedParts(what: string, lines: string): ToastParts {
   return [marked('done', `Copied ${what}`), lines]
 }

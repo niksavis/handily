@@ -262,7 +262,7 @@ function tailLine(look: RowLook, time: Cell, actions: RenderElement | null): Ren
 function rowButtons(look: RowLook, buttons: RowButtons | null): RenderElement | null {
   if (buttons === null) return null
   if (!isNarrow(look)) return foldButtons(look, buttons.label, buttons.actions)
-  return foldButtons(look, buttons.label, { press: buttons.actions.press })
+  return foldButtons(look, buttons.label, { ...buttons.actions, hasCopy: false })
 }
 
 function withReason(

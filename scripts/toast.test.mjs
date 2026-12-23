@@ -31,9 +31,12 @@ const TOAST_MODS = [
 ]
 const COPY_TOAST_FILE = 'copy-toast.ts'
 const COPY_TOAST_MODS = ['handily-reply-view', 'handily-simple-view']
+const PRESS_FILE = 'press.ts'
+const PRESS_MODS = ['handily-reply-view', 'handily-simple-view']
 const SHARED_FILES = [
   { file: TOAST_FILE, mods: TOAST_MODS, list: 'TOAST_MODS' },
   { file: COPY_TOAST_FILE, mods: COPY_TOAST_MODS, list: 'COPY_TOAST_MODS' },
+  { file: PRESS_FILE, mods: PRESS_MODS, list: 'PRESS_MODS' },
 ]
 const TOAST_USES = [
   /(?<!['"`]ui)\.toast\b/,

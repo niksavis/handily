@@ -1,5 +1,6 @@
 import type { Color, Elements, RenderElement, RenderSurface } from 'claude-code'
 import type { ReplyViewCopyMark, ReplyViewFold } from '../types'
+import { offer, type RowPresses } from './press'
 import { drawBlock } from './block'
 import { isCutDrawing } from './drawing'
 import { ALERT_WORDS, runsWidth, wrappedRuns, type AlertKind, type HeadingStyle } from './blocks'
@@ -158,8 +159,6 @@ export type DiagramOutcome = DiagramDrawing | Refusal
 
 export type BlockCopy = { text: string; what: string }
 
-export type MarkedCopy = BlockCopy & { mark: string }
-
 export type ReplyMarks = { done: string; blocked: string; folded: string; opened: string }
 
 export const PLAIN_MARKS: ReplyMarks = {
@@ -184,11 +183,7 @@ export type ReplyElements = Pick<
   'Box' | 'Text' | 'Button' | 'Markdown' | 'Code' | 'Link'
 >
 
-export type ReplyActions = {
-  copy: (copy: MarkedCopy, surface: RenderSurface) => void
-  fold: (next: ReplyViewFold, block?: string) => void
-  long?: (isLong: boolean) => void
-}
+export type ReplyActions = RowPresses<ButtonAction> & { long?: (isLong: boolean) => void }
 
 export type ReplyLayout = {
   columns: number
@@ -217,7 +212,6 @@ export type KeptReply = {
   items: Map<string, ProseItem>
   pieces: Map<string, { piece: Piece; nodesLeft: number }>
   tree: { key: string; element: RenderElement | null; isLong: boolean } | null
-  actions: ReplyActions
 }
 
 type ReplyEdge = 'none' | 'bullet' | 'frame'
@@ -278,18 +272,6 @@ export function newKeptReply(): KeptReply {
     items: new Map(),
     pieces: new Map(),
     tree: null,
-    actions: { copy: () => undefined, fold: () => undefined },
-  }
-}
-
-function lateActions(kept: KeptReply): ReplyActions {
-  return {
-    copy: (copy, surface) => {
-      kept.actions.copy(copy, surface)
-    },
-    fold: (next, block) => {
-      kept.actions.fold(next, block)
-    },
   }
 }
 
@@ -923,7 +905,7 @@ type CopyAction = { key: string; label: string; text: string; what: string }
 
 type FoldAction = { key: string; label: string; next: ReplyViewFold; block?: string }
 
-type ButtonAction = CopyAction | FoldAction
+export type ButtonAction = CopyAction | FoldAction
 
 type CopyState = 'rest' | 'copied' | 'failed'
 
@@ -954,12 +936,7 @@ function copyButton(
   state: CopyState,
 ): RenderElement {
   const { Button, Text } = context.elements
-  const onPress = (press: { surface: RenderSurface }) => {
-    context.actions.copy(
-      { text: action.text, what: action.what, mark: copyMarkKey(action.label, action.text) },
-      press.surface,
-    )
-  }
+  const onPress = context.actions.press
   if (state === 'rest') return Button({ key: action.key, label, dimColor: true, onPress })
   return Button({
     key: action.key,
@@ -976,6 +953,7 @@ function buttonRoom(context: Context): number {
 type FittedButton = { element: RenderElement; rest: number; shown: number; widest: number }
 
 function fittedButton(context: Context, action: ButtonAction): FittedButton {
+  offer(context.actions, action.key, action)
   const room = buttonRoom(context)
   const columnsOf = (label: string) => displayWidth(fitted(label, room)) + BUTTON_CHROME_COLUMNS
   if ('next' in action) {
@@ -989,9 +967,7 @@ function fittedButton(context: Context, action: ButtonAction): FittedButton {
         key: action.key,
         label,
         dimColor: true,
-        onPress: () => {
-          context.actions.fold(action.next, action.block)
-        },
+        onPress: context.actions.press,
       }),
     }
   }
@@ -2458,13 +2434,15 @@ export function replyTree(
 ): RenderElement | null {
   const { kept } = layout
   if (kept === undefined) return drawnTree(elements, text, blocks, layout, fold, actions)
+  if (actions.wanted !== undefined) {
+    return drawnTree(elements, text, blocks, { ...layout, kept: undefined }, fold, actions)
+  }
   keepLook(kept, lookKey(layout))
-  kept.actions = actions
   const key = `${fold} ${text}`
   if (kept.tree?.key !== key) {
     let isLong = false
     const late: ReplyActions = {
-      ...lateActions(kept),
+      press: actions.press,
       long: (next) => {
         isLong = next
       },

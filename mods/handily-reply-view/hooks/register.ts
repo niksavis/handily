@@ -6,7 +6,7 @@ import type {
   RenderViewport,
 } from 'claude-code'
 import type { ReplyViewFold, ReplyViewHeld, ReplyViewMode } from '../types'
-import { COPY_FAILED, copiedParts, copyRefusalParts } from './copy-toast'
+import { BUTTON_GONE, COPY_FAILED, copiedParts, copyRefusalParts } from './copy-toast'
 import {
   blockCopyOf,
   copyMarkKey,
@@ -23,6 +23,7 @@ import {
   type BlockKind,
   type CopyLayout,
   type KeptReply,
+  type ButtonAction,
   type ReplyActions,
   type ReplyMarks,
 } from './draw'
@@ -76,6 +77,15 @@ import {
 import { blocksOf, type Block } from './markdown'
 import { DRAWN_DIAGRAM_KINDS, DRAWN_HEADER_WORDS } from './mermaid'
 import { newPartReader } from './parts'
+import {
+  answerPresses,
+  newPressSite,
+  offer,
+  rowPresses,
+  type DrawnRow as PressedRow,
+  type PressPort,
+  type PressSite,
+} from './press'
 import { isAsk, structuredMarkdown } from './plain-text'
 import {
   DEFAULT_PROMPT_STYLE,
@@ -104,6 +114,7 @@ import {
 import { keepChangedPaletteSetting, keepPaletteSetting, shownPalette } from './palette-setting'
 import { drawRail, railSeatOf } from './rail-pane'
 import {
+  MESSAGE_FOLD_KEY,
   MESSAGE_PANE,
   drawMessagePane,
   newMessageSite,
@@ -115,7 +126,9 @@ import {
   showMessage,
   widestAfter,
   type MessagePort,
+  type MessageSeat,
   type MessageSite,
+  type PeerMessage,
 } from './peer'
 import { DEFAULT_TABLE_STYLE, isTableStyle, TABLE_STYLES, type TableStyle } from './table'
 import { timeFormatOf } from './turn-time'
@@ -393,26 +406,37 @@ function foldKeysPortOf($: EngineInterface): FoldKeysPort {
   }
 }
 
-function replyActions($: EngineInterface, id: string): ReplyActions {
+function pressPortOf<Action>($: EngineInterface, act: PressPort<Action>['act']): PressPort<Action> {
   return {
-    copy: (copy, surface) => {
-      void copyText($, copy.text, copy.what, surface, copy.mark)
+    ask: async () => {
+      const { value: mark = { key: '', isCopied: false } } = await $.state.get(COPIED)
+      await $.state.set(COPIED, { ...mark, asked: (mark.asked ?? 0) + 1 })
     },
-    fold: (next, block) => {
-      void pressFold(foldPortOf($), id, next, block)
+    sleep: (ms) => $.clock.sleep(ms),
+    act,
+    gone: () => {
+      showGlyphToast($, BUTTON_GONE)
+    },
+    fail: (error) => {
+      logFailure($, 'the button did nothing', error)
     },
   }
 }
 
-function draftActions($: EngineInterface, draft: Draft): ReplyActions {
-  const actions = replyActions($, draft.id)
-  return {
-    ...actions,
-    fold: (next, block) => {
-      draft.isPressed = true
-      actions.fold(next, block)
-    },
-  }
+type ReplyPresses = PressSite<ButtonAction>
+
+function replyPort($: EngineInterface): PressPort<ButtonAction> {
+  return pressPortOf($, async (action, id, surface) => {
+    if ('next' in action) await pressFold(foldPortOf($), id, action.next, action.block)
+    else {
+      await copyText($, action.text, action.what, surface, copyMarkKey(action.label, action.text))
+    }
+  })
+}
+
+function rowActions($: EngineInterface, site: ReplyPresses, row: PressedRow): ReplyActions {
+  site.port ??= replyPort($)
+  return rowPresses(site, row)
 }
 
 type DrawnRow = {
@@ -484,15 +508,20 @@ async function drawReply(
   )
 }
 
-type DraftSite = Pick<DrawnRow, 'elements' | 'viewport'> & { draft: Draft }
+type DraftSite = Pick<DrawnRow, 'elements' | 'viewport'> & {
+  draft: Draft
+  presses: ReplyPresses
+  row: PressedRow
+}
 
 async function drawDraft(
   $: EngineInterface,
   look: ReplyLook,
-  { elements, viewport, draft }: DraftSite,
+  { elements, viewport, draft, presses, row }: DraftSite,
 ): Promise<RenderElement | null> {
   try {
-    return await drawReply(
+    const actions = rowActions($, presses, row)
+    const drawn = await drawReply(
       $,
       look,
       {
@@ -505,8 +534,11 @@ async function drawDraft(
         isDraft: true,
         kept: draft.kept,
       },
-      draftActions($, draft),
+      actions,
     )
+    const taken = answerPresses(presses, row, draft.id, actions)
+    if (taken.some((action) => 'next' in action)) draft.isPressed = true
+    return drawn
   } catch (error) {
     logFailure($, 'the finished parts of the reply wait for its end', error)
     return null
@@ -707,10 +739,21 @@ function peerName(props: PeerProps): string | null {
   return props.from?.name ?? null
 }
 
+type OpenMessage = { message: PeerMessage; seat: MessageSeat | undefined }
+
+type MessagePresses = PressSite<OpenMessage>
+
+function messagePressPort($: EngineInterface, site: MessageSite): PressPort<OpenMessage> {
+  return pressPortOf($, async ({ message, seat }) => {
+    await pressMessage(messagePortOf($), site, message, seat)
+  })
+}
+
 async function peerDrawing(
   $: EngineInterface,
-  e: { requestId: string; viewport?: RenderViewport; props: PeerProps },
+  e: PressedRow & { viewport?: RenderViewport; props: PeerProps },
   site: MessageSite,
+  presses: MessagePresses,
   elements: Parameters<typeof peerRow>[0],
 ): Promise<RenderElement | null> {
   const name = peerName(e.props)
@@ -724,29 +767,30 @@ async function peerDrawing(
     key: 'messageFolds',
     id: e.requestId,
   })
-  const viewport = e.viewport
+  await $.state.get(COPIED)
+  presses.port ??= messagePressPort($, site)
+  const { viewport } = e
+  const seat =
+    viewport === undefined
+      ? undefined
+      : {
+          columns: viewport.columns,
+          rows: viewport.rows,
+          isFullscreen: viewport.isFullscreen,
+          widest: site.widest,
+        }
+  const row = rowPresses(presses, e)
+  offer(row, MESSAGE_FOLD_KEY, { message, seat })
+  answerPresses(presses, e, e.requestId, row)
   return peerRow(
     elements,
     message,
     {
-      columns: e.viewport?.columns ?? DEFAULT_COLUMNS,
+      columns: viewport?.columns ?? DEFAULT_COLUMNS,
       isShown: viewed?.requestId === e.requestId,
       isHinted: fold === 'hinted',
     },
-    () => {
-      const seat =
-        viewport === undefined
-          ? undefined
-          : {
-              columns: viewport.columns,
-              rows: viewport.rows,
-              isFullscreen: viewport.isFullscreen,
-              widest: site.widest,
-            }
-      void pressMessage(messagePortOf($), site, message, seat).catch((error: unknown) => {
-        logFailure($, `message ${e.requestId} did not open`, error)
-      })
-    },
+    row.press,
   )
 }
 
@@ -833,6 +877,8 @@ export const register: Register = (on, options) => {
   const messageSite = newMessageSite()
   const longReplies = newLongReplies()
   const drafts = newDrafts()
+  const presses: ReplyPresses = newPressSite()
+  const messagePresses: MessagePresses = newPressSite()
   const newReader = () =>
     newPartReader({
       sharesRow: sideBySide === 'on',
@@ -969,7 +1015,13 @@ export const register: Register = (on, options) => {
     const draft = drafts.open
     if (draft === null || draft.isPlaced === true) return engineRow
     const elements = $.ui.resolve(e)
-    const drawn = await drawDraft($, replyLook, { elements, viewport: e.viewport, draft })
+    const drawn = await drawDraft($, replyLook, {
+      elements,
+      viewport: e.viewport,
+      draft,
+      presses,
+      row: e,
+    })
     if (drawn === null) return engineRow
     const { Box } = elements
     return Box({
@@ -986,7 +1038,13 @@ export const register: Register = (on, options) => {
     }
     await $.state.get(HELD)
     const elements = $.ui.resolve(e)
-    const drawn = await drawDraft($, replyLook, { elements, viewport: e.viewport, draft })
+    const drawn = await drawDraft($, replyLook, {
+      elements,
+      viewport: e.viewport,
+      draft,
+      presses,
+      row: e,
+    })
     if (drawn === null) return next(e)
     const { Box } = elements
     return Box({ flexDirection: 'column', width: '100%', children: drawn })
@@ -1125,10 +1183,12 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: MESSAGE_PANE.id }, async ($, e) => {
     messageSite.widest = widestAfter(messageSite.widest, e.viewport)
     await $.state.get(VIEWED_MESSAGE)
+    await $.state.get(COPIED)
     const elements = $.ui.resolve(e)
     const { Box, Text, Button } = elements
     const message = messageSite.message
     let body: RenderElement | null = null
+    const actions = rowActions($, presses, e)
     try {
       const markdown = message === null ? null : structuredMarkdown(message.lines)
       if (message !== null && markdown !== null) {
@@ -1153,8 +1213,9 @@ export const register: Register = (on, options) => {
             isWhole: true,
           },
           'open',
-          replyActions($, message.requestId),
+          actions,
         )
+        answerPresses(presses, e, message.requestId, actions)
       }
     } catch (error) {
       logFailure($, 'the message tab draws the message as sent', error)
@@ -1182,7 +1243,7 @@ export const register: Register = (on, options) => {
         const { value: mode = defaultMode } = await $.state.get(MODE)
         if (mode === 'on') {
           const { Box, Text, Button } = $.ui.resolve(e)
-          peer = await peerDrawing($, e, messageSite, { Box, Text, Button })
+          peer = await peerDrawing($, e, messageSite, messagePresses, { Box, Text, Button })
         }
       } catch (error) {
         logFailure($, `the engine draws message ${e.requestId}`, error)
@@ -1227,6 +1288,7 @@ export const register: Register = (on, options) => {
       const { value: mode = defaultMode } = await $.state.get(MODE)
       if (mode === 'on') {
         const draft = draftOf(drafts, e.requestId, e.props.text)
+        const actions = rowActions($, presses, e)
         drawn = await drawReply(
           $,
           replyLook,
@@ -1242,12 +1304,13 @@ export const register: Register = (on, options) => {
             kept: draft?.kept,
           },
           {
-            ...replyActions($, e.requestId),
+            ...actions,
             long: (isLong) => {
               noteLong(longReplies, e.requestId, isLong)
             },
           },
         )
+        answerPresses(presses, e, e.requestId, actions)
         if (draft?.isPlaced === true && !draft.hasLeft) {
           await Promise.race([hasLeftPlace(draft), $.clock.sleep(PLACE_LEFT_WITHIN_MS)])
         }
