@@ -55,7 +55,7 @@ const ANSWER_WAIT = 'an answer'
 const STOPPED_AT_LIMIT = 'max_tokens'
 const STALL_COLOR: ThemeKey = 'warning'
 const RETRY_COLOR: ThemeKey = 'warning'
-const RUNNING_LEAD = '▸ '
+const RUNNING_LEAD = '\u25b8 '
 const PART_LEAD = ' · '
 const LOOKS_BEFORE_RETRY: ReadonlySet<AgentLook> = new Set<AgentLook>(['needsYou', 'failed'])
 const OPENABLE_LOOKS: ReadonlySet<AgentLook> = new Set<AgentLook>(['running', 'asked', 'needsYou'])
@@ -67,14 +67,14 @@ const ANSWER_LEAD = 'answer: '
 const NO_ANSWER_YET = 'none yet'
 const NO_ANSWER = 'none'
 const FAILED_ANSWER = 'none, the run failed'
-const RUNNING_CALL_LOOK: TextStyle & { mark: string } = { mark: '▸', dimColor: true }
+const RUNNING_CALL_LOOK: TextStyle & { mark: string } = { mark: '\u25b8', dimColor: true }
 const CALL_SIGNALS: Record<Exclude<AgentCallLine['outcome'], 'running'>, Signal> = {
   ok: 'done',
   failed: 'blocked',
   denied: 'blocked',
 }
-const NO_CONTEXT = 'ctx —'
-const NO_TOKENS = 'ctx —  out —'
+const NO_CONTEXT = 'ctx \u2014'
+const NO_TOKENS = 'ctx \u2014  out \u2014'
 const THOUSAND = 1_000
 const CONTEXT_COLUMNS = 7
 const UNLISTED_LOOK = { mark: '?', color: 'inactive' } as const satisfies {
@@ -968,7 +968,7 @@ export function drawAgents(
           children: [
             Text({
               color: paletteColor('rules', elements.palette),
-              children: '─'.repeat(elements.bodyColumns),
+              children: '\u2500'.repeat(elements.bodyColumns),
             }),
           ],
         }),

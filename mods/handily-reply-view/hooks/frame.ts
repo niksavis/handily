@@ -7,15 +7,15 @@ export type ReplyStyle = (typeof REPLY_STYLES)[number]
 
 export const DEFAULT_REPLY_STYLE: ReplyStyle = 'off'
 
-export const FRAME_COLUMNS = '│  │'.length
+export const FRAME_COLUMNS = '\u2502  \u2502'.length
 
 export type FrameLook = { color: Color | undefined; isFirstOfReply: boolean }
 
 const FRAME_COLUMNS_AT_LEAST = 40
 const FRAME_BORDER = 'round'
 const FRAME_PADDING = 1
-const LABEL = ' ● Claude '
-const LABEL_LEFT = '╭─'.length
+const LABEL = ' \u25cf Claude '
+const LABEL_LEFT = '\u256d\u2500'.length
 
 export function isReplyStyle(value: unknown): value is ReplyStyle {
   return REPLY_STYLES.some((style) => style === value)

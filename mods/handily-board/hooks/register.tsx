@@ -3320,7 +3320,7 @@ async function modelAssign(
   const cut =
     task.fullTitle === undefined
       ? ''
-      : ` The title has ${String(textLength(task.fullTitle))} characters, so the board shows the first ${String(MAX_TITLE_LENGTH - 1)} characters and … as the title, and the whole text under the task.`
+      : ` The title has ${String(textLength(task.fullTitle))} characters, so the board shows the first ${String(MAX_TITLE_LENGTH - 1)} characters and \u2026 as the title, and the whole text under the task.`
   const lead = `Assigned task ${String(task.id)} to the person (${asked.kind}, open): ${taskText(task)}.${cut} The result comes later, with a tool result or a prompt; do not wait for it in this turn.`
   return {
     answer: { result: await changedResult(host, lead, [task]), row: assignedRow(task) },

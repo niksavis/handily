@@ -24,10 +24,11 @@ const OTHER_WORDS: ReadonlySet<string> = new Set([
   'tusk',
 ])
 const TYPED_ANSWER =
-  /^\s*(\p{L}{3,5})\s*#?(\d{1,6})(?:\s*[-:;,!?…=>→)\]–—]+\s*|\s*\.+(?!\d)\s*|\s+)(\S[\s\S]*)$/u
+  /^\s*(\p{L}{3,5})\s*#?(\d{1,6})(?:\s*[-:;,!?\u2026=>\u2192)\]\u2013\u2014]+\s*|\s*\.+(?!\d)\s*|\s+)(\S[\s\S]*)$/u
 const UNSAFE = /[\p{Cc}\p{Bidi_Control}]/gu
 const RECOMMENDED = /\s*\(recommended\)$/iu
-const EDGE_MARKS = /^["'“”‘’`]+|["'“”‘’`]*[.!]?["'“”‘’`]*$/gu
+const EDGE_MARKS =
+  /^["'\u201c\u201d\u2018\u2019`]+|["'\u201c\u201d\u2018\u2019`]*[.!]?["'\u201c\u201d\u2018\u2019`]*$/gu
 const DONE = 'done'
 
 function isOneLetterMore(long: string, short: string): boolean {

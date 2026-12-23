@@ -2,7 +2,7 @@ import { displayWidth } from './width'
 
 const PLAIN_TAGS: ReadonlySet<string> = new Set(['', 'text', 'txt', 'plaintext', 'ascii', 'none'])
 const DRAWING_MARKS: readonly RegExp[] = [
-  /[─-╿]/,
+  /[\u2500-\u257f]/,
   /\+[-=]+\+/,
   /^[\s|]*[|`\\][-=]{2,}\s/,
   /-{2,}>|<-{2,}/,

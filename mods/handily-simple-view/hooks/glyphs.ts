@@ -19,17 +19,17 @@ export type GlyphSet = Readonly<Record<GlyphRole, string>>
 
 export const GLYPH_SETS: Readonly<Record<GlyphSetting, GlyphSet>> = {
   plain: {
-    doing: '▶',
-    done: '✓',
-    toDo: '○',
-    blocked: '■',
-    waitsForYou: '◆',
-    edited: '✎',
-    read: '◦',
-    folderClosed: '▸',
-    folderOpen: '▾',
+    doing: '\u25b6',
+    done: '\u2713',
+    toDo: '\u25cb',
+    blocked: '\u25a0',
+    waitsForYou: '\u25c6',
+    edited: '\u270e',
+    read: '\u25e6',
+    folderClosed: '\u25b8',
+    folderOpen: '\u25be',
     branch: '·',
-    waiting: '◷',
+    waiting: '\u25f7',
   },
   nerd: {
     doing: '\u{EB2C}',

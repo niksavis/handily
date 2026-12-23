@@ -586,7 +586,7 @@ type DrawSite = {
 }
 
 function stateWord(state: BashState): string {
-  if (state.kind === 'pending') return '…'
+  if (state.kind === 'pending') return '\u2026'
   return state.kind === 'running' ? 'running' : endWord(state)
 }
 

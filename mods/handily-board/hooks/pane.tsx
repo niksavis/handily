@@ -229,7 +229,7 @@ export type RowLayout = {
   toggleAmong: (rowKey: string, among: readonly string[]) => void
 }
 
-const MORE_LABEL = '…'
+const MORE_LABEL = '\u2026'
 const BUTTON_CHROME = 4
 const BUTTON_GAP = 1
 const DETAIL_SHARE_OF_ROOM = 0.5
@@ -580,7 +580,7 @@ function taskRow(
 
 function lastCallText(work: PaneWork): string {
   const { last } = work.activity
-  return last === null ? '▸ no tool call yet' : `▸ ${callText(last)}`
+  return last === null ? '\u25b8 no tool call yet' : `\u25b8 ${callText(last)}`
 }
 
 function inlineCallDetail(task: BoardTask, work: PaneWork): Cell {

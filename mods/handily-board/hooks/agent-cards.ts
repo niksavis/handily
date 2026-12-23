@@ -10,10 +10,10 @@ const CARD_GAP = 1
 const SIDE_COLUMNS = 2
 const HOTKEY_COLUMNS = 3
 const MARK_COLUMNS = 2
-const EDGE = '─'
-const TOP = ['╭', '╮'] as const
-const BOTTOM = ['╰', '╯'] as const
-const SIDES = ['│ ', ' │'] as const
+const EDGE = '\u2500'
+const TOP = ['\u256d', '\u256e'] as const
+const BOTTOM = ['\u2570', '\u256f'] as const
+const SIDES = ['\u2502 ', ' \u2502'] as const
 const SECOND_MS = 1000
 const SECONDS_PER_MINUTE = 60
 const SECONDS_PER_HOUR = 3600
@@ -85,7 +85,7 @@ function bodyTexts(card: CardFacts, inner: number): CardText[] {
 
 function cutCardName(name: string, room: number): string {
   if (displayWidth(name) <= room) return name
-  return `${cutToWidth(name, Math.max(room - 1, 0))}…`
+  return `${cutToWidth(name, Math.max(room - 1, 0))}\u2026`
 }
 
 type Segment = RenderElement[]

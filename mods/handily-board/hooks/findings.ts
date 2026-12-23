@@ -207,6 +207,6 @@ export function drawFindings(
       ],
     }),
     ...shown.map((finding) => findingRow(elements, finding, idWidth, press)),
-    Text({ dimColor: true, children: '─'.repeat(elements.bodyColumns) }),
+    Text({ dimColor: true, children: '\u2500'.repeat(elements.bodyColumns) }),
   ]
 }

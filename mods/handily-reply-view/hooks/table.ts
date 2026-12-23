@@ -13,12 +13,12 @@ import {
 } from './markdown'
 import { cutToWidth, displayWidth, fitted, graphemesOf, padToWidth } from './width'
 
-const COLUMN_RULE = '│'
+const COLUMN_RULE = '\u2502'
 const COLUMN_GAP = displayWidth(` ${COLUMN_RULE} `)
 const SIDE_COLUMNS = displayWidth(`${COLUMN_RULE} `)
 const LONG_COLUMN_CELLS_AT_LEAST = 12
 const COLUMN_CELLS_AT_LEAST = 6
-export const CUT_MARK = '…'
+export const CUT_MARK = '\u2026'
 
 export const TABLE_STYLES = ['rules', 'box'] as const
 
@@ -44,17 +44,17 @@ export type TableFrame = {
 export const TABLE_FRAMES: Readonly<Record<TableStyle, TableFrame>> = {
   rules: {
     top: null,
-    header: { left: '', fill: '═', cross: '╪', right: '' },
-    row: { left: '', fill: '┄', cross: '┼', right: '' },
+    header: { left: '', fill: '\u2550', cross: '\u256a', right: '' },
+    row: { left: '', fill: '\u2504', cross: '\u253c', right: '' },
     bottom: null,
     hasSides: false,
     rulesEveryRow: false,
   },
   box: {
-    top: { left: '┌', fill: '─', cross: '┬', right: '┐' },
-    header: { left: '╞', fill: '═', cross: '╪', right: '╡' },
-    row: { left: '├', fill: '─', cross: '┼', right: '┤' },
-    bottom: { left: '└', fill: '─', cross: '┴', right: '┘' },
+    top: { left: '\u250c', fill: '\u2500', cross: '\u252c', right: '\u2510' },
+    header: { left: '\u255e', fill: '\u2550', cross: '\u256a', right: '\u2561' },
+    row: { left: '\u251c', fill: '\u2500', cross: '\u253c', right: '\u2524' },
+    bottom: { left: '\u2514', fill: '\u2500', cross: '\u2534', right: '\u2518' },
     hasSides: true,
     rulesEveryRow: true,
   },

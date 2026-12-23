@@ -8,7 +8,7 @@ import { plainLine, wrappedLine, type Span, type StyledLine } from './wrap'
 
 export const VIEWER_PANE = { id: 'call', title: 'call' } as const
 export const DOCK_FROM_COLUMNS = 110
-const RULE = '─'
+const RULE = '\u2500'
 const EMPTY_TEXT =
   'No call is shown here. Press more on a tool row, or run /simple open. /simple close closes this tab.'
 const UNREAD_TEXT = 'The saved output could not be read.'
@@ -259,7 +259,9 @@ function blockElements(
 function noteLines(left: number, call: ViewedCall): BodyBlock {
   const notes: StyledLine[] = []
   if (left > 0) {
-    notes.push(plainLine(`… ${plural(left, 'more line')} not drawn. Copy takes all of them.`, true))
+    notes.push(
+      plainLine(`\u2026 ${plural(left, 'more line')} not drawn. Copy takes all of them.`, true),
+    )
   }
   if (call.output.lines.length === 0) notes.push(plainLine('No output.', true))
   return { kind: 'rows', lines: notes }

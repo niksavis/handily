@@ -13,5 +13,5 @@ export function lastSegment(path: string): string {
 export function cutName(name: string, width: number): string {
   if (displayWidth(name) <= width) return name
   const head = cutToWidth(name, NAME_HEAD)
-  return `${head}…${lastToWidth(name, Math.max(width - displayWidth(head) - 1, 0))}`
+  return `${head}\u2026${lastToWidth(name, Math.max(width - displayWidth(head) - 1, 0))}`
 }

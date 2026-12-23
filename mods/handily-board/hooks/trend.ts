@@ -6,7 +6,16 @@ export const TREND_TURNS = 20
 export const PACE_TURNS = 5
 
 const READINGS_AT_LEAST = 2
-const BAR_LEVELS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'] as const
+const BAR_LEVELS = [
+  '\u2581',
+  '\u2582',
+  '\u2583',
+  '\u2584',
+  '\u2585',
+  '\u2586',
+  '\u2587',
+  '\u2588',
+] as const
 const NO_GROWTH = 'no growth'
 const NO_READING = 'trend: no context reading yet'
 const NO_READING_SHORT = 'trend: no reading yet'

@@ -28,27 +28,27 @@ export type StackTie = { from: number; to: number; rank: number }
 type Facing = 'up' | 'down' | 'left'
 
 const MARK_GLYPHS: Readonly<Record<StackMark, Readonly<Record<Facing, string>>>> = {
-  triangle: { up: '△', down: '▽', left: '◁' },
-  diamond: { up: '◆', down: '◆', left: '◆' },
-  hollowDiamond: { up: '◇', down: '◇', left: '◇' },
-  arrow: { up: '▲', down: '▼', left: '◀' },
-  circledPlus: { up: '⊕', down: '⊕', left: '⊕' },
+  triangle: { up: '\u25b3', down: '\u25bd', left: '\u25c1' },
+  diamond: { up: '\u25c6', down: '\u25c6', left: '\u25c6' },
+  hollowDiamond: { up: '\u25c7', down: '\u25c7', left: '\u25c7' },
+  arrow: { up: '\u25b2', down: '\u25bc', left: '\u25c0' },
+  circledPlus: { up: '\u2295', down: '\u2295', left: '\u2295' },
 }
 
 const STROKES: Readonly<Record<Stroke, { across: string; down: string }>> = {
-  solid: { across: '─', down: '│' },
-  dashed: { across: '╌', down: '╎' },
+  solid: { across: '\u2500', down: '\u2502' },
+  dashed: { across: '\u254c', down: '\u254e' },
 }
 
-const BORDER_ACROSS = '─'
-const BORDER_DOWN = '│'
-const RULE_LEFT = '├'
-const RULE_RIGHT = '┤'
-const PORT_BELOW = '┬'
-const PORT_ABOVE = '┴'
-const STUB_PORT = '├'
-const EXIT_CORNER = '┐'
-const ENTRY_CORNER = '┘'
+const BORDER_ACROSS = '\u2500'
+const BORDER_DOWN = '\u2502'
+const RULE_LEFT = '\u251c'
+const RULE_RIGHT = '\u2524'
+const PORT_BELOW = '\u252c'
+const PORT_ABOVE = '\u2534'
+const STUB_PORT = '\u251c'
+const EXIT_CORNER = '\u2510'
+const ENTRY_CORNER = '\u2518'
 const LABEL_GAP = 2
 const STUB_ROOM = 4
 const BARE_STUB_ROOM = 2

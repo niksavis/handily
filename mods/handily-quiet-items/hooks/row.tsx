@@ -35,7 +35,7 @@ export function rowsFromDiff(diff: Diff, writes: readonly TrackerWrite[]): Quiet
 export function cutTitle(title: string, length: number): string {
   const graphemes = Array.from(new Intl.Segmenter().segment(title), (part) => part.segment)
   if (graphemes.length <= length) return title
-  return `${graphemes.slice(0, length).join('').trimEnd()}…`
+  return `${graphemes.slice(0, length).join('').trimEnd()}\u2026`
 }
 
 type CellStyle = Omit<Parameters<RowElements['Text']>[0], 'children'>
@@ -57,7 +57,7 @@ function line({ elements, hasToolMarker }: RowLook, key: string, cells: RenderEl
   const marker = elements.Box({
     flexShrink: 0,
     marginRight: 1,
-    children: elements.Text({ color: 'success', children: '●' }),
+    children: elements.Text({ color: 'success', children: '\u25cf' }),
   })
   return elements.Box({ key, flexDirection: 'row', children: [marker, columns] })
 }

@@ -71,8 +71,8 @@ const QUOTES = /^(["'])(.*)\1$/
 const ESCAPED_QUOTE = /\\(["'])/g
 const ACROSS_SIDES: ReadonlySet<string> = new Set(['L', 'R'])
 const LEADING_SIDES: ReadonlySet<string> = new Set(['L', 'T'])
-const JUNCTION_MARK = '●'
-const BOTH_WAYS = '⇄'
+const JUNCTION_MARK = '\u25cf'
+const BOTH_WAYS = '\u21c4'
 const INSIDE = ' in '
 
 function titleOf(written: string | undefined): string | null {

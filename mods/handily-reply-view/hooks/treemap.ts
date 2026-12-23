@@ -29,9 +29,9 @@ const GROUPS = /\B(?=(\d{3})+(?!\d))/g
 const LEADING_ZEROS = /^0+/
 const TRAILING_ZEROS = /\.?0+$/
 const POINT = '.'
-const BRANCH = '├─ '
-const LAST_BRANCH = '└─ '
-const THROUGH = '│  '
+const BRANCH = '\u251c\u2500 '
+const LAST_BRANCH = '\u2514\u2500 '
+const THROUGH = '\u2502  '
 const PAST = '   '
 const LABEL_GAP = 1
 const ROOT_INK: Ink = 0

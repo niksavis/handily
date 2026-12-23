@@ -5,7 +5,7 @@ export const LANES_FROM = 80
 export const LANE_CELLS = 20
 
 const IDLE_CELL = '·'
-const RUN_CELL = '━'
+const RUN_CELL = '\u2501'
 const END_MARKS: Partial<Record<AgentLook, Signal>> = { needsYou: 'waitsForYou', failed: 'blocked' }
 
 export type LaneAxis = { from: number; to: number }

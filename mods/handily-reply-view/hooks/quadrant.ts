@@ -158,27 +158,27 @@ export function quadrantBuilder(header: Statement): QuadrantBuilder | null {
 const QUADRANT_ROWS = 6
 const LEAST_QUADRANT_COLUMNS = 8
 const NAME_INSET = 1
-const MARKER = '●'
+const MARKER = '\u25cf'
 const KEYS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const LABEL_GAP = 1
 const MARK_GAP = 2
 const MARK_COLUMNS = 2
 const LIST_GAP = ', '
-const UP_MARK = '▲ '
-const DOWN_MARK = '▼ '
-const LEFT_MARK = '◀ '
-const RIGHT_MARK = ' ▶'
-const OPEN_MARK = ' →'
+const UP_MARK = '\u25b2 '
+const DOWN_MARK = '\u25bc '
+const LEFT_MARK = '\u25c0 '
+const RIGHT_MARK = ' \u25b6'
+const OPEN_MARK = ' \u2192'
 const AXIS_GAP = 2
-const ACROSS = '─'
-const DOWN = '│'
+const ACROSS = '\u2500'
+const DOWN = '\u2502'
 const LINE_INK: Ink = 'line'
 const BOLD = { ...PLAIN_LOOKS, isBold: true }
 const QUADRANT_INKS: readonly Ink[] = [1, 0, 2, 3]
 const EDGES = {
-  top: ['┌', '┬', '┐'],
-  middle: ['├', '┼', '┤'],
-  bottom: ['└', '┴', '┘'],
+  top: ['\u250c', '\u252c', '\u2510'],
+  middle: ['\u251c', '\u253c', '\u2524'],
+  bottom: ['\u2514', '\u2534', '\u2518'],
 } as const
 
 type Plot = { top: number; quadrant: number; width: number }
@@ -354,7 +354,7 @@ function putInsideName(sheet: ChartGrid, plot: Plot, place: Place, name: Label):
   if (wrapped.length > QUADRANT_ROWS) {
     const last = lines[QUADRANT_ROWS - 1] ?? name
     lines[QUADRANT_ROWS - 1] = fittedLabel(
-      { text: `${last.text} …`, runs: [...last.runs, { text: ' …', looks: BOLD }] },
+      { text: `${last.text} \u2026`, runs: [...last.runs, { text: ' \u2026', looks: BOLD }] },
       room,
     )
   }

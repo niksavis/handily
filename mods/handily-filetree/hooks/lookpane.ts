@@ -52,8 +52,8 @@ type Note = { text: string; tone: Tone }
 
 type Shown = { title: Part[]; notes: Note[]; body: RenderElement[] }
 
-const RULE = '─'
-const READING = 'Reading…'
+const RULE = '\u2500'
+const READING = 'Reading\u2026'
 const NO_CHANGE = 'no change against HEAD'
 const ALL_NEW = 'every file is new; diff shows it whole'
 const UNCOUNTED_CHARACTERS = 1000

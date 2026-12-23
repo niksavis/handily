@@ -4,7 +4,7 @@ import { displayWidth, fitted } from './width'
 
 export const PART_LEAD = ' · '
 
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 
 export type Part = { text: string; color?: Color }
 
