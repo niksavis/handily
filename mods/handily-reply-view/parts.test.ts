@@ -196,6 +196,20 @@ describe('a link by reference never shows its brackets', () => {
     expect(movedRow(text, 7, { isWhole: true })).toBeNull()
   })
 
+  for (const [place, before, cell] of [
+    ['below', false, '│ docs │'],
+    ['above', true, '│ docs'],
+  ] as const) {
+    test(`a reference in a table cell with its definition ${place}`, () => {
+      const table = '| A |\n| --- |\n| [docs][d] |'
+      const text = (before ? [DEFINED, table, 'End.'] : [table, 'End.', DEFINED]).join('\n\n')
+      const rows = rowsOf(`${text}\n`, { isWhole: true }).join('\n')
+      expect(rows).toContain(cell)
+      expect(rows).not.toContain('[d]')
+      expect(movedRow(`${text}\n`, 1, { isWhole: true })).toBeNull()
+    })
+  }
+
   test('an address that would show beside its words does not change the row', () => {
     const text = 'See [docs][d].\n\nPlain text.\n\n[d]: javascript:alert\n'
     expect(rowsOf(text, { isWhole: true })[0]).toBe('● See docs.')
@@ -215,6 +229,14 @@ describe('a finished part is formatted once', () => {
       expect(rowsOf(part, { isWhole: false, kept })).toEqual(rowsOf(part, { isWhole: false }))
     expect(grown.length).toBeGreaterThan(8)
     expect(kept.made).toBe(12)
+  })
+
+  test('a part that grows with its neighbors keeps only its last version', () => {
+    const text = Array.from({ length: 40 }, (_, at) => `See [${String(at)}].`).join('\n\n')
+    const kept = newKeptReply()
+    for (const part of [...finishedTexts(text, 24), text]) rowsOf(part, { isWhole: true, kept })
+    expect(kept.made).toBeGreaterThan(10)
+    expect(kept.items.size).toBe(1)
   })
 
   test('a new width formats the parts again', () => {
@@ -367,6 +389,23 @@ describe('a streaming reply draws part by part', () => {
     const reply = await finish()
     expect((await shown(reply)).join('\n')).toContain('Last.')
     await reply.press({ key: 'fold' })
+    expect((await shown(reply)).join('\n')).not.toContain('Last.')
+  })
+
+  test('/replies less folds a reply that was opened while it streamed', async ($, on) => {
+    const { spinner, finish } = await streaming($, on, LONG, 'Last.\n')
+    await spinner.press({ key: 'fold' })
+    const reply = await finish()
+    expect((await shown(reply)).join('\n')).toContain('Last.')
+    const { text: answer } = await $.command.run({
+      command: 'replies',
+      args: 'less',
+      origin: { kind: 'sdk' },
+      presentation: { isFullscreen: false, columns: COLUMNS },
+    })
+    expect(answer).toBe(
+      'Folded the last opened reply. /replies more opens the last long reply again.',
+    )
     expect((await shown(reply)).join('\n')).not.toContain('Last.')
   })
 

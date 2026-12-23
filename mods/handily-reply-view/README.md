@@ -297,11 +297,12 @@ grows, the words stand alone until the definition arrives, and the row does not 
 that gets its address late shows no host after its words. These references keep the look that they
 have when they first show, so they stay without an address when the definition comes later: a
 reference in a line that Claude Code draws, a reference inside bold or italic text, a reference
-whose words hold a code span, and single brackets such as `[docs]`, which stay as written. An
-index such as `[i][j]` is no reference. The view draws a line itself only when its text is the
-same as CommonMark gives: `**bold**`, `*italic*`, `~~struck~~` and `_italic_` between spaces or
-punctuation, `snake_case` words, a `*` between spaces, escapes, code spans on one line and simple
-links.
+whose words hold a code span, and single brackets such as `[docs]`, which stay as written. A
+table cell shows only the words too, when the definition stands below the table. An index such
+as `[i][j]` is no reference. The view draws a line itself only when its text is the same as
+CommonMark gives: `**bold**`, `*italic*`, `~~struck~~` and `_italic_` between spaces or
+punctuation, `snake_case` words, a `*` between spaces, escapes, code spans on one line and
+simple links.
 
 On the desktop app the prose of a reply draws in the Markdown element of Claude Code, so only the
 cells of a table highlight there.

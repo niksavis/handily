@@ -40,6 +40,7 @@ import {
 import {
   clearDrafts,
   closeDraft,
+  draftIdOf,
   draftOf,
   hasLeftPlace,
   leavePlace,
@@ -385,10 +386,10 @@ function foldPortOf($: EngineInterface): FoldPort {
   }
 }
 
-function foldKeysPortOf($: EngineInterface): FoldKeysPort {
+function foldKeysPortOf($: EngineInterface, drafts: Drafts): FoldKeysPort {
   const port = foldPortOf($)
   return {
-    foldOf: (id) => foldOf($, id),
+    foldOf: (id) => foldOf($, id, draftIdOf(drafts, id)),
     keep: (id, next) => port.keep(id, next),
   }
 }
@@ -889,7 +890,7 @@ export const register: Register = (on, options) => {
     const [first, second, ...rest] = words
     if (first === undefined) return { text: await toggle($, defaultMode, promptStyle) }
     if ((first === MORE_ARGUMENT || first === LESS_ARGUMENT) && second === undefined) {
-      return { text: await runFoldKey(longReplies, foldKeysPortOf($), first) }
+      return { text: await runFoldKey(longReplies, foldKeysPortOf($, drafts), first) }
     }
     if (first === MESSAGE_ARGUMENT && rest.length === 0) {
       const picked = pickedMessage(messageSite, second)

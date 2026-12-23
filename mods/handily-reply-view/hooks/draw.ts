@@ -48,7 +48,7 @@ import {
   type QuoteLine,
 } from './prose'
 import { drawRadar } from './radar'
-import { definitionsOf } from './references'
+import { definitionsOf, resolvedReferences } from './references'
 import { DIAGRAM_CYCLES, ROLE_LOOKS, type ReplyRole, type RoleLook } from './roles'
 import { drawSankey } from './sankey'
 import { drawSequence } from './sequence'
@@ -216,6 +216,7 @@ export type KeptReply = {
   made: number
   items: Map<string, ProseItem>
   pieces: Map<string, { piece: Piece; nodesLeft: number }>
+  used: Set<string>
   tree: { key: string; element: RenderElement | null; isLong: boolean } | null
   actions: ReplyActions
 }
@@ -263,7 +264,7 @@ type Context = {
   highlight: boolean
   palette: PaletteSetting
   drawsProse: boolean
-  places: ReadonlyMap<Prose, ProsePlace>
+  places: ReadonlyMap<Block, ProsePlace>
   codeFolds: ReadonlyMap<string, ReplyViewFold>
   codeBudget: { nodesLeft: number }
   actions: ReplyActions
@@ -278,8 +279,15 @@ export function newKeptReply(): KeptReply {
     made: 0,
     items: new Map(),
     pieces: new Map(),
+    used: new Set(),
     tree: null,
     actions: { copy: () => undefined, fold: () => undefined },
+  }
+}
+
+function dropUnused({ items, pieces, used }: KeptReply): void {
+  for (const map of [items, pieces]) {
+    for (const key of map.keys()) if (!used.has(key)) map.delete(key)
   }
 }
 
@@ -832,6 +840,7 @@ function spacedItem(context: Context, item: ProseItem): ProseItem {
 function keptItem(context: Context, key: string, make: () => ProseItem): ProseItem {
   const { kept } = context
   if (kept === undefined) return make()
+  kept.used.add(key)
   const known = kept.items.get(key)
   if (known !== undefined) return known
   const item = make()
@@ -1389,8 +1398,16 @@ function columnsFor(context: Context, look: TableLook, frame: TableFrame): numbe
   return columnWidths(look, roomInside(context.width, frame))
 }
 
+function withWords(context: Context, table: Table): Table {
+  const place = context.places.get(table)
+  if (place === undefined) return table
+  const wordsOf = (cells: readonly string[]) =>
+    cells.flatMap((cell) => resolvedReferences([cell], place.start, place.definitions, 'words'))
+  return { ...table, header: wordsOf(table.header), rows: table.rows.map(wordsOf) }
+}
+
 function tablePiece(context: Context, table: Table, key: string): Piece {
-  const look = tableLook(table)
+  const look = tableLook(withWords(context, table))
   const frame = frameOf(context)
   const widths = columnsFor(context, look, frame)
   return widths === null
@@ -2116,6 +2133,7 @@ function pieceOf(context: Context, block: Block, index: number): Piece {
   if (block.kind === 'prose') return blockPiece(context, block, `block-${String(index)}`)
   if (kept === undefined) return drawnPiece(context, block, index)
   const key = `${String(index)} ${String(codeBudget.nodesLeft)} ${JSON.stringify(block)}`
+  kept.used.add(key)
   const known = kept.pieces.get(key)
   if (known !== undefined) {
     codeBudget.nodesLeft = known.nodesLeft
@@ -2147,14 +2165,15 @@ function isProse(block: Block): boolean {
   return block.kind === 'prose'
 }
 
-function placesOf(blocks: readonly Block[]): ReadonlyMap<Prose, ProsePlace> {
-  const proses = blocks.filter((block) => block.kind === 'prose')
-  const definitions = definitionsOf(proses.flatMap((prose) => prose.lines))
-  const places = new Map<Prose, ProsePlace>()
+function placesOf(blocks: readonly Block[]): ReadonlyMap<Block, ProsePlace> {
+  const definitions = definitionsOf(
+    blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
+  )
+  const places = new Map<Block, ProsePlace>()
   let start = 0
-  for (const prose of proses) {
-    places.set(prose, { definitions, start })
-    start += prose.lines.length
+  for (const block of blocks) {
+    places.set(block, { definitions, start })
+    if (block.kind === 'prose') start += block.lines.length
   }
   return places
 }
@@ -2479,7 +2498,9 @@ export function replyTree(
         isLong = next
       },
     }
+    kept.used.clear()
     const element = drawnTree(elements, text, blocks, layout, fold, late)
+    dropUnused(kept)
     kept.tree = { key, element, isLong }
   }
   actions.long?.(kept.tree.isLong)

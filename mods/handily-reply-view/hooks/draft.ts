@@ -73,6 +73,10 @@ export function draftOf(drafts: Drafts, requestId: string, text: string): Draft 
   return drafts.adopted.get(requestId) ?? null
 }
 
+export function draftIdOf({ last, adopted }: Drafts, requestId: string): string | undefined {
+  return last?.requestId === requestId ? last.id : adopted.get(requestId)?.id
+}
+
 export function clearDrafts(drafts: Drafts): void {
   drafts.open = null
   drafts.last = null
