@@ -349,7 +349,7 @@ function laidOut(text: string): void {
       palette: 'theme',
     },
     'folded',
-    { copy: () => undefined, fold: () => undefined },
+    { press: () => Promise.resolve() },
   )
 }
 

@@ -6,7 +6,7 @@ export type ReplyViewFold = 'folded' | 'open'
 
 export type ReplyViewPalette = 'theme' | 'catppuccin-mocha'
 
-export type ReplyViewCopyMark = { key: string; isCopied: boolean }
+export type ReplyViewCopyMark = { key: string; isCopied: boolean; asked?: number }
 
 export type ReplyViewHeld = { lines: number; tables: number; parts?: number }
 

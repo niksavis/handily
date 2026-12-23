@@ -267,7 +267,7 @@ function treeLines(text: string, columns: number, highlight: boolean): string[] 
       palette: 'theme',
     },
     'folded',
-    { copy: () => undefined, fold: () => undefined },
+    { press: () => Promise.resolve() },
   )
   return lines(tree, columns).map((line) => line.trimEnd())
 }

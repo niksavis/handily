@@ -42,6 +42,9 @@ import {
   UNKNOWN_SKILL_ON_2_1_332,
 } from './fixtures/engine-texts'
 import { commandLabel, programOf, redirectTarget, segments } from './hooks/command'
+import { foldButtons } from './hooks/fold'
+import { newPressSite, rowPresses } from './hooks/press'
+import type { RowLook } from './hooks/row'
 import {
   newViewerSite,
   pressMore,
@@ -5718,5 +5721,30 @@ describe('more and the call tab of Read, Grep and Glob rows', () => {
     const ui = await mountAt($, props, WIDE)
     expect(sketch(await ui.drawn()).join('\n')).not.toContain('[ more ]')
     await ui.unmount()
+  })
+})
+
+describe('the press function of the tool row buttons', () => {
+  test('10 rows and 100 rows hold the same one function', () => {
+    const kept = new Set<unknown>()
+    let buttons = 0
+    const elements = {
+      Box: ({ children }: { children: unknown[] }) => ({ type: 'Box', children }),
+      Button: ({ onPress }: { onPress: unknown }) => {
+        buttons += 1
+        kept.add(onPress)
+        return { type: 'Button' }
+      },
+    } as unknown as RowLook['elements']
+    const site = newPressSite<string>()
+    for (const rows of [10, 100]) {
+      for (let row = 0; row < rows; row += 1) {
+        const { press } = rowPresses(site, { component: 'ToolUse', requestId: String(row) })
+        foldButtons({ elements } as RowLook, 'folded', { press, hasCopy: true })
+      }
+      expect(kept.size).toBe(1)
+    }
+    expect(buttons).toBe(220)
+    expect(site.asks.size).toBe(0)
   })
 })

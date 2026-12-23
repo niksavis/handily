@@ -10,7 +10,7 @@ import type {
 import type { SimpleViewCall, SimpleViewFold, SimpleViewMode } from '../types'
 import { codeModeNote } from './code-mode'
 import { commandLabel, programOf, redirectTarget } from './command'
-import { COPY_FAILED, copiedParts, copyRefusalParts } from './copy-toast'
+import { BUTTON_GONE, COPY_FAILED, copiedParts, copyRefusalParts } from './copy-toast'
 import {
   KEPT_CALLS,
   callRecord,
@@ -21,7 +21,9 @@ import {
   type CallFacts,
 } from './detail'
 import {
+  COPY_KEY,
   DRAWN_CHARACTERS_AT_MOST,
+  FOLD_KEY,
   callOutput,
   commandOutput,
   erroredCallOutput,
@@ -49,6 +51,15 @@ import {
   shownPath,
   type Denial,
 } from './output'
+import {
+  answerPresses,
+  newPressSite,
+  offer,
+  rowPresses,
+  type PressPort,
+  type PressSite,
+  type RowPresses,
+} from './press'
 import {
   READING_TOOLS,
   filePathTarget,
@@ -100,6 +111,7 @@ const MODE = { plugin: 'handily-simple-view', key: 'mode' } as const
 const COUNT = { plugin: 'handily-simple-view', key: 'count' } as const
 const GENERATION = { plugin: 'handily-simple-view', key: 'generation' } as const
 const VIEWING = { plugin: 'handily-simple-view', key: 'viewing' } as const
+const ASKED = { plugin: 'handily-simple-view', key: 'asked' } as const
 const QUIET_ITEMS_MODE = { plugin: 'handily-quiet-items', key: 'mode' } as const
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', 'agentId', 'consent'])
 
@@ -564,8 +576,11 @@ function viewerPort($: EngineInterface, isAsked: boolean): ViewerPort {
   }
 }
 
+type CallAction = { open: ViewedCall; seat: Seat | undefined } | { copy: CallOutput }
+
 type DrawSite = {
   look: RowLook
+  presses: RowPresses<CallAction>
   memory: CallMemory
   seat: Seat | undefined
 }
@@ -593,6 +608,26 @@ async function pressFold(
   }
 }
 
+function pressPortOf($: EngineInterface, memory: CallMemory): PressPort<CallAction> {
+  return {
+    ask: async () => {
+      const { value: asked = 0 } = await $.state.get(ASKED)
+      await $.state.set(ASKED, asked + 1)
+    },
+    sleep: (ms) => $.clock.sleep(ms),
+    act: async (action, _, surface) => {
+      if ('copy' in action) await copyOutput($, action.copy, surface)
+      else await pressFold($, memory, action.open, action.seat)
+    },
+    gone: () => {
+      showGlyphToast($, BUTTON_GONE)
+    },
+    fail: (error) => {
+      logFailure($, 'the button did nothing', error)
+    },
+  }
+}
+
 async function buttonsFor(
   $: EngineInterface,
   draw: DrawSite,
@@ -602,21 +637,12 @@ async function buttonsFor(
   const fold = await foldOf($, call.toolUseId)
   const { value: viewing } = await $.state.get(VIEWING)
   const isShown = fold === 'hinted' || viewing?.tool_use_id === call.toolUseId
+  await $.state.get(ASKED)
+  offer(draw.presses, FOLD_KEY, { open: call, seat: draw.seat })
+  if (copied !== null) offer(draw.presses, COPY_KEY, { copy: copied })
   return {
     label: isShown ? 'shown' : 'folded',
-    actions: {
-      press: () => {
-        const seat =
-          draw.seat === undefined ? undefined : { ...draw.seat, widest: draw.memory.widest }
-        void pressFold($, draw.memory, call, seat)
-      },
-      copy:
-        copied === null
-          ? undefined
-          : (surface) => {
-              void copyOutput($, copied, surface)
-            },
-    },
+    actions: { press: draw.presses.press, hasCopy: copied !== null },
   }
 }
 
@@ -1128,6 +1154,7 @@ function shouldUnfold(props: RenderPropsOf['ToolGroup']): boolean {
 export const register: Register = (on, options) => {
   const defaultMode: SimpleViewMode = options.mode === 'off' ? 'off' : 'on'
   const memory = newMemory()
+  const presses: PressSite<CallAction> = newPressSite()
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: COMMAND,
@@ -1269,8 +1296,10 @@ export const register: Register = (on, options) => {
     let drawn: RenderElement | null = null
     try {
       if (await isSimple($, e.props.tool_use_id, defaultMode)) {
+        presses.port ??= pressPortOf($, memory)
         const draw: DrawSite = {
           memory,
+          presses: rowPresses(presses, e),
           look: {
             elements: $.ui.resolve(e),
             hasToolMarker: e.surface === 'terminal',
@@ -1290,6 +1319,7 @@ export const register: Register = (on, options) => {
           e.component === 'ToolUse'
             ? await useDrawing($, draw, e.props)
             : await resultDrawing($, draw, e.props)
+        answerPresses(presses, e, e.requestId, draw.presses)
       }
     } catch (error) {
       logFailure($, `the engine draws ${e.props.tool_use_id}`, error)
