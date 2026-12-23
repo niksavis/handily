@@ -523,7 +523,6 @@ function holdPort($: EngineInterface): HoldPort {
       shown = held
       try {
         await $.state.set(HELD, held)
-        $.ui.invalidate('ui.render')
       } catch (error) {
         logFailure($, 'the spinner line keeps its own words', error)
       }
