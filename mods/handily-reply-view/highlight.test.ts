@@ -1025,14 +1025,6 @@ async function proseLook(ui: { drawn: () => Promise<unknown> }) {
 }
 
 const ENGINE_PROSE = [
-  [
-    'a reference link with its definition in another block',
-    'See [docs][id] now.\n\n[id]: https://x.example',
-  ],
-  [
-    'a shortcut reference with its definition in another block',
-    '[docs] is here.\n\nmore 3 text\n\n[docs]: https://x.example',
-  ],
   ['emphasis across a line break', '**hello\nworld**'],
   ['a code span across a line break', 'a `span\nover` lines'],
   ['an indented code block inside a list item', '- parent\n\n      **literal**'],
@@ -1059,7 +1051,7 @@ describe('prose that reply-view cannot prove simple goes whole to the engine Mar
   }
 
   sceneTest(
-    'a link reference definition sends every prose block of the reply whole to the engine Markdown',
+    'a link reference definition does not change how the other prose of the reply draws',
     {},
     async (_world, $) => {
       const first = 'Use [docs] for 3 s.\n\nplain 7 here'
@@ -1069,7 +1061,10 @@ describe('prose that reply-view cannot prove simple goes whole to the engine Mar
         [first, '', '| A |', '| --- |', '| 1 |', '', second].join('\n'),
         'terminal',
       )
-      expect(await proseLook(ui)).toEqual({ markdown: [first, second], drawn: [] })
+      expect(await proseLook(ui)).toEqual({
+        markdown: ['Use [docs] for 3 s.'],
+        drawn: ['plain =7= here', 'more =9= text'],
+      })
       await ui.unmount()
     },
   )

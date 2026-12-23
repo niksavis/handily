@@ -41,13 +41,14 @@ import { drawRequirements } from './requirement'
 import { paletteColor, type PaletteRole, type PaletteSetting } from './palette'
 import { drawQuadrant } from './quadrant'
 import {
-  holdsLinkDefinition,
   prosePartsOf,
   type DrawnLine,
   type ProsePart,
+  type ProsePlace,
   type QuoteLine,
 } from './prose'
 import { drawRadar } from './radar'
+import { definitionsOf } from './references'
 import { DIAGRAM_CYCLES, ROLE_LOOKS, type ReplyRole, type RoleLook } from './roles'
 import { drawSankey } from './sankey'
 import { drawSequence } from './sequence'
@@ -207,7 +208,6 @@ export type ReplyLayout = {
   marks?: ReplyMarks
   copyMark?: ReplyViewCopyMark | null
   isWhole?: boolean
-  isDraft?: boolean
   kept?: KeptReply | undefined
 }
 
@@ -263,6 +263,7 @@ type Context = {
   highlight: boolean
   palette: PaletteSetting
   drawsProse: boolean
+  places: ReadonlyMap<Prose, ProsePlace>
   codeFolds: ReadonlyMap<string, ReplyViewFold>
   codeBudget: { nodesLeft: number }
   actions: ReplyActions
@@ -914,7 +915,8 @@ function prosePiece(context: Context, prose: Prose): Piece {
       },
     }
   }
-  return itemsPiece(context, proseItems(context, prosePartsOf(prose.lines, context.doneGlyph)))
+  const parts = prosePartsOf(prose.lines, context.doneGlyph, context.places.get(prose))
+  return itemsPiece(context, proseItems(context, parts))
 }
 
 type Buttons = { element: RenderElement; columns: number; shown: number }
@@ -2145,8 +2147,16 @@ function isProse(block: Block): boolean {
   return block.kind === 'prose'
 }
 
-function isDefiningProse(block: Block): boolean {
-  return block.kind === 'prose' && holdsLinkDefinition(block.lines)
+function placesOf(blocks: readonly Block[]): ReadonlyMap<Prose, ProsePlace> {
+  const proses = blocks.filter((block) => block.kind === 'prose')
+  const definitions = definitionsOf(proses.flatMap((prose) => prose.lines))
+  const places = new Map<Prose, ProsePlace>()
+  let start = 0
+  for (const prose of proses) {
+    places.set(prose, { definitions, start })
+    start += prose.lines.length
+  }
+  return places
 }
 
 const EDGE_COLUMNS: Readonly<Record<ReplyEdge, number>> = {
@@ -2498,15 +2508,16 @@ function drawnTree(
     palette: layout.palette,
     codeFolds: layout.codeFolds ?? new Map(),
     codeBudget: { nodesLeft: CODE_NODES_AT_MOST },
-    drawsProse:
-      layout.surface === PROSE_SURFACE &&
-      (layout.isDraft === true || !blocks.some(isDefiningProse)),
+    drawsProse: layout.surface === PROSE_SURFACE,
+    places: placesOf(blocks),
     actions,
     marks: layout.marks ?? PLAIN_MARKS,
     copyMark: layout.copyMark ?? null,
     kept: layout.kept,
   }
-  const blockPieces = blocks.map((block, index) => pieceOf(context, block, index))
+  const blockPieces = blocks
+    .map((block, index) => pieceOf(context, block, index))
+    .filter((piece) => piece.rows > 0)
   const pieces = sharesRows(layout) ? rowsOfPieces(context, blockPieces) : blockPieces
   const total = sum(pieces.map((piece) => piece.rows)) + Math.max(pieces.length - 1, 0)
   const preview = total > FOLD_AFTER_ROWS && layout.isWhole !== true ? foldedPreview(pieces) : null
@@ -2514,7 +2525,7 @@ function drawnTree(
   const isLong = preview !== null && previewRows < total
   actions.long?.(isLong)
   const isEngineReply = layout.surface !== PROSE_SURFACE && blocks.every(isProse)
-  if (blocks.length === 0 || (!isLong && isEngineReply)) return null
+  if (pieces.length === 0 || (!isLong && isEngineReply)) return null
   const { Box } = elements
   const shown = isLong
     ? preview.shown

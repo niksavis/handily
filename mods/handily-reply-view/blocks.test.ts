@@ -719,7 +719,6 @@ describe('links (handily-36bsx.2)', () => {
   for (const [what, text] of [
     ['a link with a title', 'A [t](https://x.example "title") here.'],
     ['an image', 'An ![i](a.png) here.'],
-    ['a reference link', 'A [r][ref] here.'],
   ] as const) {
     sceneTest(`${what} goes to the engine Markdown`, {}, async (_world, $) => {
       const ui = await mountReply($, text, 'terminal')

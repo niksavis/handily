@@ -291,11 +291,17 @@ These keep the Markdown element of Claude Code, with no highlight:
   shallower line right after a deeper one;
 - a block that follows one of these with no blank line between them.
 
-When a reply holds a link reference definition, such as `[docs]: https://example.com`, all of
-its prose keeps the Markdown element, so each reference finds its address. The view draws a line
-itself only when its text is the same as CommonMark gives: `**bold**`, `*italic*`, `~~struck~~`
-and `_italic_` between spaces or punctuation, `snake_case` words, a `*` between spaces, escapes,
-code spans on one line and simple links.
+A link by reference, such as `[docs][d]`, shows its words and no brackets. It becomes a link when
+its definition, such as `[d]: https://example.com`, stands anywhere in the reply. While the reply
+grows, the words stand alone until the definition arrives, and the row does not move. So a link
+that gets its address late shows no host after its words. These references keep the look that they
+have when they first show, so they stay without an address when the definition comes later: a
+reference in a line that Claude Code draws, a reference inside bold or italic text, a reference
+whose words hold a code span, and single brackets such as `[docs]`, which stay as written. An
+index such as `[i][j]` is no reference. The view draws a line itself only when its text is the
+same as CommonMark gives: `**bold**`, `*italic*`, `~~struck~~` and `_italic_` between spaces or
+punctuation, `snake_case` words, a `*` between spaces, escapes, code spans on one line and simple
+links.
 
 On the desktop app the prose of a reply draws in the Markdown element of Claude Code, so only the
 cells of a table highlight there.

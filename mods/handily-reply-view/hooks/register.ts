@@ -423,7 +423,6 @@ type DrawnRow = {
   draftId?: string | undefined
   text: string
   isFirstOfReply: boolean
-  isDraft: boolean
   kept: KeptReply | undefined
 }
 
@@ -476,7 +475,6 @@ async function drawReply(
       copyMark: (await $.state.get(COPIED)).value ?? null,
       palette: await shownPalette($, row.surface),
       codeFolds: await codeFoldsOf($, row.id, blocks, row.draftId),
-      isDraft: row.isDraft,
       kept: row.kept,
     },
     await foldOf($, row.id, row.draftId),
@@ -502,7 +500,6 @@ async function drawDraft(
         id: draft.id,
         text: draft.text,
         isFirstOfReply: true,
-        isDraft: true,
         kept: draft.kept,
       },
       draftActions($, draft),
@@ -1238,7 +1235,6 @@ export const register: Register = (on, options) => {
             draftId: draft?.id,
             text: e.props.text,
             isFirstOfReply: e.props.isFirstOfReply,
-            isDraft: draft !== null,
             kept: draft?.kept,
           },
           {
