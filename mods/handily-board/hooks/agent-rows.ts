@@ -128,15 +128,9 @@ const STATE_WORDS: Record<AgentLook, string> = {
   unlisted: 'not listed',
 }
 
-export function numberedNames(labels: readonly string[], cutAbove: number): string[] {
-  const seen = new Map<string, number>()
-  return labels.map((label) => {
-    const base = cutName(label, cutAbove)
-    const count = (seen.get(base) ?? 0) + 1
-    seen.set(base, count)
-    const suffix = count === 1 ? '' : ` ${String(count)}`
-    return `${cutName(label, cutAbove - suffix.length)}${suffix}`
-  })
+export function numberedName(name: string, number: number, cutAbove: number): string {
+  const suffix = number === 1 ? '' : ` ${String(number)}`
+  return `${cutName(name, cutAbove - suffix.length)}${suffix}`
 }
 
 export function shownNames(rows: readonly AgentRow[]): Map<string, string> {

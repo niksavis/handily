@@ -9,8 +9,10 @@ import type {
   BoardTask,
   BoardToolSight,
 } from '../types'
-import { NAME_CUT_ABOVE, numberedNames } from './agent-rows'
+import { NAME_CUT_ABOVE, numberedName } from './agent-rows'
+import { AGENTS_KEPT, ENDED_AGENTS_KEPT } from './bounded'
 import { maskedCredentials } from './credentials'
+import { cutName } from './names'
 import { type AgentRetry, retriesAfter, retryOf, withRetries } from './retry'
 import { escaped } from './tasks'
 
@@ -161,14 +163,27 @@ function isUnknownLoop(agent: BoardAgent): boolean {
   return agent.listedStatus === null && !agent.isSpawnSeen
 }
 
+function dropRank(agent: BoardAgent): number {
+  if (agent.endedAt === null) return 2
+  return agent.isAnswerSeen === true || agent.isFailureSeen === true ? 0 : 1
+}
+
+function withoutOldest(
+  agents: Agents,
+  isOver: (agent: BoardAgent) => boolean,
+  atMost: number,
+  rank: (agent: BoardAgent) => number = () => 0,
+): Agents {
+  const over = agents.filter((agent) => isOver(agent) && agent.running.length === 0)
+  if (over.length <= atMost) return agents
+  const oldestFirst = over.sort((a, b) => rank(a) - rank(b) || a.seenAt - b.seenAt)
+  const dropped = new Set(oldestFirst.slice(0, over.length - atMost))
+  return agents.filter((agent) => !dropped.has(agent))
+}
+
 function pruned(agents: Agents): BoardAgent[] {
-  const idle = agents
-    .filter((agent) => isUnknownLoop(agent) && agent.running.length === 0)
-    .sort((a, b) => a.seenAt - b.seenAt)
-  const dropped = new Set(
-    idle.slice(0, Math.max(idle.length - UNLISTED_KEPT_AT_MOST, 0)).map((agent) => agent.id),
-  )
-  return agents.filter((agent) => !dropped.has(agent.id))
+  const known = withoutOldest(agents, isUnknownLoop, UNLISTED_KEPT_AT_MOST)
+  return [...withoutOldest(known, (agent) => !agent.isListed, ENDED_AGENTS_KEPT, dropRank)]
 }
 
 export function withSpawn(agents: Agents, id: string, facts: SpawnFacts, at: number): BoardAgent[] {
@@ -424,14 +439,30 @@ function baseLabel(agent: BoardAgent): string {
   return agent.name ?? agent.type ?? shortId(agent.id)
 }
 
+type Numbered = NonNullable<BoardAgent['numbered']>
+
+function keptName(agent: BoardAgent): Numbered | undefined {
+  return agent.numbered?.name === baseLabel(agent) ? agent.numbered : undefined
+}
+
 export function labelledAgents(agents: readonly BoardAgent[]): BoardAgent[] {
-  const sorted = [...agents].sort((a, b) => a.startedAt - b.startedAt)
-  const labels = numberedNames(
-    sorted.map((agent) => escaped(baseLabel(agent))),
-    NAME_CUT_ABOVE,
-  )
-  const byId = new Map(sorted.map((agent, index) => [agent.id, labels[index] ?? '']))
-  return agents.map((agent) => ({ ...agent, label: byId.get(agent.id) ?? '' }))
+  const highest = new Map<string, number>()
+  for (const kept of agents.map(keptName)) {
+    if (kept === undefined) continue
+    highest.set(kept.base, Math.max(highest.get(kept.base) ?? 0, kept.number))
+  }
+  const unnamed = agents.filter((agent) => keptName(agent) === undefined)
+  const labels = new Map<string, Pick<BoardAgent, 'label' | 'numbered'>>()
+  for (const agent of unnamed.sort((a, b) => a.startedAt - b.startedAt)) {
+    const name = baseLabel(agent)
+    const shown = escaped(name)
+    const base = cutName(shown, NAME_CUT_ABOVE)
+    const number = (highest.get(base) ?? 0) + 1
+    highest.set(base, number)
+    const label = numberedName(shown, number, NAME_CUT_ABOVE)
+    labels.set(agent.id, { label, numbered: { name, base, number } })
+  }
+  return agents.map((agent) => ({ ...agent, ...labels.get(agent.id) }))
 }
 
 type WaitingAsk = { call: BoardAgentCall; asked: BoardCallAsk }
@@ -675,7 +706,9 @@ export function withAgentPlan(
 ): BoardAgentPlans {
   const kept = plans[agentId]
   if (kept !== undefined && kept.version >= version) return plans
-  return { ...plans, [agentId]: { version, tasks } }
+  const others = Object.entries(plans).filter(([id]) => id !== agentId)
+  const newest: [string, BoardAgentPlans[string]][] = [...others, [agentId, { version, tasks }]]
+  return Object.fromEntries(newest.slice(-AGENTS_KEPT))
 }
 
 export function withFoundPlans(
