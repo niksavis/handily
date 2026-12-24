@@ -6,6 +6,20 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-simple-view 0.18.4 - 2026-12-24
+
+The simple view does less work when you press a button on a tool row.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **handily-simple-view does less work when you press a button on a tool row.** A press on `more`
+  or `copy` draws only the pressed row again, and the row whose call was in the `call` tab before.
+  Before this change, each press drew every tool row on the screen that has a button. The screen
+  looks the same. (handily-pqbc6r)
+
 ## handily-board 0.79.2 - 2026-12-24
 
 The board does less work in an open session when many old board files exist.
