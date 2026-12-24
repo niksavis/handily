@@ -48,6 +48,7 @@
   "handily-reply-view/chart-row.test.ts": 12112,
   "handily-reply-view/charts.test.ts": 42396,
   "handily-reply-view/diagrams.test.ts": 25046,
+  "handily-reply-view/draw-cost.test.ts": 2933,
   "handily-reply-view/engine-row.test.ts": 14,
   "handily-reply-view/fold-place.test.ts": 15314,
   "handily-reply-view/footer.test.ts": 27921,

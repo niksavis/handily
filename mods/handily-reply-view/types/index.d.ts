@@ -6,7 +6,7 @@ export type ReplyViewFold = 'folded' | 'open'
 
 export type ReplyViewPalette = 'theme' | 'catppuccin-mocha'
 
-export type ReplyViewCopyMark = { key: string; isCopied: boolean; asked?: number }
+export type ReplyViewCopyMark = { key: string; isCopied: boolean }
 
 export type ReplyViewHeld = { lines: number; tables: number; parts?: number }
 
@@ -20,7 +20,8 @@ declare module 'claude-code' {
       mode: ReplyViewMode
       railVersion: number
       hints: ReplyViewMode
-      folds: StateFamily<ReplyViewFold>
+      openedFolds: StateFamily<ReplyViewFold>
+      presses: StateFamily<number>
       submittedAt: StateFamily<number>
       endedAt: StateFamily<number>
       showsTurnDuration: boolean
@@ -30,6 +31,7 @@ declare module 'claude-code' {
       palette: ReplyViewPalette
       copied: ReplyViewCopyMark
       held: ReplyViewHeld | null
+      drawnParts: number
       messageFolds: StateFamily<ReplyViewMessageFold>
       viewedMessage: ReplyViewViewedMessage
     }
