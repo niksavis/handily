@@ -68,8 +68,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-reply-view",
-        "ref": "handily-reply-view--v0.40.1",
-        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
+        "ref": "handily-reply-view--v0.40.2",
+        "sha": "95e29bf4d0865ec1896fa447a0951e077bbfdea2"
       },
       "description": "Long replies fold to their first lines, tables draw in a full box or with rules between their columns with Table style rules, numbers, paths and inline code in replies draw in their own colours, each table and code block gets a copy button, and each prompt you type opens under a coloured rule labelled you."
     },
