@@ -6,6 +6,135 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.79.1 - 2026-12-24
+
+The keyboard focus stays on two more fold buttons of the board.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The keyboard focus stays on `+N more for you` and `+N ended` after you press them.** After
+  Enter on `+N more for you`, the focus went to a question of the longer list, so a second Enter
+  opened that question. The same happened with `+N ended` where the agents show as cards. Now a
+  second Enter folds the list again. (handily-5xhcj7)
+
+## handily-workitems 0.10.0 - 2026-12-24
+
+The writes of your own CLI adapter count as tracker writes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Added
+
+- **handily-quiet-items draws a short row for a write of your CLI adapter.**
+  `$.workitems.classify` reads the `adapterWrites` of the snapshot. So a command that runs the
+  adapter command with one of its write verbs is a write with the tracker `adapter`. The parser
+  refusals hold for it, and handily-item-toasts uses the same rule. (handily-vdzt)
+
+## handily-quiet-items 0.5.1 - 2026-12-24
+
+The code of the mod needs less memory. With handily-workitems 0.10.0 the mod also draws a short row
+for a write of your CLI adapter, and the README now describes it.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily 0.12.1 - 2026-12-24
+
+The code of the mod needs less memory, and the text of the palette setting names the theme `auto`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+- **The text of the palette setting in `/config` names the theme `auto`.** The fixed colours from
+  Catppuccin are for dark themes and for the theme `auto`. (handily-90dcn)
+
+## handily-filetree 0.16.2 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-item-toasts 0.8.1 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-reply-view 0.40.1 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-simple-view 0.18.3 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-tests 0.2.3 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
 ## handily-board 0.79.0 - 2026-12-24
 
 The board is calmer: it shows five open tasks, has less to press and draws less often at rest. To
