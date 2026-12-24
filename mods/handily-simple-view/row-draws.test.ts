@@ -5,11 +5,11 @@ const PLUGIN = 'handily-simple-view'
 const TERMINAL = { columns: 150, rows: 40, isFullscreen: true } as const
 const SESSION = { cwd: '/work/app', surface: 'terminal', isInteractive: true } as const
 
-type Beneath = { drawn: string[]; copies: number }
+type Beneath = { drawn: string[]; copies: number; opens: number; isPaneShown: boolean }
 
 function engineBeneath(on: On): Beneath {
   mock.clock(on, { now: 1_000_000 })
-  const beneath: Beneath = { drawn: [], copies: 0 }
+  const beneath: Beneath = { drawn: [], copies: 0, opens: 0, isPaneShown: true }
   const opened: string[] = []
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('config.list', () => ({ value: [] }))
@@ -19,13 +19,14 @@ function engineBeneath(on: On): Beneath {
   on('ui.log', () => ({ value: undefined }))
   on('ui.open', (_$, { id }) => {
     opened.push(id)
+    beneath.opens += 1
     return { value: { isPlaced: true as const } }
   })
   on('ui.panes', () => ({
     value: opened.map((id) => ({
       id,
       title: id,
-      isShown: true,
+      isShown: beneath.isPaneShown,
       isFocused: false,
       isPlaced: true,
     })),
@@ -113,12 +114,57 @@ describe('the rows that a press draws again', () => {
 
   test('the second of two quick presses is the one row that reads shown', async ($, on) => {
     engineBeneath(on)
+    const held = { isHeld: false }
+    let release: (value?: unknown) => void = () => undefined
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    on('state.set', { plugin: PLUGIN, key: 'shown', id: 'first' }, async (_$, e, next) => {
+      if (e.value) {
+        held.isHeld = true
+        await gate
+      }
+      return next(e)
+    })
     await $.session.start(SESSION)
+    const open = await mountRow($, 'open')
     const first = await mountRow($, 'first')
     const second = await mountRow($, 'second')
-    await Promise.all([first.press({ key: 'fold' }), second.press({ key: 'fold' })])
+    await open.press({ key: 'fold' })
+    expect(await labelOf(open)).toEqual('shown')
+    const firstPress = first.press({ key: 'fold' })
+    for (let round = 0; !held.isHeld && round < 100; round += 1) await second.drawn()
+    expect(held.isHeld).toBe(true)
+    const secondPress = second.press({ key: 'fold' })
+    for (let round = 0; round < 100; round += 1) await second.drawn()
+    release()
+    await Promise.all([firstPress, secondPress])
+    expect(await labelOf(open)).toEqual('more')
     expect(await labelOf(first)).toEqual('more')
     expect(await labelOf(second)).toEqual('shown')
+  })
+
+  test('a refused row mark leaves the call tab open and the next press mends it', async ($, on) => {
+    const beneath = engineBeneath(on)
+    let isRefused = true
+    on('state.set', { plugin: PLUGIN, key: 'shown', id: 'open' }, (_$, e, next) =>
+      isRefused && !e.value ? { deny: 'the state is full' } : next(e),
+    )
+    await $.session.start(SESSION)
+    const open = await mountRow($, 'open')
+    const second = await mountRow($, 'second')
+    const third = await mountRow($, 'third')
+    await open.press({ key: 'fold' })
+    beneath.isPaneShown = false
+    const opens = beneath.opens
+    await second.press({ key: 'fold' })
+    expect(beneath.opens).toBe(opens + 1)
+    expect(await labelOf(second)).toEqual('shown')
+    isRefused = false
+    await third.press({ key: 'fold' })
+    expect(await labelOf(open)).toEqual('more')
+    expect(await labelOf(second)).toEqual('more')
+    expect(await labelOf(third)).toEqual('shown')
   })
 
   test('the row of a call that a reload keeps in the call tab reads shown', async ($, on) => {

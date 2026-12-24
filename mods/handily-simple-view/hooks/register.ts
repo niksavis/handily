@@ -275,6 +275,7 @@ type CallMemory = {
   viewer: ViewerSite
   widest: Widest | null
   marked: Set<string>
+  marking: Promise<void>
   counting: Promise<void>
 }
 
@@ -288,6 +289,7 @@ function newMemory(): CallMemory {
     viewer: newViewerSite(),
     widest: null,
     marked: new Set(),
+    marking: Promise.resolve(),
     counting: Promise.resolve(),
   }
 }
@@ -547,43 +549,39 @@ async function isMarkedShown($: EngineInterface, id: string): Promise<boolean> {
   return value
 }
 
-async function markShown(
-  $: EngineInterface,
-  { marked }: CallMemory,
-  shown: string | null,
-): Promise<void> {
-  const others = [...marked].filter((id) => id !== shown)
-  for (const id of others) marked.delete(id)
-  if (shown !== null) marked.add(shown)
-  const marks = others.map((id) => ({ id, isShown: false }))
-  if (shown !== null) marks.push({ id: shown, isShown: true })
-  for (const { id, isShown } of marks) {
-    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id }, isShown)
+async function markViewedCall($: EngineInterface, { marked }: CallMemory): Promise<void> {
+  const { value } = await $.state.get(VIEWING)
+  const shown = value === undefined || value.tool_use_id === '' ? null : value.tool_use_id
+  if (shown !== null) {
+    marked.add(shown)
+    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id: shown }, true)
+  }
+  for (const id of [...marked].filter((other) => other !== shown)) {
+    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id }, false)
+    marked.delete(id)
   }
 }
 
-async function markKeptCall($: EngineInterface, memory: CallMemory): Promise<void> {
-  try {
-    const { value } = await $.state.get(VIEWING)
-    if (value !== undefined && value.tool_use_id !== '') {
-      await markShown($, memory, value.tool_use_id)
-    }
-  } catch (error) {
-    logFailure($, 'the row of the call in the call tab reads more', error)
-  }
+async function markRows($: EngineInterface, memory: CallMemory): Promise<void> {
+  memory.marking = memory.marking
+    .then(() => markViewedCall($, memory))
+    .catch((error: unknown) => {
+      logFailure($, 'a row can name the wrong call as shown', error)
+    })
+  await memory.marking
 }
 
 async function showCall($: EngineInterface, memory: CallMemory, id: string): Promise<void> {
   const { value } = await $.state.get(VIEWING)
   await $.state.set(VIEWING, { tool_use_id: id, version: (value?.version ?? 0) + 1 })
-  await markShown($, memory, id)
+  await markRows($, memory)
 }
 
 async function clearViewing($: EngineInterface, memory: CallMemory): Promise<void> {
   const { value } = await $.state.get(VIEWING)
   if (value === undefined || value.tool_use_id === '') return
   await $.state.set(VIEWING, { tool_use_id: '', version: value.version + 1 })
-  await markShown($, memory, null)
+  await markRows($, memory)
 }
 
 function viewerPort($: EngineInterface, memory: CallMemory, isAsked: boolean): ViewerPort {
@@ -1202,7 +1200,7 @@ export const register: Register = (on, options) => {
     const { value: mode, version } = await $.state.get(MODE)
     if (mode === undefined) await $.state.set(MODE, defaultMode, { ifVersion: version })
     await keepGlyphSetting($)
-    await markKeptCall($, memory)
+    await markRows($, memory)
     return next(e)
   })
 
