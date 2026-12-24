@@ -22,6 +22,12 @@ const SPINNER: RenderPropsOf['Spinner'] = {
   mode: 'responding',
 }
 const CODE = '```ts\nconst a = 1\n```'
+const LONG_ANSWER_LINES = 54
+const LONG_ANSWER = Array.from(
+  { length: LONG_ANSWER_LINES },
+  (_, at) => `Line ${String(at + 1)}`,
+).join('\n')
+const DRAWS_OF_A_PRESS_AT_MOST = 4
 const SHORT_SESSION = 10
 const LONG_SESSION = 1_000
 const TIME_FACTOR_AT_MOST = 1.5
@@ -149,6 +155,31 @@ describe('the cost of an answer', () => {
     await (await mountAnswer($, 1, answerOf(1))).drawn()
     expect(reads).toEqual({ draws: 1, folds: 0, placed: [] })
   })
+
+  test(
+    'a press on a fold draws at most 4 answers after 10 answers and after 100',
+    { timeoutMs: 15_000 },
+    async ($, on) => {
+      const reads = engineBeneath(on)
+      await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
+      let count = 0
+      const pressAfter = async (answers: number) => {
+        while (count < answers) {
+          count += 1
+          await (await mountAnswer($, count, 'Done.')).drawn()
+        }
+        count += 1
+        const pressed = await mountAnswer($, count, LONG_ANSWER)
+        await pressed.drawn()
+        const before = reads.draws
+        await pressed.press({ key: 'fold' })
+        expect(sketchOf(await pressed.drawn(), COLUMNS).length).toBeGreaterThan(LONG_ANSWER_LINES)
+        return reads.draws - before
+      }
+      expect(await pressAfter(10)).toBeLessThanOrEqual(DRAWS_OF_A_PRESS_AT_MOST)
+      expect(await pressAfter(100)).toBeLessThanOrEqual(DRAWS_OF_A_PRESS_AT_MOST)
+    },
+  )
 
   test('one more table row adds the row, its cells and its rules and no other element', () => {
     const elements = (rows: number) =>
