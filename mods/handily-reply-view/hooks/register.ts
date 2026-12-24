@@ -389,7 +389,7 @@ function replyMarks(glyphs: GlyphSet): ReplyMarks {
 function foldPortOf($: EngineInterface, messageId: string): FoldPort {
   return {
     keep: async (id, next) => {
-      await $.state.set({ plugin: 'handily-reply-view', key: 'folds', id }, next)
+      await $.state.set({ plugin: 'handily-reply-view', key: 'openedFolds', id }, next)
       await notePress($, messageId)
     },
     log: (text) => {
@@ -657,7 +657,7 @@ async function wasPressed($: EngineInterface, id: string, draftId?: string): Pro
 }
 
 async function foldOf($: EngineInterface, id: string, draftId?: string): Promise<ReplyViewFold> {
-  const { value } = await $.state.get({ plugin: 'handily-reply-view', key: 'folds', id })
+  const { value } = await $.state.get({ plugin: 'handily-reply-view', key: 'openedFolds', id })
   if (value !== undefined) return value
   return draftId === undefined ? 'folded' : foldOf($, draftId)
 }

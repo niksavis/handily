@@ -20,7 +20,7 @@ declare module 'claude-code' {
       mode: ReplyViewMode
       railVersion: number
       hints: ReplyViewMode
-      folds: StateFamily<ReplyViewFold>
+      openedFolds: StateFamily<ReplyViewFold>
       presses: StateFamily<number>
       submittedAt: StateFamily<number>
       endedAt: StateFamily<number>
