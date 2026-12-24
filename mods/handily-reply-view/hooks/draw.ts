@@ -1144,21 +1144,28 @@ function cellLine(
   })
 }
 
-function tableLine(context: Context, spans: readonly Span[], key: string, isHeader: boolean) {
-  const { Box, Text } = context.elements
+function tableText(context: Context, spans: readonly Span[], role: CellRole) {
+  const { Text } = context.elements
   const children = spans.map((span) => {
     if (span.kind === 'rule') return Text({ color: paint(context, 'rules'), children: span.text })
     if (span.kind === 'space') return span.text
-    return cellSpan(context, span.text, span.mark, isHeader ? 'header' : 'value')
+    return cellSpan(context, span.text, span.mark, role)
   })
-  return Box({ key, flexShrink: 1, children: Text({ wrap: 'truncate-end', children }) })
+  return Text({ wrap: 'truncate-end', children })
 }
 
-function tableRule(context: Context, text: string, key: string) {
-  const { Box, Text } = context.elements
-  return Box({
+function tableRule(context: Context, text: string) {
+  const color = paint(context, 'rules')
+  return context.elements.Text({ color, wrap: 'truncate-end', children: text })
+}
+
+function tableRow(context: Context, lines: readonly Span[][], key: string) {
+  const [only, ...more] = lines
+  if (only !== undefined && more.length === 0) return tableText(context, only, 'value')
+  return context.elements.Box({
     key,
-    children: Text({ color: paint(context, 'rules'), wrap: 'truncate-end', children: text }),
+    flexDirection: 'column',
+    children: lines.map((spans) => tableText(context, spans, 'value')),
   })
 }
 
@@ -1194,30 +1201,24 @@ function columnsPiece(
   const columns = headEnd(context, head, actions, width)
   const heading = [
     title.element,
-    ...(top === null ? [] : [tableRule(context, top, 'top')]),
+    ...(top === null ? [] : [tableRule(context, top)]),
     ...headerSpans.map((spans, index) =>
-      tableLine(context, spans, index === 0 ? 'header' : `header-${String(index)}`, true),
+      Box({
+        key: index === 0 ? 'header' : `header-${String(index)}`,
+        flexShrink: 1,
+        children: tableText(context, spans, 'header'),
+      }),
     ),
     ...(frame.hasSides && rowSpans.length === 0
       ? []
-      : [tableRule(context, ruleLine(widths, frame.header), 'header-rule')]),
+      : [tableRule(context, ruleLine(widths, frame.header))]),
   ]
-  const closing = bottom === null ? [] : [tableRule(context, bottom, 'bottom')]
-  const drawnRows = rowSpans.map((lines, index) =>
-    Box({
-      key: `row-${String(index)}`,
-      flexDirection: 'column',
-      children: lines.map((spans, lineIndex) =>
-        tableLine(context, spans, `line-${String(lineIndex)}`, false),
-      ),
-    }),
-  )
+  const closing = bottom === null ? [] : [tableRule(context, bottom)]
+  const drawnRows = rowSpans.map((lines, index) => tableRow(context, lines, `row-${String(index)}`))
   const rowRule = ruleLine(widths, frame.row)
   const ruled = (shown: readonly RenderElement[]) =>
     shown.flatMap((row, index) =>
-      index > 0 && linesBetweenRows > 0
-        ? [tableRule(context, rowRule, `rule-${String(index)}`), row]
-        : [row],
+      index > 0 && linesBetweenRows > 0 ? [tableRule(context, rowRule), row] : [row],
     )
   const rowsBox = (shown: readonly RenderElement[]) =>
     Box({ key: 'rows', flexDirection: 'column', children: ruled(shown) })
@@ -1246,8 +1247,7 @@ function columnsPiece(
         rows: used,
         rest: () => {
           if (count >= drawnRows.length) return null
-          const rule =
-            linesBetweenRows > 0 ? [tableRule(context, rowRule, `rule-${String(count)}`)] : []
+          const rule = linesBetweenRows > 0 ? [tableRule(context, rowRule)] : []
           const rows = Box({
             key: 'rows-rest',
             flexDirection: 'column',

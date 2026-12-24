@@ -21,6 +21,7 @@ declare module 'claude-code' {
       railVersion: number
       hints: ReplyViewMode
       folds: StateFamily<ReplyViewFold>
+      hasFolds: boolean
       submittedAt: StateFamily<number>
       endedAt: StateFamily<number>
       showsTurnDuration: boolean
@@ -30,6 +31,7 @@ declare module 'claude-code' {
       palette: ReplyViewPalette
       copied: ReplyViewCopyMark
       held: ReplyViewHeld | null
+      drawnParts: number
       messageFolds: StateFamily<ReplyViewMessageFold>
       viewedMessage: ReplyViewViewedMessage
     }

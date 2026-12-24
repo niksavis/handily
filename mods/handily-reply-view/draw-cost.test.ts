@@ -1,0 +1,192 @@
+import type { On, RenderPropsOf, TurnStepChunk, TurnStepResult } from 'claude-code'
+import { describe, expect, test, type Engine } from 'claude-code/testing'
+import { COLUMNS, treeOf } from './fixtures/layout'
+import { nodesOf, sketchOf } from './fixtures/sketch'
+import { COUNT_SHOWN_EVERY_MS } from './hooks/holdback'
+
+const PLUGIN = 'handily-reply-view'
+const VIEWPORT = { columns: COLUMNS, rows: 60, isFullscreen: true }
+const STEP = { turnId: 'turn-1', index: 0, model: 'opus', messageCount: 1 }
+const RESULT: TurnStepResult = {
+  turnId: 'turn-1',
+  index: 0,
+  answer: '',
+  toolUses: [],
+  stopReason: 'end_turn',
+  usage: null,
+}
+const SPINNER: RenderPropsOf['Spinner'] = {
+  word: 'Sauteing',
+  message: null,
+  suffix: '…',
+  mode: 'responding',
+}
+const CODE = '```ts\nconst a = 1\n```'
+const SHORT_SESSION = 10
+const LONG_SESSION = 1_000
+const TIME_FACTOR_AT_MOST = 1.5
+
+type Reads = { draws: number; folds: number; placed: string[] }
+
+function engineBeneath(on: On): Reads {
+  const reads: Reads = { draws: 0, folds: 0, placed: [] }
+  on('session.start', (_$, e) => ({ cwd: e.cwd }))
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('settings.read', () => ({ value: {} }))
+  on('command.register', (_$, e) => ({ value: { command: e.name } }))
+  on('ui.render', () => ({ type: 'engine', ref: 0 }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.log', () => ({ value: undefined }))
+  on('ui.place', (_$, { id }) => {
+    reads.placed.push(id)
+    return { value: { isPlaced: true, requestId: id } }
+  })
+  on('state.get', { plugin: PLUGIN, key: 'copied' }, (_$, e, next) => {
+    reads.draws += 1
+    return next(e)
+  })
+  on('state.get', { plugin: PLUGIN, key: 'folds' }, (_$, e, next) => {
+    reads.folds += 1
+    return next(e)
+  })
+  return reads
+}
+
+function mountAnswer($: Engine, index: number, text: string) {
+  return $.ui.mount({
+    plugin: PLUGIN,
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text, isFirstOfReply: true },
+    requestId: `reply-${String(index)}`,
+    viewport: VIEWPORT,
+  })
+}
+
+function answerOf(index: number): string {
+  return [`Answer ${String(index)} took **3** ms.`, table(3), CODE, CODE].join('\n\n')
+}
+
+function table(rows: number): string {
+  const lines = Array.from(
+    { length: rows },
+    (_, at) => `| row ${String(at)} | ${String(at)} | done |`,
+  )
+  return ['| Name | Count | State |', '| --- | --- | --- |', ...lines].join('\n')
+}
+
+describe('the cost of a reply that streams', () => {
+  test(
+    'a new line count draws the spinner line and not the finished parts again',
+    { timeoutMs: 10_000 },
+    async ($, on) => {
+      const reads = engineBeneath(on)
+      let now = 1_000
+      on('clock.now', () => ({ value: now }))
+      const steps: (() => void)[] = []
+      const reached: (() => void)[] = []
+      const chunks = ['One.\n\nTwo', '\nthree', '\n\nFour']
+      const arrivals = chunks.map(
+        () =>
+          new Promise<void>((resolve) => {
+            reached.push(resolve)
+          }),
+      )
+      on('turn.step', async function* () {
+        for (const [index, text] of chunks.entries()) {
+          yield { kind: 'text', index: 0, text } satisfies TurnStepChunk
+          const opened = new Promise<void>((resolve) => {
+            steps.push(resolve)
+          })
+          reached[index]?.()
+          await opened
+        }
+        return RESULT
+      })
+      await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
+      const mount = <C extends 'Spinner' | 'Placed'>(
+        component: C,
+        props: RenderPropsOf[C],
+        id: string,
+      ) =>
+        $.ui.mount({
+          plugin: PLUGIN,
+          surface: 'terminal',
+          component,
+          props,
+          requestId: id,
+          viewport: VIEWPORT,
+        })
+      const early = await mount('Spinner', SPINNER, 'spinner')
+      await early.unmount()
+      const done = (async () => {
+        for await (const chunk of $.turn.step(STEP)) expect(chunk.kind).toBe('text')
+      })()
+      await arrivals[0]
+      const id = reads.placed[0] ?? ''
+      const place = await mount('Placed', { id, plugin: PLUGIN }, id)
+      const before = reads.draws
+      now += COUNT_SHOWN_EVERY_MS
+      steps[0]?.()
+      await arrivals[1]
+      await place.drawn()
+      expect(before).toBeGreaterThan(0)
+      expect(reads.draws).toBe(before)
+      steps[1]?.()
+      await arrivals[2]
+      expect(sketchOf(await place.drawn(), COLUMNS)).toEqual(['● One.', '', '  Two', '  three'])
+      expect(reads.draws).toBeGreaterThan(before)
+      steps[2]?.()
+      await done
+    },
+  )
+})
+
+describe('the cost of an answer', () => {
+  test('an answer reads no kept fold until a fold was pressed', async ($, on) => {
+    const reads = engineBeneath(on)
+    await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
+    await (await mountAnswer($, 1, answerOf(1))).drawn()
+    expect(reads).toEqual({ draws: 1, folds: 0, placed: [] })
+  })
+
+  test('one more table row adds the row, its cells and its rules and no other element', () => {
+    const elements = (rows: number) =>
+      nodesOf(JSON.parse(treeOf(table(rows), { columns: COLUMNS, isWhole: true }))).length
+    expect((elements(12) - elements(4)) / 8).toBeLessThanOrEqual(8)
+  })
+
+  test('an answer after 1000 answers costs at most 1.5 times what it costs after 10', async ($, on) => {
+    const reads = engineBeneath(on)
+    await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
+    let count = 0
+    const draw = async (text: string) => {
+      count += 1
+      const answer = await mountAnswer($, count, text)
+      await answer.drawn()
+      await answer.unmount()
+    }
+    const cost = async () => {
+      const before = reads.draws
+      let ms = Infinity
+      for (let round = 0; round < 5; round += 1) {
+        const started = performance.now()
+        for (let at = 0; at < 2; at += 1) await draw(answerOf(count))
+        ms = Math.min(ms, performance.now() - started)
+      }
+      return { ms, draws: reads.draws - before }
+    }
+    while (count < SHORT_SESSION) await draw(answerOf(count))
+    const short = await cost()
+    while (count < LONG_SESSION) {
+      const mounts = Array.from({ length: 50 }, () => {
+        count += 1
+        return mountAnswer($, count, 'Done.')
+      })
+      await Promise.all(mounts.map(async (mounted) => (await mounted).unmount()))
+    }
+    const long = await cost()
+    expect(long.draws).toBe(short.draws)
+    expect(long.ms / short.ms).toBeLessThanOrEqual(TIME_FACTOR_AT_MOST)
+  })
+})

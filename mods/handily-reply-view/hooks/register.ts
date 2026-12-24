@@ -133,6 +133,7 @@ import {
 } from './peer'
 import { DEFAULT_TABLE_STYLE, isTableStyle, TABLE_STYLES, type TableStyle } from './table'
 import { timeFormatOf } from './turn-time'
+import type { GlyphSet } from './glyphs'
 import { keepChangedGlyphSetting, keepGlyphSetting, paneGlyphs, showGlyphToast } from './toasting'
 
 const COMMAND = 'replies'
@@ -143,6 +144,8 @@ const COPIED = { plugin: 'handily-reply-view', key: 'copied' } as const
 const PLACE_LEFT_WITHIN_MS = 100
 
 const HELD = { plugin: 'handily-reply-view', key: 'held' } as const
+const DRAWN_PARTS = { plugin: 'handily-reply-view', key: 'drawnParts' } as const
+const HAS_FOLDS = { plugin: 'handily-reply-view', key: 'hasFolds' } as const
 const VIEWED_MESSAGE = { plugin: 'handily-reply-view', key: 'viewedMessage' } as const
 const HINTS_ARGUMENT = 'hints'
 const MESSAGE_ARGUMENT = 'message'
@@ -375,8 +378,7 @@ async function copyText(
   }
 }
 
-async function replyMarks($: EngineInterface, surface: RenderSurface): Promise<ReplyMarks> {
-  const glyphs = await paneGlyphs($, surface)
+function replyMarks(glyphs: GlyphSet): ReplyMarks {
   return {
     done: glyphs.done,
     blocked: glyphs.blocked,
@@ -389,6 +391,7 @@ function foldPortOf($: EngineInterface): FoldPort {
   return {
     keep: async (id, next) => {
       await $.state.set({ plugin: 'handily-reply-view', key: 'folds', id }, next)
+      await $.state.set(HAS_FOLDS, true)
     },
     log: (text) => {
       $.ui.log(text, { to: 'debug' })
@@ -491,6 +494,8 @@ async function drawReply(
   actions: ReplyActions,
 ): Promise<RenderElement | null> {
   const blocks = blocksOf(row.text)
+  const glyphs = await paneGlyphs($, row.surface)
+  const { value: hasFolds = false } = await $.state.get(HAS_FOLDS)
   return replyTree(
     row.elements,
     row.text,
@@ -501,14 +506,14 @@ async function drawReply(
       hasBullet: hasBulletOn(row.surface),
       isFirstOfReply: row.isFirstOfReply,
       surface: row.surface,
-      doneGlyph: (await paneGlyphs($, row.surface)).done,
-      marks: await replyMarks($, row.surface),
+      doneGlyph: glyphs.done,
+      marks: replyMarks(glyphs),
       copyMark: (await $.state.get(COPIED)).value ?? null,
       palette: await shownPalette($, row.surface),
-      codeFolds: await codeFoldsOf($, row.id, blocks, row.draftId),
+      codeFolds: hasFolds ? await codeFoldsOf($, row.id, blocks, row.draftId) : new Map(),
       kept: row.kept,
     },
-    await foldOf($, row.id, row.draftId),
+    hasFolds ? await foldOf($, row.id, row.draftId) : 'folded',
     actions,
   )
 }
@@ -688,12 +693,18 @@ async function holdsStep(
 
 function holdPort($: EngineInterface): HoldPort {
   let shown: ReplyViewHeld | null = null
+  let drawnParts = 0
   return {
     now: () => $.clock.now(),
     show: async (held) => {
       if (held === shown) return
       shown = held
+      const parts = held?.parts ?? 0
       try {
+        if (parts !== drawnParts) {
+          drawnParts = parts
+          await $.state.set(DRAWN_PARTS, parts)
+        }
         await $.state.set(HELD, held)
       } catch (error) {
         logFailure($, 'the spinner line keeps its own words', error)
@@ -1041,7 +1052,7 @@ export const register: Register = (on, options) => {
       leavePlace(drafts, e.props.id)
       return next(e)
     }
-    await $.state.get(HELD)
+    await $.state.get(DRAWN_PARTS)
     const elements = $.ui.resolve(e)
     const drawn = await drawDraft($, replyLook, {
       elements,
@@ -1210,7 +1221,7 @@ export const register: Register = (on, options) => {
             tableStyle,
             headingStyle,
             doneGlyph: (await paneGlyphs($, e.surface)).done,
-            marks: await replyMarks($, e.surface),
+            marks: replyMarks(await paneGlyphs($, e.surface)),
             highlight,
             palette: await shownPalette($, e.surface),
             replyStyle: 'off',
