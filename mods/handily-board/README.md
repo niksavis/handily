@@ -1128,7 +1128,8 @@ A reader derives the liveness from the file alone:
 
 The board reads the files of the live sessions every 5 seconds while a view shows them. It lists the
 whole folder only when the change time of the folder moved, and at least once a minute. So old files
-in the folder cost almost nothing.
+in the folder cost almost nothing. It lists the folder at each look when it cannot read that time,
+when more than 50 sessions are live, or when a live file is over 64 KiB.
 
 The model reads the files with the tool `board_read`. With no input, it returns the own session
 from memory. With `session` set to `all`, it also returns every other board file, at most 200
