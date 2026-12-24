@@ -111,7 +111,6 @@ const MODE = { plugin: 'handily-simple-view', key: 'mode' } as const
 const COUNT = { plugin: 'handily-simple-view', key: 'count' } as const
 const GENERATION = { plugin: 'handily-simple-view', key: 'generation' } as const
 const VIEWING = { plugin: 'handily-simple-view', key: 'viewing' } as const
-const ASKED = { plugin: 'handily-simple-view', key: 'asked' } as const
 const QUIET_ITEMS_MODE = { plugin: 'handily-quiet-items', key: 'mode' } as const
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', 'agentId', 'consent'])
 
@@ -275,6 +274,8 @@ type CallMemory = {
   noting: Map<string, Promise<void>>
   viewer: ViewerSite
   widest: Widest | null
+  marked: Set<string>
+  marking: Promise<void>
   counting: Promise<void>
 }
 
@@ -287,6 +288,8 @@ function newMemory(): CallMemory {
     noting: new Map(),
     viewer: newViewerSite(),
     widest: null,
+    marked: new Set(),
+    marking: Promise.resolve(),
     counting: Promise.resolve(),
   }
 }
@@ -541,28 +544,57 @@ async function foldOf($: EngineInterface, id: string): Promise<SimpleViewFold> {
   return value
 }
 
-async function showCall($: EngineInterface, id: string): Promise<void> {
-  const { value } = await $.state.get(VIEWING)
-  await $.state.set(VIEWING, { tool_use_id: id, version: (value?.version ?? 0) + 1 })
+async function isMarkedShown($: EngineInterface, id: string): Promise<boolean> {
+  const { value = false } = await $.state.get({ plugin: 'handily-simple-view', key: 'shown', id })
+  return value
 }
 
-async function clearViewing($: EngineInterface): Promise<void> {
+async function markViewedCall($: EngineInterface, { marked }: CallMemory): Promise<void> {
+  const { value } = await $.state.get(VIEWING)
+  const shown = value === undefined || value.tool_use_id === '' ? null : value.tool_use_id
+  if (shown !== null) {
+    marked.add(shown)
+    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id: shown }, true)
+  }
+  for (const id of [...marked].filter((other) => other !== shown)) {
+    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id }, false)
+    marked.delete(id)
+  }
+}
+
+async function markRows($: EngineInterface, memory: CallMemory): Promise<void> {
+  memory.marking = memory.marking
+    .then(() => markViewedCall($, memory))
+    .catch((error: unknown) => {
+      logFailure($, 'a row can name the wrong call as shown', error)
+    })
+  await memory.marking
+}
+
+async function showCall($: EngineInterface, memory: CallMemory, id: string): Promise<void> {
+  const { value } = await $.state.get(VIEWING)
+  await $.state.set(VIEWING, { tool_use_id: id, version: (value?.version ?? 0) + 1 })
+  await markRows($, memory)
+}
+
+async function clearViewing($: EngineInterface, memory: CallMemory): Promise<void> {
   const { value } = await $.state.get(VIEWING)
   if (value === undefined || value.tool_use_id === '') return
   await $.state.set(VIEWING, { tool_use_id: '', version: value.version + 1 })
+  await markRows($, memory)
 }
 
-function viewerPort($: EngineInterface, isAsked: boolean): ViewerPort {
+function viewerPort($: EngineInterface, memory: CallMemory, isAsked: boolean): ViewerPort {
   return {
     panes: () => $.ui.panes(),
     open: () => $.ui.open(isAsked ? { ...VIEWER_PANE, focus: true } : { ...VIEWER_PANE }),
     read: (path) => $.fs.read(path),
-    show: (id) => showCall($, id),
+    show: (id) => showCall($, memory, id),
     viewing: async () => {
       const { value } = await $.state.get(VIEWING)
       return value === undefined || value.tool_use_id === '' ? null : value.tool_use_id
     },
-    clear: () => clearViewing($),
+    clear: () => clearViewing($, memory),
     hint: async (id, isHinted) => {
       await $.state.set(
         { plugin: 'handily-simple-view', key: 'folds', id },
@@ -581,6 +613,7 @@ type CallAction = { open: ViewedCall; seat: Seat | undefined } | { copy: CallOut
 type DrawSite = {
   look: RowLook
   presses: RowPresses<CallAction>
+  requestId: string
   memory: CallMemory
   seat: Seat | undefined
 }
@@ -597,12 +630,12 @@ function headOf(tool: string, word: string, elapsedMs: number | null): string {
 
 async function pressFold(
   $: EngineInterface,
-  memory: { viewer: ViewerSite },
+  memory: CallMemory,
   call: ViewedCall,
   seat: Seat | undefined,
 ): Promise<void> {
   try {
-    await pressMore(viewerPort($, false), memory.viewer, call, seat)
+    await pressMore(viewerPort($, memory, false), memory.viewer, call, seat)
   } catch (error) {
     logFailure($, `the call ${call.toolUseId} did not open`, error)
   }
@@ -610,9 +643,10 @@ async function pressFold(
 
 function pressPortOf($: EngineInterface, memory: CallMemory): PressPort<CallAction> {
   return {
-    ask: async () => {
-      const { value: asked = 0 } = await $.state.get(ASKED)
-      await $.state.set(ASKED, asked + 1)
+    ask: async ({ requestId }) => {
+      const pressed = { plugin: 'handily-simple-view', key: 'presses', id: requestId } as const
+      const { value: count = 0 } = await $.state.get(pressed)
+      await $.state.set(pressed, count + 1)
     },
     sleep: (ms) => $.clock.sleep(ms),
     act: async (action, _, surface) => {
@@ -635,9 +669,9 @@ async function buttonsFor(
   copied: CallOutput | null,
 ): Promise<RowButtons> {
   const fold = await foldOf($, call.toolUseId)
-  const { value: viewing } = await $.state.get(VIEWING)
-  const isShown = fold === 'hinted' || viewing?.tool_use_id === call.toolUseId
-  await $.state.get(ASKED)
+  const isInTab = await isMarkedShown($, call.toolUseId)
+  const isShown = fold === 'hinted' || isInTab
+  await $.state.get({ plugin: 'handily-simple-view', key: 'presses', id: draw.requestId })
   offer(draw.presses, FOLD_KEY, { open: call, seat: draw.seat })
   if (copied !== null) offer(draw.presses, COPY_KEY, { copy: copied })
   return {
@@ -1033,7 +1067,7 @@ async function openKept(
   kept: number,
   isAsked: boolean,
 ): Promise<OpenOutcome> {
-  return showInViewer(viewerPort($, isAsked), memory.viewer, keptView(call, kept), isAsked)
+  return showInViewer(viewerPort($, memory, isAsked), memory.viewer, keptView(call, kept), isAsked)
 }
 
 async function openCommand(
@@ -1166,6 +1200,7 @@ export const register: Register = (on, options) => {
     const { value: mode, version } = await $.state.get(MODE)
     if (mode === undefined) await $.state.set(MODE, defaultMode, { ifVersion: version })
     await keepGlyphSetting($)
+    await markRows($, memory)
     return next(e)
   })
 
@@ -1193,7 +1228,7 @@ export const register: Register = (on, options) => {
     forgetCalls(memory)
     await forgetSession($)
     try {
-      await clearViewing($)
+      await clearViewing($, memory)
     } catch (error) {
       logFailure($, 'the call tab keeps the call of the ended session', error)
     }
@@ -1204,7 +1239,7 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     clearViewer(memory.viewer)
     try {
-      await clearViewing($)
+      await clearViewing($, memory)
     } catch (error) {
       logFailure($, 'the rows keep the shown label', error)
     }
@@ -1300,6 +1335,7 @@ export const register: Register = (on, options) => {
         const draw: DrawSite = {
           memory,
           presses: rowPresses(presses, e),
+          requestId: e.requestId,
           look: {
             elements: $.ui.resolve(e),
             hasToolMarker: e.surface === 'terminal',

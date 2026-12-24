@@ -85,6 +85,7 @@
   "handily-reply-view/timeline.test.ts": 7909,
   "handily-reply-view/treemap.test.ts": 6170,
   "handily-reply-view/wide-code.test.ts": 12184,
+  "handily-simple-view/row-draws.test.ts": 273,
   "handily-simple-view/simple-view.test.ts": 36284,
   "handily-tests/parsers.test.ts": 26,
   "handily-tests/tests.test.ts": 5589,
