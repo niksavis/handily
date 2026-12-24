@@ -111,6 +111,7 @@ const MODE = { plugin: 'handily-simple-view', key: 'mode' } as const
 const COUNT = { plugin: 'handily-simple-view', key: 'count' } as const
 const GENERATION = { plugin: 'handily-simple-view', key: 'generation' } as const
 const VIEWING = { plugin: 'handily-simple-view', key: 'viewing' } as const
+const WRONG_MARK = 'a row can name the wrong call as shown'
 const QUIET_ITEMS_MODE = { plugin: 'handily-quiet-items', key: 'mode' } as const
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', 'agentId', 'consent'])
 
@@ -549,16 +550,26 @@ async function isMarkedShown($: EngineInterface, id: string): Promise<boolean> {
   return value
 }
 
-async function markViewedCall($: EngineInterface, { marked }: CallMemory): Promise<void> {
+async function markRow(
+  $: EngineInterface,
+  { marked }: CallMemory,
+  row: { id: string; isShown: boolean },
+): Promise<void> {
+  if (row.isShown) marked.add(row.id)
+  try {
+    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id: row.id }, row.isShown)
+    if (!row.isShown) marked.delete(row.id)
+  } catch (error) {
+    logFailure($, WRONG_MARK, error)
+  }
+}
+
+async function markViewedCall($: EngineInterface, memory: CallMemory): Promise<void> {
   const { value } = await $.state.get(VIEWING)
   const shown = value === undefined || value.tool_use_id === '' ? null : value.tool_use_id
-  if (shown !== null) {
-    marked.add(shown)
-    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id: shown }, true)
-  }
-  for (const id of [...marked].filter((other) => other !== shown)) {
-    await $.state.set({ plugin: 'handily-simple-view', key: 'shown', id }, false)
-    marked.delete(id)
+  if (shown !== null) await markRow($, memory, { id: shown, isShown: true })
+  for (const id of [...memory.marked].filter((other) => other !== shown)) {
+    await markRow($, memory, { id, isShown: false })
   }
 }
 
@@ -566,7 +577,7 @@ async function markRows($: EngineInterface, memory: CallMemory): Promise<void> {
   memory.marking = memory.marking
     .then(() => markViewedCall($, memory))
     .catch((error: unknown) => {
-      logFailure($, 'a row can name the wrong call as shown', error)
+      logFailure($, WRONG_MARK, error)
     })
   await memory.marking
 }
