@@ -2117,7 +2117,8 @@ function pieceOf(context: Context, block: Block, index: number): Piece {
   const { kept, codeBudget } = context
   if (block.kind === 'prose') return blockPiece(context, block, `block-${String(index)}`)
   if (kept === undefined) return drawnPiece(context, block, index)
-  const key = `${String(index)} ${String(codeBudget.nodesLeft)} ${JSON.stringify(block)}`
+  const written = block.kind === 'table' ? [block, withLinks(context, block)] : block
+  const key = `${String(index)} ${String(codeBudget.nodesLeft)} ${JSON.stringify(written)}`
   kept.used.add(key)
   const known = kept.pieces.get(key)
   if (known !== undefined) {

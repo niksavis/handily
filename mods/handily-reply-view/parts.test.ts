@@ -385,6 +385,22 @@ describe('an answer that is no longer the newest one', () => {
     expect(drafts.kept.size).toBe(KEPT_REPLIES)
   })
 
+  test('a table in the same row shows a link when a later text brings its definition', () => {
+    const drafts = newDrafts()
+    const table = '| Page |\n| --- |\n| [docs] |'
+    const freshOf = (value: string) => treeOf(value, { linksAhead: true })
+    const drawText = (value: string) =>
+      treeOf(value, {
+        linksAhead: true,
+        kept: keptReplyOf(drafts, 'reply-1', draftOf(drafts, 'reply-1', value)),
+      })
+    const linked = `${table}\n\n${PARTS.definition}`
+    expect(freshOf(linked)).toContain('https://x.example')
+    expect(drawText(table)).toBe(freshOf(table))
+    expect(drawText(linked)).toBe(freshOf(linked))
+    expect(drawText(table)).toBe(freshOf(table))
+  })
+
   test('the end of a session drops the kept drawings', () => {
     const { drafts, arrive } = newAnswers()
     arrive(1)
