@@ -4,6 +4,7 @@ import {
   agentView,
   labelledAgents,
   noteAgentList,
+  noteEndsSeen,
   noteSpawn,
   noteTurnEnd,
   trackAgentCall,
@@ -96,6 +97,56 @@ describe('When a session starts many agents, the board keeps a bounded number of
     await tracked
   })
 
+  test('120 agents that each run a call stay, and 120 agents that the engine lists stay', async () => {
+    const running = newWorld()
+    const calls: Promise<unknown>[] = []
+    const finished: (() => void)[] = []
+    for (let number = 1; number <= 120; number += 1) {
+      const id = `runs-${String(number)}`
+      await spawned(running, id)
+      const held = new Promise<object>((resolve) => {
+        finished.push(() => {
+          resolve({})
+        })
+      })
+      const call = { id: 'call', tool: 'Bash', target: null }
+      calls.push(trackAgentCall(running.host, id, call, () => held))
+      await Promise.resolve()
+    }
+    await spawned(running, 'last')
+    expect(idsOf(running).filter((id) => id.startsWith('runs-'))).toHaveLength(120)
+    for (const finish of finished) finish()
+    await Promise.all(calls)
+
+    const listed = newWorld()
+    listed.listed.push(
+      ...Array.from({ length: 120 }, (_, index) => info(`listed-${String(index)}`, 'completed')),
+    )
+    await noteAgentList(listed.host, true)
+    await spawned(listed, 'last')
+    expect(idsOf(listed).filter((id) => id.startsWith('listed-'))).toHaveLength(120)
+  })
+
+  test('an ended agent whose end you saw leaves first, then an unread end, then an open agent', async () => {
+    const world = newWorld()
+    await spawned(world, 'open')
+    await spawned(world, 'unread')
+    await noteTurnEnd(world.host, 'unread', 'done')
+    await spawned(world, 'seen')
+    await noteTurnEnd(world.host, 'seen', 'done')
+    await noteEndsSeen(world.host, 'isAnswerSeen', new Set(['seen']))
+    for (let number = 1; number <= ENDED_AGENTS_KEPT - 3; number += 1) {
+      await spawned(world, `later-${String(number)}`)
+    }
+    const first = ['open', 'unread', 'seen']
+    const left = () => first.filter((id) => idsOf(world).includes(id))
+    expect(left()).toEqual(first)
+    await spawned(world, 'over-1')
+    expect(left()).toEqual(['open', 'unread'])
+    await spawned(world, 'over-2')
+    expect(left()).toEqual(['open'])
+  })
+
   test('an ended agent that the engine still lists does not leave and come back', async () => {
     const world = newWorld()
     await spawned(world, 'first')
@@ -126,10 +177,10 @@ describe('When a session starts many agents, the board keeps a bounded number of
     let plans: BoardAgentPlans = {}
     for (let number = 1; number <= AGENTS_KEPT + 100; number += 1) {
       plans = withAgentPlan(plans, `agent-${String(number)}`, [], 1)
-      plans = withAgentPlan(plans, 'agent-1', [], number + 1)
+      if (number === AGENTS_KEPT) plans = withAgentPlan(plans, 'agent-1', [], 2)
     }
     expect(Object.keys(plans)).toHaveLength(AGENTS_KEPT)
-    expect(plans['agent-1']?.version).toBe(AGENTS_KEPT + 101)
+    expect(plans['agent-1']?.version).toBe(2)
     expect(plans['agent-2']).toBeUndefined()
   })
 })

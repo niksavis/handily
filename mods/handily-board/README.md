@@ -1972,9 +1972,10 @@ Log  7 events
   the first 8 characters of its id. It stays with the active agents while a call runs, and goes
   under `+N ended` after. The board keeps at most 20 such rows that run no call.
 - The board keeps every agent that Claude Code still lists or that runs a call. Of the other agents
-  it keeps the newest 100. An ended agent whose end you saw leaves first. So `+N ended` counts only
-  the agents that the board still keeps. An agent keeps the number in its name, such as `Explore 2`,
-  after older agents leave.
+  it keeps at most 100. The ended agents whose end you saw leave first, then the other ended agents,
+  then the agents with no known end, and in each group the oldest leaves first. So `+N ended` counts
+  only the agents that the board still keeps. An agent keeps the number in its name, such as
+  `Explore 2`, after older agents leave.
 - Only a tool call that Claude Code raises for the model moves a row. A call that a plugin raises
   does not.
 - The rows live in `$.state` under `agents`, so a hot reload keeps them. The board reads the list
