@@ -4,12 +4,14 @@ import type { ToastParts } from './hooks/toast'
 import { displayWidth } from './hooks/width'
 import { jumpTo, railCommandOf, runRailCommand, type RailPort } from './hooks/jump'
 import {
+  KEPT_ENTRIES,
   addPrompt,
   clearRail,
   endTurn,
   newRail,
   noteCompaction,
   noteTool,
+  promptNumberOf,
   type Rail,
 } from './hooks/rail'
 import { drawRail, railSeatOf, type RailElements, type RailSeat } from './hooks/rail-pane'
@@ -1008,6 +1010,65 @@ describe('prompt rail: the prompts tab rows and widths', () => {
       '  41 10:42 Prompt 41              0 tools',
     ])
     expect(lines).toHaveLength(104)
+  })
+})
+
+describe('prompt rail: a long session', () => {
+  function railAfter(count: number): RailHandle {
+    const handle = railHandle([], 'terminal')
+    for (let number = 1; number <= count; number += 1) {
+      addPrompt(handle.rail, `prompt-${String(number)}`, `Prompt ${String(number)}`, RAIL_START)
+    }
+    return handle
+  }
+
+  function readsOf(handle: RailHandle, act: (rail: Rail) => unknown): number {
+    let reads = 0
+    const { rail } = handle
+    rail.entries = new Proxy(rail.entries, {
+      get(entries, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1
+        return Reflect.get(entries, key, receiver) as unknown
+      },
+    })
+    act(rail)
+    return reads
+  }
+
+  test('3000 prompts keep the newest 1000 and no number changes', async () => {
+    const handle = railAfter(3000)
+    expect(handle.rail.entries).toHaveLength(KEPT_ENTRIES)
+    expect(promptNumberOf(handle.rail, 'prompt-3000')).toBe(3000)
+    expect(promptNumberOf(handle.rail, 'prompt-2001')).toBe(2001)
+    expect(promptNumberOf(handle.rail, 'prompt-2000')).toBeUndefined()
+    const lines = railLines(drawnRail(handle))
+    expect(lines[0]).toBe('Prompts  3000 · at 3000 · since 10:02')
+    expect(lines.slice(3, 6)).toEqual([
+      'not listed: the first 2000 prompts',
+      '[ 900 earlier prompts ]',
+      ' 2901 10:02 Prompt 2901           0 tools',
+    ])
+    expect(await railReply(handle, 'prompt 2001')).toContain('Prompt 2001 of 3000')
+    expect(handle.port.scrolled).toEqual(['prompt-2001'])
+    expect(await railReply(handle, 'prev')).toBe(
+      'Already at the first listed prompt: prompt 2001 of 3000.',
+    )
+    expect(await railReply(handle, 'prompt 2000')).toBe(
+      'No prompt 2000. The list keeps prompts 2001-3000.',
+    )
+    expect(railLines(drawnRail(handle, 76, 'inline')).join('\n')).toContain(
+      '▸2001 10:02 Prompt 2001',
+    )
+  })
+
+  test('a tool call and a prompt row read no more entries after 3000 prompts than the list keeps', () => {
+    const callReads = (count: number) => readsOf(railAfter(count), (rail) => noteTool(rail, 'Read'))
+    expect(callReads(100)).toBeGreaterThan(0)
+    expect(callReads(3000)).toBe(callReads(100))
+    const rowReads = (count: number) =>
+      readsOf(railAfter(count), (rail) => promptNumberOf(rail, 'prompt-1'))
+    expect(rowReads(100)).toBeGreaterThanOrEqual(100)
+    expect(rowReads(3000)).toBe(rowReads(KEPT_ENTRIES))
   })
 })
 

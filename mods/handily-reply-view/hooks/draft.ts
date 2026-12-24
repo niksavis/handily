@@ -2,6 +2,7 @@ import { keepNewest } from './bounded'
 import { newKeptReply, type KeptReply } from './draw'
 
 export const KEPT_REPLIES = 4
+export const KEPT_ADOPTED = 500
 
 export type Draft = {
   id: string
@@ -77,7 +78,8 @@ export function draftOf(drafts: Drafts, requestId: string, text: string): Draft 
   if (last !== null && last.requestId === null && last.text === text.trim()) {
     last.requestId = requestId
     if (last.isPressed) {
-      drafts.adopted.set(requestId, { ...last, text: '', kept: undefined })
+      const adopted = { ...last, text: '', kept: undefined }
+      keepNewest(drafts.adopted, requestId, adopted, KEPT_ADOPTED)
     }
   }
   if (last?.requestId === requestId && last.text === text.trim()) return last

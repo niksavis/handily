@@ -1,0 +1,4 @@
+- **The lists of the reply view no longer grow with the session.** The `prompts` tab keeps the newest
+  1000 prompts and compactions, keeps the number of each prompt, and says how many prompts are not
+  listed. `/replies more` and `/replies less` know the newest 500 long replies. The view keeps the
+  newest 500 replies that you opened while they streamed (handily-pqbc6r).
