@@ -7,7 +7,7 @@ export type DrawnRow = { component: string; requestId: string }
 export type PressedButton = DrawnRow & { element: string; surface: RenderSurface }
 
 export type PressPort<Action> = {
-  ask: () => Promise<void>
+  ask: (row: DrawnRow) => Promise<void>
   sleep: (ms: number) => Promise<void>
   act: (action: Action, id: string, surface: RenderSurface) => Promise<void>
   gone: () => void
@@ -45,7 +45,7 @@ async function answered<Action>(
     asks.set(pressed.element, resolve)
   })
   try {
-    await port.ask()
+    await port.ask(pressed)
     const late = port.sleep(DRAWN_WITHIN_MS).then(
       () => null,
       () => answer,
