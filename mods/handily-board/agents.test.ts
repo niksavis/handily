@@ -322,7 +322,7 @@ function screenOf(element: Drawn, width: number): string[] {
     element.props.flexDirection === 'column'
       ? element.children.flatMap((child) => screenOf(child, inner))
       : [rowLine(element.children, inner)]
-  return lines.map((line) => `${' '.repeat(indent)}${line}`)
+  return lines.map((line) => (indent < 0 ? line.slice(-indent) : `${' '.repeat(indent)}${line}`))
 }
 
 function rowLine(children: readonly Drawn[], width: number): string {

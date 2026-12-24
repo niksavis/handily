@@ -4643,7 +4643,7 @@ export const register: Register = (on, options) => {
       sharedPaneOf($, places, TASKS_PANE.id),
     )
     notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))
-    keep()
+    keep(drawn)
     noteDrawn(waiting)
     return drawn
   })
@@ -4795,7 +4795,7 @@ export const register: Register = (on, options) => {
     const usage = usageText(usageView.read, now)
     const drawn = drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
     notePlaces($, places, taskSpans(drawn, bodyColumns))
-    keep()
+    keep(drawn)
     noteDrawn(waitingDraws)
     return drawn
   })

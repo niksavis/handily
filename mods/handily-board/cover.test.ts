@@ -7,14 +7,17 @@ import {
   SURFACES,
   TEST_BOARDS_DIR,
   TOOL_ASSIGN,
+  TOOL_CLOSE,
+  TOOL_KEEP,
   enteredPrompts,
   mountTab,
+  screen,
   start,
   withWorkitems,
   world,
 } from './fixtures/board-kit'
 import { coverButtons, newCovers } from './hooks/cover'
-import { MOVED_FOR_MS } from './hooks/moved'
+import { MOVED_FOR_MS, MOVED_SIGN, PRESSED_FOR_MS } from './hooks/moved'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
 const COLUMNS = 60
@@ -150,6 +153,36 @@ describe('A click that moves before the button comes up', () => {
       await click('for-pick:2:1', 3, 4)
       expect(entered).toEqual([])
       expect(seen.toasts.join('\n')).toContain('Press not sent')
+      await ui.unmount()
+    },
+  )
+
+  test(
+    'a click on reopen in a held row counts for the place where the button is drawn',
+    withWorkitems,
+    async ($, on) => {
+      const { ui, seen, entered, assign, click } = await boardOf($, on)
+      await assign('Which cache?')
+      await assign('Which queue?')
+      await seen.clock.settle()
+      await seen.clock.advance(MOVED_FOR_MS)
+      await click('for-pick:3:1', 3, 4)
+      expect(entered).toHaveLength(1)
+      await seen.clock.advance(PRESSED_FOR_MS)
+      await $.tool.call({ tool: TOOL_CLOSE, id: 2, how: 'not_needed', note: 'It is done.' })
+      await screen(ui, COLUMNS)
+      await seen.clock.advance(MOVED_FOR_MS)
+      await click('for-reopen:2', 3, 4)
+      await $.tool.call({
+        tool: TOOL_KEEP,
+        id: 1,
+        reason: 'The question is open until the team has read the long report about the costs.',
+      })
+      await screen(ui, COLUMNS)
+      await seen.clock.advance(MOVED_FOR_MS)
+      await click(POSTGRES, 3, 4)
+      expect(entered).toHaveLength(1)
+      expect((await screen(ui, COLUMNS)).join('\n')).toContain(MOVED_SIGN)
       await ui.unmount()
     },
   )

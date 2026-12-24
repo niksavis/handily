@@ -3,8 +3,11 @@ import type {
   ButtonProps,
   ClientProps,
   ElementConstructor,
+  RenderElement,
   UiMessageArgument,
 } from 'claude-code'
+import { childrenOf } from './fit'
+import { isElement } from './frame'
 import { isRecord } from './store'
 import { displayWidth } from './width'
 
@@ -14,7 +17,7 @@ const CONTROL = /\p{Cc}/u
 
 export type CoverFace = { label: string }
 
-type Covered = { label: string; onPress: ButtonProps['onPress'] }
+type Covered = { key: string; label: string; onPress: ButtonProps['onPress'] }
 
 export type Covers = {
   panes: Map<string, ReadonlyMap<string, Covered>>
@@ -31,19 +34,27 @@ export function newCovers(): Covers {
   return { panes: new Map(), isOff: false }
 }
 
+function shownIn(tree: RenderElement, built: ReadonlyMap<RenderElement, Covered>): Covered[] {
+  const covered = built.get(tree)
+  if (covered !== undefined) return [covered]
+  return childrenOf(tree)
+    .filter(isElement)
+    .flatMap((child) => shownIn(child, built))
+}
+
 export function coverButtons(
   { Box, Button, Client }: CoverElements,
   covers: Covers,
   pane: string,
-): { Button: ElementConstructor<ButtonProps>; keep: () => void } {
+): { Button: ElementConstructor<ButtonProps>; keep: (tree: RenderElement) => void } {
   if (covers.isOff) return { Button, keep: () => undefined }
-  const drawn = new Map<string, Covered>()
+  const built = new Map<RenderElement, Covered>()
   const covered: ElementConstructor<ButtonProps> = (props) => {
     const { key, label, onPress, plain } = props
     const button = Button(props)
     if (key === undefined || label === undefined || plain === true) return button
     if (CONTROL.test(key)) return button
-    drawn.set(key, { label, onPress })
+    built.set(button, { key, label, onPress })
     const face: CoverFace = { label }
     const width = displayWidth(label) + BRACKETS
     const cover = Client({
@@ -62,8 +73,8 @@ export function coverButtons(
   }
   return {
     Button: covered,
-    keep: () => {
-      covers.panes.set(pane, drawn)
+    keep: (tree) => {
+      covers.panes.set(pane, new Map(shownIn(tree, built).map((one) => [one.key, one])))
     },
   }
 }
