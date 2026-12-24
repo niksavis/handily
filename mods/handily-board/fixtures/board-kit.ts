@@ -467,6 +467,14 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
     state.files.set(e.path, e.text)
     return { value: undefined }
   })
+  on('fs.rename', (_$, e, next) => {
+    if (!isBoardsPath(e.from)) return next(e)
+    const text = state.files.get(e.from)
+    if (text === undefined) return { deny: `ENOENT: no such file or directory, rename '${e.from}'` }
+    state.files.delete(e.from)
+    state.files.set(e.to, text)
+    return { value: undefined }
+  })
   on('fs.list', { path: TEST_BOARDS_DIR }, (_$, e) => {
     const entries = [...state.files].filter(([path]) => isBoardsPath(path))
     if (entries.length === 0) {

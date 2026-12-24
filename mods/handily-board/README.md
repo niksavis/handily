@@ -1074,6 +1074,9 @@ Claude Code sessions only. Another tool can read the files, and another writer c
 format.
 
 - The board writes the file when its open tasks change, and every 60 seconds as a heartbeat.
+- The first write of a session, and the first write after three silent minutes, goes to
+  `<session id>.tmp` in the same folder and then replaces the file. So the change time of the folder
+  moves when a session starts or comes back. Every other write changes the file in place.
 - After two idle hours with no open task, the heartbeat stops, and the file turns stale.
 - At session end, the last write sets `ended_at`.
 - A reader refuses a file with another `format`, `v` or `writer` and names the field.
@@ -1122,6 +1125,11 @@ A reader derives the liveness from the file alone:
 | `ended`  | `ended_at` is set                                                  |
 | `live`   | `updated_at` is at most 180 seconds old or at most 5 minutes ahead |
 | `stale`  | every other file                                                   |
+
+The board reads the files of the live sessions every 5 seconds while a view shows them. It lists the
+whole folder only when the change time of the folder moved, and at least once a minute. So old files
+in the folder cost almost nothing. It lists the folder at each look when it cannot read that time,
+when more than 50 sessions are live, or when a live file is over 64 KiB.
 
 The model reads the files with the tool `board_read`. With no input, it returns the own session
 from memory. With `session` set to `all`, it also returns every other board file, at most 200

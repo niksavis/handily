@@ -30,6 +30,7 @@ import {
   noticeText,
   statusLineSetting,
 } from './attention'
+import { AGENTS_KEPT, PRESSES_KEPT, keepNewest } from './bounded'
 import { type DecisionHost, type DecisionVariable, decisionKeep, noteDecisions } from './decisions'
 import {
   boardFileOf,
@@ -41,6 +42,7 @@ import {
   SHARED_READ_EVERY_MS,
   SHARE_EVERY_MS,
   IDLE_BEAT,
+  type ListingKeep,
   type SharedBeat,
   type SharedBoard,
   type SharedReadHost,
@@ -1073,6 +1075,7 @@ type SharedView = {
   at: number | undefined
   readAt: number | undefined
   isReading: boolean
+  listing: ListingKeep
   sentAt: Map<string, number>
   held: Map<string, SharedHold>
   machineHeld: Map<string, SharedHold>
@@ -1103,6 +1106,7 @@ const sharedView: SharedView = {
   at: undefined,
   readAt: undefined,
   isReading: false,
+  listing: { last: undefined },
   sentAt: new Map(),
   held: new Map(),
   machineHeld: new Map(),
@@ -1143,6 +1147,7 @@ function shareHost($: EngineInterface): ShareHost {
       name: lastSegment(await $.session.cwd()),
     }),
     write: (path, text) => $.fs.write(path, text),
+    rename: (from, to) => $.fs.rename(from, to),
     isPrivate: async (path) => {
       try {
         const { stdout } = await $.process.run(['ls', '-ld', path], { timeoutMs: LS_TIMEOUT_MS })
@@ -1162,6 +1167,7 @@ function sharedReadHost($: EngineInterface): SharedReadHost {
     variable: (name) => decisionVariable($, name),
     isWindows: async () => (await $.session.info()).platform === 'windows',
     list: (path) => $.fs.list(path),
+    stat: (path) => $.fs.stat(path),
     read: (path) => $.fs.read(path),
     debug: (line) => {
       $.ui.log(line, { to: 'debug' })
@@ -1260,7 +1266,12 @@ async function refreshShared($: EngineInterface, now: number): Promise<void> {
   sharedView.isReading = true
   sharedView.at = now
   try {
-    const { boards, isCapped } = await readShared(sharedReadHost($), await $.session.id(), now)
+    const { boards, isCapped } = await readShared(
+      sharedReadHost($),
+      await $.session.id(),
+      now,
+      sharedView.listing,
+    )
     const isChanged =
       isCapped !== sharedView.isCapped || withoutBeat(boards) !== withoutBeat(sharedView.boards)
     if (isChanged) keepClosedShared($, boards, now)
@@ -1360,7 +1371,7 @@ async function openWaiting(
   const { opened } = sharedView.waits
   const at = await $.clock.now()
   const note = (text: string) => {
-    opened.set(key, { at, text })
+    keepNewest(opened, key, { at, text }, PRESSES_KEPT)
     redrawBoard($)
   }
   const { run, home, every, debug } = sessionsHost($)
@@ -1567,7 +1578,7 @@ async function sendRemote(
       refused(withoutFinalPeriod(sent.reason))
       return
     }
-    sharedView.sentAt.set(key, await $.clock.now())
+    keepNewest(sharedView.sentAt, key, await $.clock.now(), PRESSES_KEPT)
     sharedView.at = undefined
     endShared($, key, false)
   } catch (error) {
@@ -1612,7 +1623,7 @@ async function jumpToSession(
           return sharedView.boards
         },
         note: (jump) => {
-          sharedView.jumps.set(key, jump)
+          keepNewest(sharedView.jumps, key, jump, PRESSES_KEPT)
           redrawBoard($)
         },
       },
@@ -1651,13 +1662,14 @@ async function jumpToOwn($: EngineInterface, board: SharedBoard, task: SharedTas
     $.ui.log(`handily-board: the prompt box was not filled: ${String(error)}`, { to: 'debug' })
     end = 'failed'
   }
-  sharedView.jumps.set(rowKey({ board, task }), {
+  const jump = {
     at: await $.clock.now(),
     isOpen: true,
     isInHerdr: true,
     terminal: undefined,
     end,
-  })
+  }
+  keepNewest(sharedView.jumps, rowKey({ board, task }), jump, PRESSES_KEPT)
   redrawBoard($)
 }
 
@@ -2393,7 +2405,7 @@ const LISTED_END_KINDS: Readonly<Partial<Record<AgentStatus, LogKind>>> = {
 }
 
 function noteLogRun(keep: LogKeep, agentId: string): void {
-  keep.runs.set(agentId, 'running')
+  keepNewest(keep.runs, agentId, 'running', AGENTS_KEPT)
 }
 
 function noteAgentEnd(
@@ -2403,7 +2415,7 @@ function noteAgentEnd(
   event: { kind: LogKind; agentId: string; detail: string },
 ): void {
   if (keep.runs.get(event.agentId) === 'ended') return
-  keep.runs.set(event.agentId, 'ended')
+  keepNewest(keep.runs, event.agentId, 'ended', AGENTS_KEPT)
   noteEvent($, keep, at, event)
 }
 
@@ -2415,8 +2427,11 @@ function noteListedEnds($: EngineInterface, keep: LogKeep, rows: readonly AgentR
   for (const row of rows) {
     const kind = listedEndKind(row.listedStatus)
     const run = keep.runs.get(row.id)
-    if (run === undefined) keep.runs.set(row.id, kind === undefined ? 'running' : 'ended')
-    else if (kind !== undefined && run === 'running' && !row.isAging) {
+    if (run === undefined) {
+      keepNewest(keep.runs, row.id, kind === undefined ? 'running' : 'ended', AGENTS_KEPT)
+    } else if (kind === undefined && run === 'running') {
+      noteLogRun(keep, row.id)
+    } else if (kind !== undefined && run === 'running' && !row.isAging) {
       const at = row.startedAt + row.ageMs
       noteAgentEnd($, keep, at, { kind, agentId: row.id, detail: elapsedText(row.ageMs) })
     }
@@ -2524,11 +2539,11 @@ function noteStep(
   agentId: string,
   stepped: TurnStepResult,
 ): void {
-  steps.counts.set(agentId, (steps.counts.get(agentId) ?? 0) + 1)
+  keepNewest(steps.counts, agentId, (steps.counts.get(agentId) ?? 0) + 1, AGENTS_KEPT)
   const step = stepOf(stepped)
   if (step === undefined) return
   const drawn = stepText(steps.last.get(agentId) ?? null)
-  steps.last.set(agentId, step)
+  keepNewest(steps.last, agentId, step, AGENTS_KEPT)
   if (stepText(step) !== drawn) redrawBoard($)
 }
 
