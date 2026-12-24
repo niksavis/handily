@@ -479,13 +479,14 @@ async function freshFiles(
   ) {
     return last.fresh
   }
-  const fresh = (await host.list(folder))
+  const live = (await host.list(folder))
     .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
-    .filter((entry) => entry.size <= BYTES_AT_MOST && now - entry.mtimeMs <= SHARED_FOR_MS)
+    .filter((entry) => now - entry.mtimeMs <= SHARED_FOR_MS)
     .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+  const fresh = live.filter((entry) => entry.size <= BYTES_AT_MOST)
   const isSettled = changedAt !== undefined && now - changedAt >= FOLDER_SETTLED_MS
-  keep.last =
-    isSettled && fresh.length <= FILES_AT_MOST ? { folder, changedAt, at: now, fresh } : undefined
+  const isWhole = fresh.length === live.length && fresh.length <= FILES_AT_MOST
+  keep.last = isSettled && isWhole ? { folder, changedAt, at: now, fresh } : undefined
   return fresh
 }
 

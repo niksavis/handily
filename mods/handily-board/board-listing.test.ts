@@ -244,10 +244,24 @@ describe('When another session changes, the next look shows it', () => {
     const other = newWriter(folder, 'other')
     await other.share('working')
     expect(await lookFor(folder, MINUTE / 2)).toEqual(['other working'])
+    const { lists } = folder
     folder.files.delete('other.json')
     folder.changedAt = folder.now
     folder.now += SHARED_READ_EVERY_MS
     expect(await look(folder)).toEqual([])
+    expect(folder.lists).toBe(lists + 1)
+  })
+
+  test('a session whose file was too large shows when the file is small again', async () => {
+    const folder = newFolder(10)
+    const other = newWriter(folder, 'other')
+    await other.share('idle')
+    const small = folder.files.get('other.json')?.text ?? ''
+    put(folder, 'other.json', small.padEnd(65 * 1024))
+    expect(await lookFor(folder, 2 * SHARED_READ_EVERY_MS)).toEqual([])
+    put(folder, 'other.json', small)
+    folder.now += SHARED_READ_EVERY_MS
+    expect(await look(folder)).toEqual(['other idle'])
   })
 
   test('a file that comes in the same moment as a listing shows', async () => {

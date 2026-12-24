@@ -2429,6 +2429,8 @@ function noteListedEnds($: EngineInterface, keep: LogKeep, rows: readonly AgentR
     const run = keep.runs.get(row.id)
     if (run === undefined) {
       keepNewest(keep.runs, row.id, kind === undefined ? 'running' : 'ended', AGENTS_KEPT)
+    } else if (kind === undefined && run === 'running') {
+      noteLogRun(keep, row.id)
     } else if (kind !== undefined && run === 'running' && !row.isAging) {
       const at = row.startedAt + row.ageMs
       noteAgentEnd($, keep, at, { kind, agentId: row.id, detail: elapsedText(row.ageMs) })
