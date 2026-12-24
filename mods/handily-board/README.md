@@ -366,7 +366,8 @@ drag goes to Claude Code, not to the selection of your terminal. The board canno
 - The session keeps the lists of at most 100 agents.
 - The board also copies each agent list into one value, `{ plugin: 'handily-board', key:
 'agentPlans' }`, so a draw reads every plan at once. `agentList` stays the source. Each plan
-  change rewrites that one value: about 150 KB with 30 agents of 20 tasks.
+  change rewrites that one value: about 150 KB with 30 agents of 20 tasks. The value keeps the 500
+  plans that changed last.
 
 ## The this session tab
 
@@ -1970,6 +1971,12 @@ Log  7 events
 - An agent loop that Claude Code does not list, such as a fork of the engine, gets a `?` row with
   the first 8 characters of its id. It stays with the active agents while a call runs, and goes
   under `+N ended` after. The board keeps at most 20 such rows that run no call.
+- The board keeps every agent that Claude Code still lists or that runs a call. Of the other agents
+  it keeps at most 100. The ended agents whose end you saw leave first, then the other ended agents,
+  then the agents with no known end, and in each group the oldest leaves first. So `+N ended` counts
+  only the agents that the board still keeps. An agent keeps the number in its name, such as
+  `Explore 2`, after older agents leave. When Claude Code gives an agent another name, the board
+  numbers the agents with its old name again.
 - Only a tool call that Claude Code raises for the model moves a row. A call that a plugin raises
   does not.
 - The rows live in `$.state` under `agents`, so a hot reload keeps them. The board reads the list

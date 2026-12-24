@@ -211,6 +211,7 @@ export type BoardAgent = {
   isAnswerSeen?: boolean
   isFailureSeen?: boolean
   label?: string
+  numbered?: { name: string; base: string; number: number }
 }
 
 export type BoardTrend = {
