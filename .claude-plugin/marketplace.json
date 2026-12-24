@@ -79,8 +79,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-simple-view",
-        "ref": "handily-simple-view--v0.18.3",
-        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
+        "ref": "handily-simple-view--v0.18.4",
+        "sha": "3d216b96fa96ff20d390b2b31cca4794c51575a0"
       },
       "description": "One short row for each tool call, except a call that asks you or shows you a plan, with buttons to open and copy a Bash output, /simple to switch it and /simple show to print a call in full."
     },
