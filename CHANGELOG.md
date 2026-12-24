@@ -6,6 +6,34 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.79.0 - 2026-12-24
+
+The board is calmer: it shows five open tasks, has less to press and draws less often at rest. To
+get the row buttons and the add field back, set `taskButtons` to `row`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **The board is calmer and has less to press.** A task row no longer ends with `[ rm ]`, and the
+  `Add a task` field is gone. To add or remove a task, ask Claude in the chat, type `/board add` or
+  `/board rm`, or open the row: `[ rm ]` is there. To bring both back, set `taskButtons` to `row`
+  in `/config`. With more than six open tasks, the board shows five and a button such as
+  `+4 more`. Tasks in progress and questions for you do not go behind it. (handily-evtoev)
+- **A session at rest draws its board about once a minute, not every 10 seconds.** While Claude or
+  an agent works, the board draws as often as before. (handily-evtoev)
+
+### Fixed
+
+- **The keyboard focus stays on `all N open` and `+N more agents` after you press them.** After
+  Enter on one of these buttons, the focus went to a row of the longer list. A second Enter then
+  pressed the button of that row, such as `add` on a tracker item. Now a second Enter folds the
+  list again. (handily-evtoev)
+- **The code of the board needs less memory.** Special signs in its code files made Claude Code
+  keep those files with two bytes for each character. The files now hold the codes of the signs,
+  and the screen shows the same signs as before. (handily-aybvii)
+
 ## handily-reply-view 0.40.0 - 2026-12-23
 
 A reply shows part by part while Claude writes it, and the buttons of old replies no longer keep
