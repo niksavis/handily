@@ -678,7 +678,7 @@ describe(ROW_CRITERION, () => {
         expect((await ui.find({ type: 'Text', text: '1 failed' }))?.props.color).toBe('error')
         await ui.press({ key: 'group:ended-agents' })
         expect(await look(PLAN)).toEqual(['✓ ', 'success', true, 'done', 'success'])
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         await ui.unmount()
       }
       await land(scene)
@@ -730,7 +730,7 @@ describe(ROW_CRITERION, () => {
           row('4: ✓ impl…nter done'),
           '',
         ])
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         await ui.unmount()
       }
       seen.agents.splice(0, seen.agents.length, listed('b4', 'implementer', 'completed'))
@@ -924,7 +924,7 @@ describe(OPEN_BUTTON_CRITERION, () => {
           expect(await ui.find({ key: `row:agent:${id}` })).toBeDefined()
           expect(await ui.find({ key: `tasks:agent:${id}` })).toBeUndefined()
         }
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         await ui.unmount()
       }
       await land(scene)
@@ -982,7 +982,7 @@ describe(NO_OPEN_CRITERION, () => {
           expect(await ui.find({ key: `tasks:agent:${id}` })).toBeUndefined()
         }
         expect(await ui.find({ type: 'Button', text: 'open' })).toBeUndefined()
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         await ui.unmount()
       }
     },
@@ -1194,7 +1194,7 @@ describe(UNLISTED_CRITERION, () => {
         seen.agents.splice(0)
         const dropped = $.tool.call(inLoop({ tool: 'AskUserQuestion', questions: [] }, 'g1'))
         await ask.arrived(2)
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         expect(agentLines(await screen(ui, 41)).slice(0, 4)).toEqual(
           bySurface(
             surface,
@@ -1534,13 +1534,13 @@ describe(RING_CRITERION, () => {
         const done = ring.keys.indexOf('done')
         expect(ring.keys.slice(done, done + 2)).toEqual(['done', 'open:task:1'])
         expect(ring.keys.slice(-4)).toEqual([
-          'group:ended-agents',
+          'group:hide-ended-agents',
           `open:agent:${PLAN}`,
           `open:agent:${REVIEW}`,
           'group:log-earlier',
         ])
         await ui.press({ key: 'done' })
-        await ui.press({ key: 'group:ended-agents' })
+        await ui.press({ key: 'group:hide-ended-agents' })
         await ui.unmount()
       }
       await land(scene)

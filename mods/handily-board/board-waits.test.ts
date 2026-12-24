@@ -2820,7 +2820,7 @@ describe('tasks that Claude assigns to the person (handily-9uj3n.8)', () => {
         expect(await pane.find({ key: 'row:for:4' })).toBeUndefined()
         await pane.press({ key: 'for-more' })
         expect(await pane.find({ key: 'row:for:6' })).toBeDefined()
-        await pane.press({ key: 'for-more' })
+        await pane.press({ key: 'for-fewer' })
         await pane.unmount()
       }
       const narrow = await mountTasks($, 'terminal', 'dock', 30)

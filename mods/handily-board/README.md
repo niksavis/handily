@@ -202,10 +202,11 @@ You can press every button on both panes with the keyboard alone. A live check o
   the next drawing has. This is tested through the requested key only. No live check has
   confirmed it: the test kit has no focus ring, and a tmux check on 2.1.311 could not reach the
   task buttons, because Tab cycled only the tab row and the close mark.
-- The `+N more`, `+N more agents` and `all N open` folds add their rows before the button. So
-  the opened button has a key of its own, and after a press the mod asks Claude Code to put the
-  focus on that key, which only the next drawing has. With the same key, Claude Code answered at
-  once and the focus stayed at the old place, on a task row. A live check on 2.1.358 measured both
+- The `+N more`, `+N more for you`, `+N more agents` and `all N open` folds add their rows
+  before the button. `+N ended` does so where the agents show as cards. So the opened button has a
+  key of its own, and after a press the mod asks Claude Code to put the focus on that key, which
+  only the next drawing has. With the same key, Claude Code answered at once and the focus stayed
+  at the old place, on a task row. A live check on 2.1.358 measured both
   for `+N more` and `all N open` (handily-evtoev).
 - The focus shows as inverted text. Reading order is top to bottom, and left to right on a line.
   After the last button, Tab goes to the tab row and the close mark of Claude Code, and then to
@@ -215,8 +216,9 @@ You can press every button on both panes with the keyboard alone. A live check o
   than 5 tasks, the opened row ends with a button such as `[ all 7 ]`. Move to it and press
   Enter to show every task. The button becomes `[ fold ]` in the same place, so the next Enter
   folds the plan.
-- The `+N done` and `+N ended` folds add their rows after the button. The plan button adds only
-  rows of text, which take no focus. So for these buttons the focus stays on the button.
+- The `+N done` fold adds its rows after the button, and so does `+N ended` in a list of agents.
+  The plan button adds only rows of text, which take no focus. So for these buttons the focus
+  stays on the button.
 - The tasks in `For you in other sessions` take the same keys as your own tasks. Tab moves to an
   option button, to the answer field or to `done`, and Enter presses it. In the answer field, type
   the answer and press Enter to send it. When the tasks do not fit, the pane scrolls with the focus.

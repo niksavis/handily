@@ -32,6 +32,7 @@ export const NAME_CUT_ABOVE = 9
 const MORE_AGENTS = 'group:more-agents'
 const FEWER_AGENTS = 'group:fewer-agents'
 const ENDED_AGENTS = 'group:ended-agents'
+const HIDE_ENDED_AGENTS = 'group:hide-ended-agents'
 const NAME_GAP = 1
 const NAME_AT_LEAST = 5
 const HOTKEY_COLUMNS = 3
@@ -744,12 +745,12 @@ function moreAgentsButton(isMoreShown: boolean, hidden: number, layout: RowLayou
   }
 }
 
-function endedButton(label: string, layout: RowLayout): FoldButton {
+function endedButton(isEndedShown: boolean, count: number, layout: RowLayout): FoldButton {
   return {
-    key: ENDED_AGENTS,
-    label,
+    key: isEndedShown ? HIDE_ENDED_AGENTS : ENDED_AGENTS,
+    label: foldLabel(isEndedShown, count, 'ended'),
     onPress: () => {
-      layout.toggle(ENDED_AGENTS, ENDED_AGENTS)
+      layout.toggle(ENDED_AGENTS, isEndedShown ? ENDED_AGENTS : HIDE_ENDED_AGENTS)
     },
   }
 }
@@ -955,7 +956,7 @@ export function drawAgents(
     )
   const folds = [
     hidden > 0 ? moreAgentsButton(isMoreShown, hidden, layout) : null,
-    ended.length > 0 ? endedButton(foldLabel(isEndedShown, ended.length, 'ended'), layout) : null,
+    ended.length > 0 ? endedButton(isEndedShown, ended.length, layout) : null,
   ].filter((fold) => fold !== null)
   const body = isCards
     ? [
