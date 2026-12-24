@@ -6,6 +6,20 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.79.3 - 2026-12-24
+
+A click on a button of the board now counts when the mouse moves a little.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **A click on a board button counts when the mouse moves by a cell.** Claude Code drops such a
+  click on a plain button. The board now hears the mouse itself on the buttons of the this session
+  and the this machine tab, in the terminal. The click counts when the mouse button goes down and
+  comes up on the same board button. (handily-vvqaou)
+
 ## handily-simple-view 0.18.4 - 2026-12-24
 
 The simple view does less work when you press a button on a tool row.
