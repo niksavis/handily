@@ -445,13 +445,23 @@ function keptName(agent: BoardAgent): Numbered | undefined {
   return agent.numbered?.name === baseLabel(agent) ? agent.numbered : undefined
 }
 
-export function labelledAgents(agents: readonly BoardAgent[]): BoardAgent[] {
-  const highest = new Map<string, number>()
-  for (const kept of agents.map(keptName)) {
-    if (kept === undefined) continue
-    highest.set(kept.base, Math.max(highest.get(kept.base) ?? 0, kept.number))
+function basesGivenUp(agents: readonly BoardAgent[]): Set<string> {
+  const bases = new Set<string>()
+  for (const agent of agents) {
+    if (agent.numbered && keptName(agent) === undefined) bases.add(agent.numbered.base)
   }
-  const unnamed = agents.filter((agent) => keptName(agent) === undefined)
+  return bases
+}
+
+export function labelledAgents(agents: readonly BoardAgent[]): BoardAgent[] {
+  const givenUp = basesGivenUp(agents)
+  const highest = new Map<string, number>()
+  const unnamed: BoardAgent[] = []
+  for (const agent of agents) {
+    const kept = keptName(agent)
+    if (kept === undefined || givenUp.has(kept.base)) unnamed.push(agent)
+    else highest.set(kept.base, Math.max(highest.get(kept.base) ?? 0, kept.number))
+  }
   const labels = new Map<string, Pick<BoardAgent, 'label' | 'numbered'>>()
   for (const agent of unnamed.sort((a, b) => a.startedAt - b.startedAt)) {
     const name = baseLabel(agent)
