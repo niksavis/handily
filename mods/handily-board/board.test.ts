@@ -3064,7 +3064,7 @@ describe('the empty pane reaches every open tracker item', () => {
         expect((await ui.find({ key: 'add-all' }))?.text).toBe('Add 10 as tasks')
         await ui.press({ key: 'all-items' })
         expect(await itemKeys()).toEqual(MANY.map((one) => `add:${one.id}`))
-        expect((await ui.find({ key: 'all-items' }))?.text).toBe('first 10')
+        expect((await ui.find({ key: 'first-items' }))?.text).toBe('first 10')
         expect((await ui.find({ key: 'add-all' }))?.text).toBe('Add 12 as tasks')
         const lines = fromTasks(await screen(ui, WIDTH))
         const gap = bySurface(surface, '', '    ')
@@ -3077,7 +3077,7 @@ describe('the empty pane reaches every open tracker item', () => {
           '[ first 10 ]  [ Add 12 as tasks ]',
           'No agents yet.',
         ])
-        await ui.press({ key: 'all-items' })
+        await ui.press({ key: 'first-items' })
         expect(await itemKeys()).toEqual(MANY.slice(0, 10).map((one) => `add:${one.id}`))
         await ui.unmount()
       }
@@ -4181,7 +4181,7 @@ describe(RING_CRITERION, () => {
           'checks:other',
           'ask-plan',
           ...itemButtons(allIds, all.keys),
-          'all-items',
+          'first-items',
           'add-all',
         ])
         expect(all.read).toEqual(all.keys)
@@ -4191,7 +4191,7 @@ describe(RING_CRITERION, () => {
         ).toBe(LONG_TITLE)
         expect((await ringOf(ui, 45)).keys).toEqual(all.keys)
         await ui.press({ key: 'more:item:handily-hw07' })
-        await ui.press({ key: 'all-items' })
+        await ui.press({ key: 'first-items' })
         await ui.unmount()
       }
     },

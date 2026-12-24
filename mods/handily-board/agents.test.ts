@@ -58,7 +58,7 @@ const fakeWorkitems: Plugin = {
   },
 }
 
-const withWorkitems = { plugins: [fakeWorkitems] }
+const withWorkitems = { plugins: [fakeWorkitems], options: { taskButtons: 'row' } }
 
 type Flight = { arrived: (count: number) => Promise<void>; release: () => void }
 
@@ -1077,7 +1077,7 @@ describe(FOLD_CRITERION, () => {
         await ui.press({ key: 'group:more-agents' })
         expect(
           seen.logs.filter((text) =>
-            text.startsWith('handily-board: the focus did not move to group:more-agents:'),
+            text.startsWith('handily-board: the focus did not move to group:fewer-agents:'),
           ),
         ).toHaveLength(1)
         const lines = unframed(await screen(ui, 41))
@@ -1093,7 +1093,7 @@ describe(FOLD_CRITERION, () => {
           '[ Add a task ][Add]',
           ...bySurface(surface, [UNFOCUSED_KEYS], []),
         ])
-        await ui.press({ key: 'group:more-agents' })
+        await ui.press({ key: 'group:fewer-agents' })
         await ui.unmount()
         const narrow = await mountTab($, surface, 'dock', 30)
         expect((await screen(narrow, 30)).slice(bySurface(surface, -6, -5))).toEqual([
@@ -1371,7 +1371,7 @@ const ORIGIN_CRITERION =
 describe(ORIGIN_CRITERION, () => {
   test(
     'the AskUserQuestion of $.ui.ask and a Read that a plugin raises inside a subagent call neither count nor show on the agent row',
-    { plugins: [fakeWorkitems, askingPlugin] },
+    { ...withWorkitems, plugins: [fakeWorkitems, askingPlugin] },
     async ($, on) => {
       const seen = world(on)
       await start($)

@@ -121,9 +121,12 @@ import {
 } from './session'
 import { cutToWidth, displayWidth, fitted, padToWidth } from './width'
 import { BOARD_PANE_KEYS, KEYS_HOTKEY, UNFOCUSED_KEYS } from './keys'
+import type { TaskButtons } from './task-buttons'
 import { type PaneFit, fitTree } from './fit'
 
 const DONE_GROUP = 'group:done'
+const OPEN_GROUP = 'group:open'
+const OPEN_TASKS_SHOWN = 5
 const ITEMS_GROUP = 'group:items'
 const AUTHOR_COLOR: ThemeKey = 'suggestion'
 
@@ -163,6 +166,8 @@ export type PaneWork = {
   log: BoardLog
   inView: string | undefined
 }
+
+export type TaskWork = PaneWork & { taskButtons: TaskButtons }
 
 type Act = (work: () => Promise<ToastParts | undefined>) => void
 
@@ -492,7 +497,7 @@ function taskRow(
   host: TaskHost,
   task: BoardTask,
   cells: Cell[],
-  work: PaneWork,
+  work: TaskWork,
   act: Act,
   taskUi: TaskUi,
   place: number,
@@ -501,6 +506,7 @@ function taskRow(
   const isDone = task.status === 'completed'
   const isActive = task.status === 'in_progress'
   const id = String(task.id)
+  const isRowRemovable = work.taskButtons === 'row'
   const aside = runningAside(task, work)
   const removal: RowAction = {
     key: `rm:${id}`,
@@ -565,14 +571,14 @@ function taskRow(
     titleStyle: { dimColor: isDone, bold: isActive },
     ...(detail ? { detail } : {}),
     ...(aside ? { aside } : {}),
-    action: removal,
+    ...(isRowRemovable ? { action: removal } : {}),
     opening: {
       kind: 'details',
       lines: [{ text: clockLine(task, work), style: { dimColor: true } }],
       actions: [
         marks,
         isActive ? [] : [move('up'), move('down')],
-        [copy, ...(work.hasTree ? [files] : [])],
+        [copy, ...(work.hasTree ? [files] : []), ...(isRowRemovable ? [] : [removal])],
       ],
     },
   }
@@ -645,11 +651,23 @@ function drawPlanWarning(
   ]
 }
 
+function openTasksShown(
+  pending: readonly BoardTask[],
+  layout: RowLayout,
+): { shown: readonly BoardTask[]; rest: number } {
+  if (pending.length - OPEN_TASKS_SHOWN <= 1) return { shown: pending, rest: 0 }
+  const kept = pending.filter(
+    (task, index) => index < OPEN_TASKS_SHOWN || layout.expanded.has(`task:${String(task.id)}`),
+  )
+  const shown = layout.expanded.has(OPEN_GROUP) ? pending : kept
+  return { shown, rest: pending.length - kept.length }
+}
+
 function drawTasks(
   elements: PaneElements,
   host: TaskHost,
   list: BoardList,
-  work: PaneWork,
+  work: TaskWork,
   act: Act,
   layout: RowLayout,
   taskUi: TaskUi,
@@ -674,6 +692,8 @@ function drawTasks(
   const draw = (task: BoardTask) => drawRow(elements, rowOf(task), layout)
   const first = running[0]
   const doneCountText = String(done.length)
+  const open = openTasksShown(pending, layout)
+  const isAllOpen = layout.expanded.has(OPEN_GROUP)
   const drawFirst = (task: BoardTask) => {
     if (elements.isInline)
       return drawRow(elements, rowOf(task, inlineCallDetail(task, work)), layout)
@@ -684,7 +704,18 @@ function drawTasks(
   return [
     running.length === 0 ? nowRow(elements, work, layout) : null,
     ...running.map((task) => (task === first ? drawFirst(task) : draw(task))),
-    ...pending.map(draw),
+    ...open.shown.map(draw),
+    open.rest > 0
+      ? Button({
+          key: isAllOpen ? 'fewer-open' : 'more-open',
+          label: isAllOpen
+            ? `show first ${String(OPEN_TASKS_SHOWN)}`
+            : `+${String(open.rest)} more`,
+          onPress: () => {
+            layout.toggle(OPEN_GROUP, isAllOpen ? 'more-open' : 'fewer-open')
+          },
+        })
+      : null,
     done.length > 0
       ? Button({
           key: 'done',
@@ -807,10 +838,10 @@ function drawTracker(
   const buttons = [
     isFolding
       ? Button({
-          key: 'all-items',
+          key: isAllShown ? 'first-items' : 'all-items',
           label: foldLabel,
           onPress: () => {
-            layout.toggle(ITEMS_GROUP, 'all-items')
+            layout.toggle(ITEMS_GROUP, isAllShown ? 'all-items' : 'first-items')
           },
         })
       : null,
@@ -866,9 +897,21 @@ function drawKeyRow(elements: PaneElements): RenderElement[] {
   ]
 }
 
-function drawFooter(elements: PaneElements, host: TaskHost, act: Act): RenderElement {
+function drawFooter(
+  elements: PaneElements,
+  host: TaskHost,
+  act: Act,
+  shown: { taskButtons: TaskButtons; hasList: boolean },
+): RenderElement[] {
   const { Text, Input } = elements
-  return Input
+  if (shown.taskButtons === 'opened') {
+    if (shown.hasList) return []
+    return [
+      Text({ children: ' ' }),
+      Text({ dimColor: true, children: 'New task: ask in the chat' }),
+    ]
+  }
+  const field = Input
     ? Input({
         key: 'add',
         placeholder: 'Add a task',
@@ -878,6 +921,7 @@ function drawFooter(elements: PaneElements, host: TaskHost, act: Act): RenderEle
         },
       })
     : Text({ dimColor: true, children: 'Add tasks with /board add <text>.' })
+  return [Text({ children: ' ' }), field]
 }
 
 function drawSession(
@@ -1210,7 +1254,7 @@ export async function drawPane(
   host: TaskHost,
   plans: PlanHost,
   ui: PaneUi,
-  work: PaneWork,
+  work: TaskWork,
   findingsHost: ShownFindings,
   shared: SharedPane,
 ): Promise<RenderElement> {
@@ -1302,7 +1346,7 @@ export async function drawPane(
   }
   const session = drawSession(elements, work, layout, countParts, agentsOpener(ui))
   const agents = drawAgents(elements, work.agents, layout, work.now, agentsOpener(ui))
-  const footer = drawFooter(elements, host, act)
+  const footer = drawFooter(elements, host, act, { taskButtons: work.taskButtons, hasList })
   const keyRow = drawKeyRow(elements)
   const children = fitTree(elements, (fit) => [
     ...session,
@@ -1320,8 +1364,7 @@ export async function drawPane(
     ...agents,
     ...drawRunning(elements, shared, work.now),
     ...drawLog(elements, { ...log, rowsAtMost: fit.logRows }),
-    Text({ children: ' ' }),
-    footer,
+    ...footer,
     ...keyRow,
   ])
   for (const id of ui.drafts().keys()) if (!fields.has(id)) ui.drafts().delete(id)

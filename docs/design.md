@@ -1053,15 +1053,20 @@ Defer to quiet-items:
   tool and has no sentence. The six descriptions grew from 3166 to 3553 characters, measured from
   the registered descriptions in the test kit: 288 for the sentences and 99 for the new
   `task_update` text. That is about 97 tokens, assumed at 4 characters for each token.
-- Every task row has `[ rm ]`, and `/board mv` places a task before another task or at an end
-  of the list (handily-9uj3n.3). `/board mv` and `task_move` share `moveTask`, which now also
-  takes the end of the list. Claude Code keeps the focus ring at the same index when a pane
-  draws again (measured on 2.1.300). So the key of an `up` or `down` button holds the place of
-  its task, and after a move the mod calls `$.ui.focus` with the key at the new place. That key
-  exists only in the next drawing, so the engine waits for it and moves the focus after the
-  draw. This rests on the documented wait of `$.ui.focus`. It is tested through the requested
-  key only. A tmux check on 2.1.311 could not reach the task buttons (Tab cycled only the tab row
-  and the close mark), so no live check has confirmed it.
+- The default board has no button in a task row and no add field, because each row cost one more
+  press function and nobody used them (2026-12-23, handily-evtoev). `[ rm ]` is in the opened row,
+  and `taskButtons` set to `row` brings both back. More than six open tasks fold to five and one
+  button with the rest. With 100 tasks and four questions the board had 150 press functions, and
+  now has 20 (measured). At rest it draws about once a minute and not 6 times.
+- Every task row had `[ rm ]` at first, and `/board mv` places a task before another task or at an
+  end of the list (handily-9uj3n.3). `/board mv` and `task_move` share `moveTask`, which now also
+  takes the end of the list. Claude Code keeps the focus ring at the same index when a pane draws
+  again (measured on 2.1.300). So the key of an `up` or `down` button holds the place of its task,
+  and after a move the mod calls `$.ui.focus` with the key at the new place. That key exists only
+  in the next drawing, so the engine waits for it and moves the focus after the draw. This rests
+  on the documented wait of `$.ui.focus`. It is tested through the requested key only. A tmux
+  check on 2.1.311 could not reach the task buttons (Tab cycled only the tab row and the close
+  mark), so no live check has confirmed it.
 
 #### The Session line, the checks and the agent states (handily-xsjad)
 
@@ -1299,9 +1304,10 @@ The band (handily-9uj3n.9):
   the board never sees its own opens. The board counts each open and close of its panes in the
   state key `paneChanges`. Only the band reads that key, so a change draws the band again and
   not the pane.
-- The band draws again every 10 seconds while it shows a task in progress or an agent row, so its
-  times move and a stalled time reads `stalled 16m` in the warning colour after 15 minutes. While
-  it shows neither, it runs no timer (review of 2026-10-29).
+- The band checks its times every 10 seconds while it shows a task in progress or an agent row,
+  and draws again when a shown time changed (handily-evtoev), so its times move and a stalled time
+  reads `stalled 16m` in the warning colour after 15 minutes. While it shows neither, it runs no
+  timer (review of 2026-10-29).
 - The engine raises no event when the person switches tabs: no `ui.*` event names a tab, and
   `isShown` is read only through `$.ui.panes()`. So the band follows what the board can see. A
   render of the this session pane or of the this machine pane after a switch counts a pane

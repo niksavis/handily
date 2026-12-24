@@ -206,6 +206,12 @@ export function runTime(clock: BoardTaskClock, now: number): RunTime {
   return isStalled ? { text: `${STALLED_WORD} ${text}`, isStalled } : { text, isStalled }
 }
 
+export function isRunTimeOld(activity: BoardActivity, drawnAt: number, now: number): boolean {
+  return Object.values(activity.clocks).some(
+    (clock) => clock?.endedAt === null && runTime(clock, drawnAt).text !== runTime(clock, now).text,
+  )
+}
+
 export function callsText(calls: number): string {
   return calls === 1 ? '1 tool' : `${String(calls)} tools`
 }
