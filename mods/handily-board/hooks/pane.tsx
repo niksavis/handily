@@ -655,13 +655,12 @@ function openTasksShown(
   pending: readonly BoardTask[],
   layout: RowLayout,
 ): { shown: readonly BoardTask[]; rest: number } {
-  const rest = pending.length - OPEN_TASKS_SHOWN
-  if (rest <= 1) return { shown: pending, rest: 0 }
-  if (layout.expanded.has(OPEN_GROUP)) return { shown: pending, rest }
-  const shown = pending.filter(
+  if (pending.length - OPEN_TASKS_SHOWN <= 1) return { shown: pending, rest: 0 }
+  const kept = pending.filter(
     (task, index) => index < OPEN_TASKS_SHOWN || layout.expanded.has(`task:${String(task.id)}`),
   )
-  return { shown, rest: pending.length - shown.length }
+  const shown = layout.expanded.has(OPEN_GROUP) ? pending : kept
+  return { shown, rest: pending.length - kept.length }
 }
 
 function drawTasks(

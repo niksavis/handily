@@ -106,7 +106,19 @@ for (const surface of SURFACES) {
         }
         const ui = await mountTasks($, surface)
         await ui.press({ key: 'open:task:2' })
-        expect((await buttonKeys(ui)).filter((key) => key.startsWith('rm:'))).toEqual(['rm:2'])
+        const keys = await buttonKeys(ui)
+        expect(keys.filter((key) => key.startsWith('rm:'))).toEqual(['rm:2'])
+        expect(keys.slice(keys.indexOf('open:task:1'))).toEqual([
+          'open:task:1',
+          'open:task:2',
+          'done:2',
+          'start:2',
+          'up:2:1',
+          'down:2:1',
+          'copy:2',
+          'rm:2',
+          'open:task:3',
+        ])
         await ui.press({ key: 'rm:2' })
         expect(await rowsShown(ui)).toEqual(['1', '3'])
         await ui.unmount()
@@ -186,6 +198,27 @@ for (const surface of SURFACES) {
         expect((await ui.find({ key: fold }))?.text).toBe('show first 5')
         expect(await pressForNextButton(ui, seen, fold)).toBe('more-open')
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5'])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the opened list has no fold button while each row behind the fold is open, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        const seen = world(on)
+        engineRows(on)
+        await startOn($, surface)
+        await addTasks($, 7)
+        const ui = await mountTasks($, surface)
+        const fold = await pressForNextButton(ui, seen, 'more-open')
+        await ui.press({ key: 'open:task:6' })
+        expect(await buttonKeys(ui)).toContain(fold)
+        await ui.press({ key: 'open:task:7' })
+        expect(await buttonKeys(ui)).not.toContain(fold)
+        await ui.press({ key: 'open:task:7' })
+        expect(await pressForNextButton(ui, seen, fold)).toBe('more-open')
+        expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5', '6'])
         await ui.unmount()
       },
     )

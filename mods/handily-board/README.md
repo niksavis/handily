@@ -206,7 +206,7 @@ You can press every button on both panes with the keyboard alone. A live check o
   the opened button has a key of its own, and after a press the mod asks Claude Code to put the
   focus on that key, which only the next drawing has. With the same key, Claude Code answered at
   once and the focus stayed at the old place, on a task row. A live check on 2.1.358 measured both
-  for `+N more` (handily-evtoev).
+  for `+N more` and `all N open` (handily-evtoev).
 - The focus shows as inverted text. Reading order is top to bottom, and left to right on a line.
   After the last button, Tab goes to the tab row and the close mark of Claude Code, and then to
   the first button again. With `taskButtons` set to `row`, the `Add a task` input comes after
@@ -1500,8 +1500,8 @@ The board reads the turn state from engine facts only:
 - A Stop without the lists, such as on an older Claude Code, shows `○ no turn` and, on the
   terminal from 41 columns, `background: not reported`. The board never guesses idle.
 - `[ tasks ]` and `open` run `/tasks`. A wakeup has no button.
-- While the session waits, the board draws again every 10 seconds, so the age moves also with
-  no tab open.
+- While the session waits, the board draws again about once a minute, also with no tab open. So
+  the age can stand still for up to a minute.
 - The mark is `◷` in the plain set and the Nerd Font icon nf-cod-watch in the nerd set. The
   word `waiting` always stands beside it, so the state reads without colour.
 
