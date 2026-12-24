@@ -13,8 +13,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily",
-        "ref": "handily--v0.12.0",
-        "sha": "53bf7c286a168baf7e0ba0e20c9c690babf4edc4"
+        "ref": "handily--v0.12.1",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "Every handily mod in one install, and /handily to show which mods are installed and loaded."
     },
@@ -24,8 +24,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-board",
-        "ref": "handily-board--v0.79.0",
-        "sha": "07bb542bd35dad5b97ad638488b158abe76b2c13"
+        "ref": "handily-board--v0.79.1",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "A board with two panes, one open at a time: this session shows the task list that Claude and you share, and this machine reads a session store folder and shows its open owner asks and every session in it. /board opens it, seven model tools keep the list, and an eighth records findings that you file, fix or dismiss."
     },
@@ -35,8 +35,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-filetree",
-        "ref": "handily-filetree--v0.16.1",
-        "sha": "bdd51d873d0cf157586958c07da16607cbe97c46"
+        "ref": "handily-filetree--v0.16.2",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "A files tab beside the board that lists the working folder, folders first. /tree opens it."
     },
@@ -46,8 +46,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-item-toasts",
-        "ref": "handily-item-toasts--v0.8.0",
-        "sha": "695ce64b6a4c26736c668bdad9ec407e470623ea"
+        "ref": "handily-item-toasts--v0.8.1",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "A toast when a work item changes outside this session, at most one every 30 s."
     },
@@ -57,8 +57,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-quiet-items",
-        "ref": "handily-quiet-items--v0.5.0",
-        "sha": "b454f13a3e99eb5e093b59161100397cbca74f15"
+        "ref": "handily-quiet-items--v0.5.1",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "One short row in place of each tracker write in the transcript."
     },
@@ -68,8 +68,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-reply-view",
-        "ref": "handily-reply-view--v0.40.0",
-        "sha": "1b69903341543ea9ba94d557cdad79f4805912ab"
+        "ref": "handily-reply-view--v0.40.1",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "Long replies fold to their first lines, tables draw in a full box or with rules between their columns with Table style rules, numbers, paths and inline code in replies draw in their own colours, each table and code block gets a copy button, and each prompt you type opens under a coloured rule labelled you."
     },
@@ -79,8 +79,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-simple-view",
-        "ref": "handily-simple-view--v0.18.2",
-        "sha": "1b69903341543ea9ba94d557cdad79f4805912ab"
+        "ref": "handily-simple-view--v0.18.3",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "One short row for each tool call, except a call that asks you or shows you a plan, with buttons to open and copy a Bash output, /simple to switch it and /simple show to print a call in full."
     },
@@ -90,8 +90,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-tests",
-        "ref": "handily-tests--v0.2.2",
-        "sha": "77029bb36a805be9517a436d7d2e51cda6e68fdc"
+        "ref": "handily-tests--v0.2.3",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "A tests tab that lists each failed test by name with its file, line and assertion diff, read from the vitest, jest, node --test or pytest output of a Bash call. /tests opens it."
     },
@@ -101,8 +101,8 @@
         "source": "git-subdir",
         "url": "https://github.com/niksavis/handily.git",
         "path": "mods/handily-workitems",
-        "ref": "handily-workitems--v0.9.3",
-        "sha": "2b9fe6adbcc3aca583c395635691d9c615c5e3de"
+        "ref": "handily-workitems--v0.10.0",
+        "sha": "32deafe95de042ab9e49d5d7114d6255fe129f19"
       },
       "description": "Provider of one typed work item list over any tracker, for other handily mods."
     }
