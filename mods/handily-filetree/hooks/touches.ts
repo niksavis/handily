@@ -1,8 +1,18 @@
+import { keepNewest } from './bounded'
+
 export type TouchKind = 'read' | 'edit'
 
 export const MAIN_AGENT = ''
 
 export const REVEALED_PER_SEARCH = 12
+
+export const FILES_KEPT = 500
+
+export const AGENTS_PER_FILE_KEPT = 100
+
+export const TASK_RUNS_KEPT = 100
+
+export const SIGHTS_KEPT = 100
 
 export type Touch = {
   kind: TouchKind
@@ -90,8 +100,16 @@ function taskKeyOf(clocks: TaskClocks, task: number): string | undefined {
 
 function keptIn(files: FileTouches, path: string, touch: Touch, agent: string): void {
   const byAgent = files.get(path) ?? new Map<string, Touch>()
-  byAgent.set(agent, touch)
-  files.set(path, byAgent)
+  keepNewest(byAgent, agent, touch, AGENTS_PER_FILE_KEPT)
+  keepNewest(files, path, byAgent, FILES_KEPT)
+}
+
+function keepSight(touches: Touches, agent: string, sight: Sight): void {
+  touches.sights.set(agent, sight)
+  if (touches.sights.size <= SIGHTS_KEPT) return
+  const others = [...touches.sights].filter(([one]) => one !== MAIN_AGENT && one !== agent)
+  const oldest = others.sort(([, a], [, b]) => a.at - b.at)[0]
+  if (oldest !== undefined) touches.sights.delete(oldest[0])
 }
 
 function kept(
@@ -105,7 +123,7 @@ function kept(
   for (const task of new Set([...startTasks, ...tasksAt(touches.clocks, touch.at)])) {
     const files = touches.tasks.get(task) ?? new Map<string, Map<string, Touch>>()
     keptIn(files, path, touch, agent)
-    touches.tasks.set(task, files)
+    keepNewest(touches.tasks, task, files, TASK_RUNS_KEPT)
   }
 }
 
@@ -141,7 +159,7 @@ export function endTouch(touches: Touches, callId: string, isAnswered: boolean):
   if (!isAnswered) return
   const { kind, agent, at, path } = call
   kept(touches, path, { kind, agent, at }, agent, startTasks)
-  touches.sights.set(agent, { kind, agent, at, path, hidden: 0, source: 'call' })
+  keepSight(touches, agent, { kind, agent, at, path, hidden: 0, source: 'call' })
 }
 
 export function revealSearch(
@@ -154,7 +172,7 @@ export function revealSearch(
   if (first === undefined) return
   const touch: Touch = { kind: 'read', agent: search.agent, at: search.at }
   for (const path of shown) kept(touches, path, touch)
-  touches.sights.set(search.agent, {
+  keepSight(touches, search.agent, {
     ...touch,
     path: first,
     hidden: revealed.length - shown.length,
@@ -214,7 +232,7 @@ export function markShell(
     }
   }
   if (agents.length !== 1 || !isNewer(touch, touches.sights.get(first))) return
-  touches.sights.set(first, {
+  keepSight(touches, first, {
     ...touch,
     path: firstPath,
     hidden: paths.length - 1,

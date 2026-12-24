@@ -389,7 +389,10 @@ retry in 10s  [ retry ]
 A file that an agent read shows `◦`, and a file that an agent edited shows `✎`. The agent label
 and the age follow the mark. A closed folder shows the latest mark of the files under it. An open
 folder shows no mark and no age, because the rows under it show them. The `Now`
-block above the rule shows the latest file of each agent. The test fixture, in the all files view,
+block above the rule shows the latest file of each agent. The mod keeps the marks of the 500 files
+that were touched last, and of each file the 100 agents that touched it last. `Now` keeps at most
+100 agents, and `main` always stays. The filter by task keeps the 100 task runs that touched a file
+last. Everything else in the tree stays the same. The test fixture, in the all files view,
 after `main` edited `hooks/pane.tsx` and the subagent `scout` read `docs/design.md`:
 
 ```text
