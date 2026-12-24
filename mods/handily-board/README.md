@@ -252,17 +252,19 @@ as long as the pointer stays on that button. This holds in the terminal, on the 
 and the this machine tab, for each button that shows brackets, such as `[ yes ]`.
 
 - Claude Code drops a press on a plain button when the pointer moves to another cell. A live check
-  on Claude Code 2.1.356 measured 0 of 5 such clicks on a plain button, and 5 of 5 clicks with no
+  on Claude Code 2.1.358 measured 0 of 5 such clicks on a plain button, and 5 of 5 clicks with no
   move (handily-vvqaou). An older check on 2.1.332 measured the same (handily-kkzm06).
 - So the board lays an invisible cover over each of these buttons. The cover hears the mouse and
-  presses the button. In the same live check the covered button took 5 of 5 clicks that moved.
+  presses the button. In the same live check the covered button took 5 of 5 clicks that moved, and
+  the mouse wheel still scrolled the pane over a covered button.
 - A click ends with no press when the button comes up outside the board button, or when it went down
   outside it.
 - A press through the cover passes the same checks as any other press. When the row moved just before
   the click, the board sends nothing and says so. When the button has another label by then, the
   toast says `Press not sent` and asks you to press again.
-- When Claude Code cannot run the cover, the board draws the plain buttons again. Then hold the
-  mouse still while you click, or use the keyboard. See [Keyboard](#keyboard).
+- When Claude Code cannot run the cover, the chat shows a line that names `cover-face.tsx`, and the
+  board draws the plain buttons again. Then hold the mouse still while you click, or use the
+  keyboard. See [Keyboard](#keyboard).
 - These places have no cover, so a click that moves can still miss there: a title that opens a
   task, a name that opens an agent, the `history` pane, the task band above the prompt, and each
   input, such as `Add a task`. A missed click on an input leaves the keyboard at the prompt. What
