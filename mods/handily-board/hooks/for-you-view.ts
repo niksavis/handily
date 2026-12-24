@@ -1540,6 +1540,7 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
       task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task) && !isHeld(task),
   )
   const isAllOpenShown = open.every((task) => shown.includes(task))
+  const isUnfolded = view.layout.expanded.has(FOR_YOU_GROUP)
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shown, view)
   const isFoldDue = hasFoldDue(asked, shown, view.holds, atMost)
@@ -1551,12 +1552,12 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
     ...shown.map(draw),
     isFoldDue && frozen?.hasFold !== false
       ? Button({
-          key: 'for-more',
+          key: isUnfolded ? 'for-fewer' : 'for-more',
           label: isAllOpenShown
             ? `first ${String(atMost)} for you`
             : `+${String(open.filter((task) => !shown.includes(task)).length)} more for you`,
           onPress: () => {
-            view.layout.toggle(FOR_YOU_GROUP)
+            view.layout.toggle(FOR_YOU_GROUP, isUnfolded ? 'for-more' : 'for-fewer')
           },
         })
       : noFold,

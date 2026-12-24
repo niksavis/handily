@@ -2,6 +2,7 @@ import { describe, expect, test, type Engine } from 'claude-code/testing'
 import {
   assignFour,
   board,
+  bySurface,
   engineRows,
   item,
   mainTurnEnds,
@@ -24,12 +25,15 @@ import {
   world,
   type World,
 } from './fixtures/board-kit'
+import { agentInfo } from './fixtures/agent-info'
+import { UNFOCUSED_KEYS } from './hooks/keys'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
-const FOCUS_ASKED = /^handily-board: the focus did not move to ([^:]+):/u
+const FOCUS_ASKED = /^handily-board: the focus did not move to (\S+): /u
 const TICK = 10_000
 const WIDTHS = [30, 44, 80]
 const PRESS_POINTS_AT_MOST = 10
+const LONG_TITLE = 'Ask the person which of the two tab designs is better'
 
 type Shown = Awaited<ReturnType<typeof mountTasks>>
 
@@ -140,6 +144,86 @@ for (const surface of SURFACES) {
     )
 
     test(
+      `the task rows and the empty tab draw these exact lines, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        world(on)
+        engineRows(on)
+        await startOn($, surface)
+        const empty = await mountTasks($, surface, 'dock', 41)
+        const emptyLines = await screen(empty, 41)
+        await empty.unmount()
+        await $.tool.call({
+          tool: TOOL_ADD,
+          titles: ['Write the tab mocks', LONG_TITLE, 'Review the mocks'],
+        })
+        await $.tool.call({ tool: TOOL_UPDATE, id: 1, status: 'in_progress' })
+        const ui = await mountTasks($, surface, 'dock', 41)
+        await ui.press({ key: 'open:task:3' })
+        const lines = await screen(ui, 41)
+        await ui.unmount()
+        expect(emptyLines).toEqual(
+          bySurface(
+            surface,
+            [
+              '  Session                       ○ idle',
+              '  ctx — until the first reply',
+              '  limits — until the first reply',
+              '  req —',
+              '  gate no checks yet',
+              '─────────────────────────────────────────',
+              '  Tasks  none in this session yet',
+              '  Work items are not read yet.',
+              '─────────────────────────────────────────',
+              'No agents yet.',
+              '',
+              'New task: ask in the chat',
+              UNFOCUSED_KEYS,
+            ],
+            [
+              'Session  ○ idle',
+              'ctx — until the first reply',
+              'req —',
+              'Tasks  none in this session yet',
+              'Work items are not read yet.',
+              'No agents yet.',
+              '',
+              'New task: ask in the chat',
+            ],
+          ),
+        )
+        const first = lines.findIndex((line) => line.trimStart().startsWith('Tasks'))
+        expect(lines.slice(first, first + 9)).toEqual(
+          bySurface(
+            surface,
+            [
+              '  Tasks  ▰▱▱ 0/3 · ▶1 ○2',
+              '  ▶ 1 Write the tab mocks            0s',
+              '      ▸ no tool call yet        0 tools',
+              '  ○ 2 Ask the person which of the two …',
+              '  ○ 3 Review the mocks',
+              '      not started yet',
+              '      [ done ] [ start ]',
+              '      [ up ] [ down ]',
+              '      [ copy ] [ rm ]',
+            ],
+            [
+              'Tasks  ▰▱▱ 0/3 · ▶1 ○2',
+              '▶ 1 Write the tab mocks                0s',
+              '    ▸ no tool call yet            0 tools',
+              '○ 2 Ask the person which of the two tab …',
+              '○ 3 Review the mocks',
+              '    not started yet',
+              '    [ done ] [ start ]',
+              '    [ up ] [ down ]',
+              '    [ copy ] [ rm ]',
+            ],
+          ),
+        )
+      },
+    )
+
+    test(
       `one hundred tasks leave at most ten places to press, on ${surface}`,
       withDefaults,
       async ($, on) => {
@@ -219,6 +303,42 @@ for (const surface of SURFACES) {
         await ui.press({ key: 'open:task:7' })
         expect(await pressForNextButton(ui, seen, fold)).toBe('more-open')
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5', '6'])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the button for more questions asks for the button of the next drawing too, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        const seen = world(on)
+        engineRows(on)
+        await startOn($, surface)
+        await assignFour($)
+        const ui = await mountTasks($, surface)
+        expect((await ui.find({ key: 'for-more' }))?.text).toBe('+1 more for you')
+        const fold = await pressForNextButton(ui, seen, 'for-more')
+        expect((await ui.find({ key: fold }))?.text).toBe('first 3 for you')
+        expect(await pressForNextButton(ui, seen, fold)).toBe('for-more')
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the button for ended agents asks for the button of the next drawing too, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        const seen = world(on)
+        engineRows(on)
+        await startOn($, surface)
+        seen.agents.push(
+          agentInfo({ id: 'a1', type: 'Explore', status: 'running', description: '' }),
+          agentInfo({ id: 'a2', type: 'Plan', status: 'completed', description: '' }),
+        )
+        const ui = await mountTasks($, surface)
+        const fold = await pressForNextButton(ui, seen, 'group:ended-agents')
+        expect((await ui.find({ key: fold }))?.text).toBe('hide 1 ended')
+        expect(await pressForNextButton(ui, seen, fold)).toBe('group:ended-agents')
         await ui.unmount()
       },
     )
