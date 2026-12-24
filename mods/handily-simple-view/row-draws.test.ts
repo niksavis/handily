@@ -167,6 +167,29 @@ describe('the rows that a press draws again', () => {
     expect(await labelOf(third)).toEqual('shown')
   })
 
+  test('a row mark that is always refused does not stop the marks of the other rows', async ($, on) => {
+    engineBeneath(on)
+    on('state.set', { plugin: PLUGIN, key: 'shown', id: 'stuck' }, (_$, e, next) =>
+      e.value ? next(e) : { deny: 'the state is full' },
+    )
+    on('state.set', { plugin: PLUGIN, key: 'shown', id: 'silent' }, (_$, e, next) =>
+      e.value ? { deny: 'the state is full' } : next(e),
+    )
+    await $.session.start(SESSION)
+    const stuck = await mountRow($, 'stuck')
+    const second = await mountRow($, 'second')
+    const third = await mountRow($, 'third')
+    const silent = await mountRow($, 'silent')
+    await stuck.press({ key: 'fold' })
+    await second.press({ key: 'fold' })
+    await third.press({ key: 'fold' })
+    expect(await labelOf(second)).toEqual('more')
+    expect(await labelOf(third)).toEqual('shown')
+    await silent.press({ key: 'fold' })
+    expect(await labelOf(third)).toEqual('more')
+    expect(await labelOf(silent)).toEqual('more')
+  })
+
   test('the row of a call that a reload keeps in the call tab reads shown', async ($, on) => {
     engineBeneath(on)
     on('state.get', { plugin: PLUGIN, key: 'viewing' }, () => ({
