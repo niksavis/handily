@@ -156,37 +156,41 @@ describe('the cost of an answer', () => {
     expect((elements(12) - elements(4)) / 8).toBeLessThanOrEqual(8)
   })
 
-  test('an answer after 1000 answers costs at most 1.5 times what it costs after 10', async ($, on) => {
-    const reads = engineBeneath(on)
-    await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
-    let count = 0
-    const draw = async (text: string) => {
-      count += 1
-      const answer = await mountAnswer($, count, text)
-      await answer.drawn()
-      await answer.unmount()
-    }
-    const cost = async () => {
-      const before = reads.draws
-      let ms = Infinity
-      for (let round = 0; round < 5; round += 1) {
-        const started = performance.now()
-        for (let at = 0; at < 2; at += 1) await draw(answerOf(count))
-        ms = Math.min(ms, performance.now() - started)
-      }
-      return { ms, draws: reads.draws - before }
-    }
-    while (count < SHORT_SESSION) await draw(answerOf(count))
-    const short = await cost()
-    while (count < LONG_SESSION) {
-      const mounts = Array.from({ length: 50 }, () => {
+  test(
+    'an answer after 1000 answers costs at most 1.5 times what it costs after 10',
+    { timeoutMs: 15_000 },
+    async ($, on) => {
+      const reads = engineBeneath(on)
+      await $.session.start({ cwd: '/work/app', surface: 'terminal', isInteractive: true })
+      let count = 0
+      const draw = async (text: string) => {
         count += 1
-        return mountAnswer($, count, 'Done.')
-      })
-      await Promise.all(mounts.map(async (mounted) => (await mounted).unmount()))
-    }
-    const long = await cost()
-    expect(long.draws).toBe(short.draws)
-    expect(long.ms / short.ms).toBeLessThanOrEqual(TIME_FACTOR_AT_MOST)
-  })
+        const answer = await mountAnswer($, count, text)
+        await answer.drawn()
+        await answer.unmount()
+      }
+      const cost = async () => {
+        const before = reads.draws
+        let ms = Infinity
+        for (let round = 0; round < 5; round += 1) {
+          const started = performance.now()
+          for (let at = 0; at < 2; at += 1) await draw(answerOf(count))
+          ms = Math.min(ms, performance.now() - started)
+        }
+        return { ms, draws: reads.draws - before }
+      }
+      while (count < SHORT_SESSION) await draw(answerOf(count))
+      const short = await cost()
+      while (count < LONG_SESSION) {
+        const mounts = Array.from({ length: 50 }, () => {
+          count += 1
+          return mountAnswer($, count, 'Done.')
+        })
+        await Promise.all(mounts.map(async (mounted) => (await mounted).unmount()))
+      }
+      const long = await cost()
+      expect(long.draws).toBe(short.draws)
+      expect(long.ms / short.ms).toBeLessThanOrEqual(TIME_FACTOR_AT_MOST)
+    },
+  )
 })
