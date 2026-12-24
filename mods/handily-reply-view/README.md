@@ -2805,11 +2805,12 @@ prompt from before a compaction can have no drawn row to jump to. The debug log 
 of Claude Code.
 
 The mod keeps the list in memory for this session only. The list keeps the newest 1000 prompts and
-compactions. After that the oldest prompt leaves the list, the tab names how many prompts are not
-listed, and the numbers of the other prompts stay the same. After a `/clear` the open tab empties at
-once. After a resume, the list starts again with the next prompt that you type, and the tab and
-`/replies prompts` say that the prompts from before the resume are not listed. The tab draws
-again only when its list changes, and no other row of the transcript draws again for it.
+compactions, and always the newest prompt. After that the oldest prompt leaves the list, the tab
+names how many prompts are not listed, and the numbers of the other prompts stay the same. After a
+`/clear` the open tab empties at once. After a resume, the list starts again with
+the next prompt that you type, and the tab and `/replies prompts` say that the prompts from before
+the resume are not listed. The tab draws again only when its list changes, and no other row of the
+transcript draws again for it.
 
 ## The line at the end of a turn
 

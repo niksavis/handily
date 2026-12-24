@@ -94,7 +94,9 @@ export function shownLinesOf(text: string): string[] {
 function addEntry(rail: Rail, entry: RailEntry): void {
   rail.entries.push(entry)
   while (rail.entries.length > KEPT_ENTRIES) {
-    if (rail.entries.shift()?.kind === 'prompt') rail.dropped += 1
+    const hasLaterPrompt = rail.entries.some(({ kind }, index) => index > 0 && kind === 'prompt')
+    const [gone] = rail.entries.splice(hasLaterPrompt ? 0 : 1, 1)
+    if (gone?.kind === 'prompt') rail.dropped += 1
   }
   if (rail.at !== undefined && rail.at <= rail.dropped) rail.at = undefined
 }
