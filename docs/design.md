@@ -2545,6 +2545,16 @@ Delivery 2, the answers, is below.
   `✓ closed`.
 - **When.** After each change of the list, and every 60 seconds while a task is open. The end of the
   session writes an empty list. A reader drops a file older than 3 minutes.
+- **Listing (handily-pqbc6r).** Measured on 2026-12-24 on Claude Code 2.1.358: `$.fs.list` takes
+  1.1 ms for an empty folder, 44 ms for 429 files and 159 ms for 1500, and `$.fs.stat` takes 1 ms.
+  So the reader looks at the change time of the folder every 5 seconds and reads the known live
+  files. It lists the folder when that time moved, when it cannot read the time, when the last
+  change is less than 2 seconds old, when more than 50 files are live, when a live file is over the
+  size limit, and at least once a minute.
+  A write in place does not move the time of the folder. So the first write of a session, and the
+  first write after 3 silent minutes, goes to `<session id>.tmp` and `$.fs.rename` puts it in
+  place. When the rename fails, the session writes in place, and the other boards show it within a
+  minute.
 - **Trust.** Every program of this user can write such a file. So the block shows the
   text escaped, and a button only where the file says `takes_answer`.
 - **Name.** `session_title` of the classic hooks, else the last folder of the session path.
