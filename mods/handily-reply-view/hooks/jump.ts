@@ -4,6 +4,7 @@ import { clockTime } from './prompt'
 import {
   atNumber,
   promptAt,
+  promptCount,
   promptsOf,
   shownLinesOf,
   toolCount,
@@ -108,13 +109,14 @@ function firstLineOf(prompt: RailPrompt): string {
   return shownLinesOf(prompt.text)[0] ?? ''
 }
 
-function promptRange(count: number): string {
-  return count === 1 ? 'prompt 1' : `prompts 1-${String(count)}`
+function promptRange(first: number, last: number): string {
+  return first === last ? `prompt ${String(last)}` : `prompts ${String(first)}-${String(last)}`
 }
 
 function noPromptText(rail: Rail, number: number): string {
-  const count = promptsOf(rail).length
-  return `No prompt ${String(number)}. This session has ${promptRange(count)}.`
+  const range = promptRange(rail.dropped + 1, promptCount(rail))
+  const has = rail.dropped === 0 ? 'This session has' : 'The list keeps'
+  return `No prompt ${String(number)}. ${has} ${range}.`
 }
 
 function ofCount(number: number, count: number): string {
@@ -133,7 +135,7 @@ async function jumpCommand(
 ): Promise<string> {
   const prompt = promptAt(rail, number)
   if (prompt === undefined) return noPromptText(rail, number)
-  const count = promptsOf(rail).length
+  const count = promptCount(rail)
   const firstLine = firstLineOf(prompt)
   const quoted = JSON.stringify(fitted(firstLine, QUOTED_COLUMNS))
   const jumped = await jumpTo(rail, port, number, isFullscreen)
@@ -161,11 +163,12 @@ async function stepCommand(
   by: 1 | -1,
   isFullscreen: boolean,
 ): Promise<string> {
-  const count = promptsOf(rail).length
+  const count = promptCount(rail)
   const at = atNumber(rail)
   const target = at + by
-  if (target >= 1 && target <= count) return jumpCommand(rail, port, target, isFullscreen)
-  const edge = `Already at the ${by < 0 ? 'first' : 'last'} prompt`
+  if (target > rail.dropped && target <= count) return jumpCommand(rail, port, target, isFullscreen)
+  const first = rail.dropped === 0 ? 'first' : 'first listed'
+  const edge = `Already at the ${by < 0 ? first : 'last'} prompt`
   await toastUnlessShown(port, [marked('toDo', edge), `prompt ${ofCount(at, count)}`])
   return `${edge}: prompt ${ofCount(at, count)}.`
 }
@@ -177,7 +180,7 @@ async function toggleRail(rail: Rail, port: RailPort): Promise<string> {
     return CLOSED_TEXT
   }
   const opened = await port.open()
-  const count = promptsOf(rail).length
+  const count = promptCount(rail)
   const summary = `${plural(count, 'prompt')}, at ${String(atNumber(rail))}`
   if (opened.isPlaced) return `Prompts tab opened: ${summary}.`
   return `Prompts tab opened, but this session does not show it yet: ${opened.reason}`

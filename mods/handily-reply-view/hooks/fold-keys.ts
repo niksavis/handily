@@ -1,5 +1,7 @@
 import type { ReplyViewFold } from '../types'
 
+export const KEPT_LONG_REPLIES = 500
+
 export type LongReplies = { ids: Set<string> }
 
 export type FoldKeysPort = {
@@ -20,8 +22,15 @@ export function newLongReplies(): LongReplies {
 }
 
 export function noteLong(replies: LongReplies, id: string, isLong: boolean): void {
-  if (isLong) replies.ids.add(id)
-  else replies.ids.delete(id)
+  if (!isLong) {
+    replies.ids.delete(id)
+    return
+  }
+  replies.ids.add(id)
+  for (const oldest of replies.ids) {
+    if (replies.ids.size <= KEPT_LONG_REPLIES) return
+    replies.ids.delete(oldest)
+  }
 }
 
 async function openLast(replies: LongReplies, port: FoldKeysPort): Promise<string> {

@@ -2804,7 +2804,9 @@ terminal. When Claude Code does not move the transcript, the tab shows
 prompt from before a compaction can have no drawn row to jump to. The debug log keeps the answer
 of Claude Code.
 
-The mod keeps the list in memory for this session only. After a `/clear` the open tab empties at
+The mod keeps the list in memory for this session only. The list keeps the newest 1000 prompts and
+compactions. After that the oldest prompt leaves the list, the tab names how many prompts are not
+listed, and the numbers of the other prompts stay the same. After a `/clear` the open tab empties at
 once. After a resume, the list starts again with the next prompt that you type, and the tab and
 `/replies prompts` say that the prompts from before the resume are not listed. The tab draws
 again only when its list changes, and no other row of the transcript draws again for it.
@@ -2978,6 +2980,13 @@ chart draws under the block before it.
   counts as docked, so the press opens one inline pane above the prompt once. From then on the
   tab is open, and the next press uses it.
 - Each prompt that you type keeps its time in `$.state` for this session.
+- The view keeps the finished drawings of the last 4 answers that it drew. An older answer is
+  calculated again when it draws again.
+- `/replies more` and `/replies less` know the newest 500 long replies. In a session with more
+  long replies, an older one that draws again counts as the last long reply.
+- A reply that you opened while it streamed stays open for the newest 500 such replies. An older one
+  folds when it draws again.
+- A prompt that left the list of the `prompts` tab has no number when its row draws again.
 - A `subgraph` inside a `subgraph`, an edge to a `subgraph`, a sequence diagram with `box`,
   `create` or `destroy`, a state diagram with nested states, a fork, a join, a choice or a note,
   a class diagram with a namespace or a note, and every other kind of diagram draw as their

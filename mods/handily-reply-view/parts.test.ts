@@ -6,14 +6,17 @@ import { drawsAsDiagram, FOLD_AFTER_ROWS, newKeptReply, type KeptReply } from '.
 import {
   clearDrafts,
   closeDraft,
+  draftIdOf,
   draftOf,
   hasLeftPlace,
+  KEPT_ADOPTED,
   KEPT_REPLIES,
   keptReplyOf,
   leavePlace,
   newDrafts,
   showDraft,
 } from './hooks/draft'
+import { KEPT_LONG_REPLIES, newLongReplies, noteLong, runFoldKey } from './hooks/fold-keys'
 import { newPartReader } from './hooks/parts'
 
 const COLUMNS = 80
@@ -406,6 +409,48 @@ describe('an answer that is no longer the newest one', () => {
     arrive(1)
     clearDrafts(drafts)
     expect(drafts.kept.size).toBe(0)
+  })
+})
+
+describe('the lists of a long session', () => {
+  test('3000 replies that were opened while they streamed keep the newest 500', () => {
+    const drafts = newDrafts()
+    for (let at = 1; at <= 3000; at += 1) {
+      showDraft(drafts, `Answer ${String(at)}`, at).isPressed = true
+      closeDraft(drafts, `Answer ${String(at)}`)
+      draftOf(drafts, `reply-${String(at)}`, `Answer ${String(at)}`)
+    }
+    expect(drafts.adopted.size).toBe(KEPT_ADOPTED)
+    expect(draftIdOf(drafts, 'reply-2501')).toBeDefined()
+    expect(draftIdOf(drafts, 'reply-2500')).toBeUndefined()
+  })
+
+  test('/replies less reads at most 500 folds after 3000 long replies and more opens the last one', async () => {
+    const readsAfter = async (count: number) => {
+      const replies = newLongReplies()
+      for (let at = 1; at <= count; at += 1) noteLong(replies, `reply-${String(at)}`, true)
+      let reads = 0
+      const opened: string[] = []
+      const port = {
+        foldOf: () => {
+          reads += 1
+          return Promise.resolve('folded' as const)
+        },
+        keep: (id: string) => {
+          opened.push(id)
+          return Promise.resolve()
+        },
+      }
+      await runFoldKey(replies, port, 'less')
+      const lessReads = reads
+      await runFoldKey(replies, port, 'more')
+      return { lessReads, opened }
+    }
+    expect(await readsAfter(100)).toEqual({ lessReads: 100, opened: ['reply-100'] })
+    expect(await readsAfter(3000)).toEqual({
+      lessReads: KEPT_LONG_REPLIES,
+      opened: ['reply-3000'],
+    })
   })
 })
 

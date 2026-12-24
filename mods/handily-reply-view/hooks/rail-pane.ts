@@ -3,6 +3,8 @@ import { plural, type ReplyElements } from './draw'
 import { clockTime } from './prompt'
 import {
   atNumber,
+  promptAt,
+  promptCount,
   promptsOf,
   shownLinesOf,
   toolCount,
@@ -210,7 +212,7 @@ function isKeyed(columns: number): boolean {
 function controls(context: Context): RenderElement {
   const { Box, Button } = context.elements
   const isShown = isKeyed(context.layout.bodyColumns)
-  const count = promptsOf(context.rail).length
+  const count = promptCount(context.rail)
   const at = atNumber(context.rail)
   const targets: Record<(typeof CONTROLS)[number]['key'], number> = {
     prev: at - 1,
@@ -228,7 +230,7 @@ function controls(context: Context): RenderElement {
         ...(key === 'next' ? { autoFocus: true as const } : {}),
         onPress: () => {
           const target = targets[key]
-          const prompt = promptsOf(context.rail)[target - 1]
+          const prompt = promptAt(context.rail, target)
           if (prompt !== undefined && target !== at) context.actions.jump(target, prompt.requestId)
         },
       }),
@@ -259,11 +261,9 @@ function sinceText(at: number, now: number): string {
 function headerText(context: Context, room: number): string {
   const { rail } = context
   const columns = context.layout.bodyColumns
-  const prompts = promptsOf(rail)
-  const first = prompts[0]
-  if (first === undefined) return fitted('Prompts  none yet', columns)
-  const counts = `${String(prompts.length)} · at ${String(atNumber(rail))}`
-  const full = `Prompts  ${counts} · since ${sinceText(first.at, context.layout.now)}`
+  if (rail.since === undefined) return fitted('Prompts  none yet', columns)
+  const counts = `${String(promptCount(rail))} · at ${String(atNumber(rail))}`
+  const full = `Prompts  ${counts} · since ${sinceText(rail.since, context.layout.now)}`
   if (displayWidth(full) <= room) return full
   return fitted(`Prompts ${counts}`, columns)
 }
@@ -291,9 +291,9 @@ function rowsOf(rail: Rail): Row[] {
   const prompts = promptsOf(rail)
   const at = atNumber(rail)
   return prompts.map((prompt, index) => ({
-    number: index + 1,
+    number: rail.dropped + index + 1,
     prompt,
-    isAt: index + 1 === at,
+    isAt: rail.dropped + index + 1 === at,
     isRunning: index === prompts.length - 1 && prompt.endedAt === undefined,
   }))
 }
@@ -301,7 +301,7 @@ function rowsOf(rail: Rail): Row[] {
 function earlierLine(context: Context, hidden: number): RenderElement[] {
   if (hidden <= 0) return []
   const at = atNumber(context.rail)
-  const here = at <= hidden ? ` · at ${String(at)} is here` : ''
+  const here = at <= context.rail.dropped + hidden ? ` · at ${String(at)} is here` : ''
   const room = Math.max(1, context.layout.bodyColumns - BUTTON_CHROME_COLUMNS)
   return [
     context.elements.Box({
@@ -317,21 +317,25 @@ function earlierLine(context: Context, hidden: number): RenderElement[] {
   ]
 }
 
-function resumedLine(context: Context): RenderElement[] {
-  if (!context.rail.hasEarlier) return []
-  return [
+function notListedLines(context: Context): RenderElement[] {
+  const { hasEarlier, dropped } = context.rail
+  const lines = [
+    ...(hasEarlier ? [EARLIER_SESSION_TEXT] : []),
+    ...(dropped > 0 ? [`not listed: the first ${plural(dropped, 'prompt')}`] : []),
+  ]
+  return lines.map((line) =>
     context.elements.Text({
       dimColor: true,
-      children: fitted(EARLIER_SESSION_TEXT, context.layout.bodyColumns),
+      children: fitted(line, context.layout.bodyColumns),
     }),
-  ]
+  )
 }
 
 function dockedList(context: Context, rows: readonly Row[]): RenderElement[] {
   const hidden = context.rail.showsEarlier ? 0 : Math.max(rows.length - PROMPTS_DRAWN, 0)
   const drawn = rows.slice(hidden)
   const rowLayout = rowLayoutOf(drawn, context.layout)
-  const list: RenderElement[] = [...resumedLine(context), ...earlierLine(context, hidden)]
+  const list: RenderElement[] = [...notListedLines(context), ...earlierLine(context, hidden)]
   let seen = 0
   for (const entry of context.rail.entries) {
     if (entry.kind === 'compaction') {
@@ -401,7 +405,7 @@ function inline(context: Context): RenderNode[] {
     const columns = context.layout.bodyColumns
     return [context.elements.Text({ bold: true, children: headerText(context, columns) })]
   }
-  const window = inlineWindow(rows, atNumber(context.rail))
+  const window = inlineWindow(rows, atNumber(context.rail) - context.rail.dropped)
   const rowLayout = rowLayoutOf(window, context.layout)
   return [
     ...inlineHead(context, window),

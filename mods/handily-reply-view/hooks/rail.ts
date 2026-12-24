@@ -1,5 +1,7 @@
 import type { ApiContentBlock } from 'claude-code'
 
+export const KEPT_ENTRIES = 1000
+
 export type RailPrompt = {
   requestId: string
   text: string
@@ -14,6 +16,8 @@ export type JumpFailure = { number: number; words: string }
 
 export type Rail = {
   entries: RailEntry[]
+  dropped: number
+  since: number | undefined
   at: number | undefined
   failure: JumpFailure | undefined
   showsEarlier: boolean
@@ -26,11 +30,21 @@ const CONTROLS = /\p{Cc}/gu
 const BIDI_CONTROLS = /[\u{061C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}]/gu
 
 export function newRail(): Rail {
-  return { entries: [], at: undefined, failure: undefined, showsEarlier: false, hasEarlier: false }
+  return {
+    entries: [],
+    dropped: 0,
+    since: undefined,
+    at: undefined,
+    failure: undefined,
+    showsEarlier: false,
+    hasEarlier: false,
+  }
 }
 
 export function clearRail(rail: Rail): void {
   rail.entries = []
+  rail.dropped = 0
+  rail.since = undefined
   rail.at = undefined
   rail.failure = undefined
   rail.showsEarlier = false
@@ -41,17 +55,21 @@ export function promptsOf(rail: Rail): RailPrompt[] {
   return rail.entries.flatMap((entry) => (entry.kind === 'prompt' ? [entry.prompt] : []))
 }
 
+export function promptCount(rail: Rail): number {
+  return rail.dropped + promptsOf(rail).length
+}
+
 export function promptAt(rail: Rail, number: number): RailPrompt | undefined {
-  return number >= 1 ? promptsOf(rail)[number - 1] : undefined
+  return number > rail.dropped ? promptsOf(rail)[number - 1 - rail.dropped] : undefined
 }
 
 export function promptNumberOf(rail: Rail, requestId: string): number | undefined {
   const index = promptsOf(rail).findIndex((prompt) => prompt.requestId === requestId)
-  return index === -1 ? undefined : index + 1
+  return index === -1 ? undefined : rail.dropped + index + 1
 }
 
 export function atNumber(rail: Rail): number {
-  return rail.at ?? promptsOf(rail).length
+  return rail.at ?? promptCount(rail)
 }
 
 function blockText(block: ApiContentBlock): string {
@@ -73,19 +91,28 @@ export function shownLinesOf(text: string): string[] {
     .map((line) => line.replace(BIDI_CONTROLS, '').replace(CONTROLS, ' ').trimEnd())
 }
 
+function addEntry(rail: Rail, entry: RailEntry): void {
+  rail.entries.push(entry)
+  while (rail.entries.length > KEPT_ENTRIES) {
+    if (rail.entries.shift()?.kind === 'prompt') rail.dropped += 1
+  }
+  if (rail.at !== undefined && rail.at <= rail.dropped) rail.at = undefined
+}
+
 export function addPrompt(rail: Rail, requestId: string, text: string, at: number): boolean {
   if (text.trim() === '') return false
   endTurn(rail, at)
+  rail.since ??= at
   const prompt: RailPrompt = { requestId, text, at, tools: new Map(), endedAt: undefined }
-  rail.entries.push({ kind: 'prompt', prompt })
+  addEntry(rail, { kind: 'prompt', prompt })
   rail.at = undefined
   rail.failure = undefined
   return true
 }
 
 function runningPrompt(rail: Rail): RailPrompt | undefined {
-  const newest = promptsOf(rail).at(-1)
-  return newest?.endedAt === undefined ? newest : undefined
+  const newest = rail.entries.findLast((entry) => entry.kind === 'prompt')
+  return newest?.prompt.endedAt === undefined ? newest?.prompt : undefined
 }
 
 export function isTurnRunning(rail: Rail): boolean {
@@ -105,7 +132,7 @@ export function endTurn(rail: Rail, at: number): void {
 }
 
 export function noteCompaction(rail: Rail, at: number): void {
-  rail.entries.push({ kind: 'compaction', at })
+  addEntry(rail, { kind: 'compaction', at })
 }
 
 export function toolCount(prompt: RailPrompt): number {
