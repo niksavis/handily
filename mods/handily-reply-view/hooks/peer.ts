@@ -1,8 +1,10 @@
 import type { Elements, RenderElement, RenderSurface } from 'claude-code'
 import { shownText } from './markdown'
+import type { PressedButton } from './press'
 import { displayWidth, fitted } from './width'
 
 export const MESSAGE_PANE = { id: 'message', title: 'message' } as const
+export const MESSAGE_FOLD_KEY = 'message-fold'
 export const DOCK_FROM_COLUMNS = 110
 const NAME_CELLS = 20
 const NARROW_NAME_CELLS = 12
@@ -10,7 +12,7 @@ const NARROW_BELOW_COLUMNS = 60
 const BUTTON_CELLS = '[ shown ]'.length
 const GAP = '  '
 const MARK = '>'
-const RULE = '─'
+const RULE = '\u2500'
 const HINT_TEXT = 'ctrl+o shows the whole message.'
 const EMPTY_TEXT = 'No message is shown here yet. Press more on a message row.'
 
@@ -146,14 +148,14 @@ function head(elements: PeerElements, name: string): RenderElement[] {
   ]
 }
 
-function button(elements: PeerElements, look: PeerRowLook, press: () => void): RenderElement {
+type PeerPress = (pressed: PressedButton) => Promise<void>
+
+function button(elements: PeerElements, look: PeerRowLook, press: PeerPress): RenderElement {
   return elements.Button({
-    key: 'message-fold',
+    key: MESSAGE_FOLD_KEY,
     label: look.isShown || look.isHinted ? 'shown' : 'more',
     dimColor: !(look.isShown || look.isHinted),
-    onPress: () => {
-      press()
-    },
+    onPress: press,
   })
 }
 
@@ -169,7 +171,7 @@ export function peerRow(
   elements: PeerElements,
   message: PeerMessage,
   look: PeerRowLook,
-  press: () => void,
+  press: PeerPress,
 ): RenderElement {
   const { Box, Text } = elements
   const name = shownName(message, look.columns)

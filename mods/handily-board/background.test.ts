@@ -79,6 +79,22 @@ type World = {
   surfaces: RenderSurface[]
 }
 
+function mountShellRow($: Engine, index: number) {
+  const props = {
+    tool_use_id: `toolu_${String(index)}`,
+    tool: 'Bash',
+    input: { command: 'npm run lint' },
+    isRunning: false,
+    isErrored: false,
+    isInterrupted: false,
+    output: 'ok',
+  }
+  const target = { plugin: PLUGIN, surface: 'terminal', requestId: props.tool_use_id } as const
+  return index % 2 === 0
+    ? $.ui.mount({ ...target, component: 'ToolUse', props })
+    : $.ui.mount({ ...target, component: 'ToolResult', props })
+}
+
 function world(on: On, surfaces: RenderSurface[] = ['terminal']): World {
   const state: World = {
     clock: mock.clock(on, { now: START }),
@@ -107,8 +123,8 @@ function world(on: On, surfaces: RenderSurface[] = ['terminal']): World {
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.log', () => ({ value: undefined }))
-  on('ui.invalidate', (_$, e, next) => {
-    if (e.event === 'ui.render') state.redraws += 1
+  on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
+    state.redraws += 1
     return next(e)
   })
   on('ui.status', (_$, e) => {
@@ -919,6 +935,30 @@ describe(REPAIR_CRITERION, () => {
         await seen.clock.advance(MINUTE)
         expect(seen.redraws).toBe(redraws)
         expect(lastStatus(seen)).toBeUndefined()
+      },
+    )
+  }
+  for (const rows of [10, 100]) {
+    test(
+      `a redraw of the board draws no row of another tool, with ${String(rows)} rows`,
+      withWorkitems,
+      async ($, on) => {
+        const seen = world(on)
+        let draws = 0
+        on('ui.render', { component: ['ToolUse', 'ToolResult'] }, () => {
+          draws += 1
+          return { type: 'engine', ref: 0 }
+        })
+        await start($, 'terminal')
+        const mounted = await Promise.all(
+          Array.from({ length: rows }, (_, index) => mountShellRow($, index)),
+        )
+        const [first, redraws] = [draws, seen.redraws]
+        await stop($, { tasks: [SHELL], crons: [] })
+        await Promise.all(mounted.map((row) => row.drawn()))
+        expect(first).toBe(rows)
+        expect(draws - first).toBe(0)
+        expect(seen.redraws).toBeGreaterThan(redraws)
       },
     )
   }

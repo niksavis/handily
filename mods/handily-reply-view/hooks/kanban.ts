@@ -155,9 +155,9 @@ const LEAST_STACKED_CARD = 14
 const CARD_PADDING = 4
 const META_GAP = ' · '
 const LINE_INK: Ink = 'line'
-const TOP = ['╭', '─', '╮']
-const BOTTOM = ['╰', '─', '╯']
-const SIDE = '│'
+const TOP = ['\u256d', '\u2500', '\u256e']
+const BOTTOM = ['\u2570', '\u2500', '\u256f']
+const SIDE = '\u2502'
 
 type Lane = { width: number; lines: Part[][] }
 

@@ -1,6 +1,7 @@
 import js from '@eslint/js'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
+import { plainSigns } from './scripts/plain-signs.mjs'
 
 export default defineConfig(
   {
@@ -25,5 +26,11 @@ export default defineConfig(
     rules: {
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
     },
+  },
+  {
+    files: ['mods/*/hooks/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { handily: { rules: { 'plain-signs': plainSigns } } },
+    rules: { 'handily/plain-signs': 'error' },
   },
 )

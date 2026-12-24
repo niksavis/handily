@@ -168,7 +168,7 @@ export function shortened(text: string, width: number): string {
   const room = sentence.slice(0, width - 1)
   const lastSpace = room.lastIndexOf(' ')
   const cut = lastSpace > 0 ? room.slice(0, lastSpace) : room
-  return `${cut.replace(/[\s,.;:]+$/, '')}…`
+  return `${cut.replace(/[\s,.;:]+$/, '')}\u2026`
 }
 
 function modeText({ mode, defaultMode }: HandilyModStatus): string {

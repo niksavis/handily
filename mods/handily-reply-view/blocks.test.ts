@@ -729,6 +729,33 @@ describe('links (handily-36bsx.2)', () => {
   }
 })
 
+describe('a link by reference whose definition stands below it', () => {
+  const reply = 'See [the docs][d] and [d].\n\nPlain.\n\n[d]: https://x.example/a'
+  const isLink = [
+    ['https://x.example/a', '^_the docs_^'],
+    ['https://x.example/a', '^_d_^'],
+  ]
+  for (const [streaming, links, first] of [
+    ['held', isLink, '● See the docs (x.example) and d (x.example).'],
+    ['live', isLink, '● See the docs (x.example) and d (x.example).'],
+    ['parts', [], '● See [the docs][d] and [d].'],
+  ] as const) {
+    sceneTest(
+      `when streaming is ${streaming}, it draws ${links.length === 0 ? 'as written' : 'as a link'} and the definition shows`,
+      { options: { streaming } },
+      async (_world, $) => {
+        const ui = await mountReply($, reply, 'terminal')
+        const found = nodesOf(await ui.drawn()).filter((node) => node.type === 'Link')
+        expect(found.map((node) => [node.props?.href, inline(node)])).toEqual(links)
+        const shape = await shapeOf(ui)
+        expect(shape[0]).toBe(first)
+        expect(shape.at(-1)).toBe('  [d]: https://x.example/a')
+        await ui.unmount()
+      },
+    )
+  }
+})
+
 async function leavesIn(ui: Ui, color: string): Promise<string[]> {
   return nodesOf(await ui.drawn())
     .filter((node) => node.type === 'Text' && node.props?.color === color)

@@ -6,6 +6,301 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-simple-view 0.18.4 - 2026-12-24
+
+The simple view does less work when you press a button on a tool row.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **handily-simple-view does less work when you press a button on a tool row.** A press on `more`
+  or `copy` draws only the pressed row again, and the row whose call was in the `call` tab before.
+  Before this change, each press drew every tool row on the screen that has a button. The screen
+  looks the same. (handily-pqbc6r)
+
+## handily-board 0.79.2 - 2026-12-24
+
+The board does less work in an open session when many old board files exist.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **Old board files no longer slow down each open session.** The board listed the whole folder of the
+  board files every 5 seconds, and that took longer with each session that you ever started. Now it
+  lists the folder when a session starts or comes back, and at least once a minute. A new status of
+  another session shows as fast as before. A session that still runs an older version of the board,
+  or an older Claude Code such as 2.1.332, can show up to a minute later when it comes back after
+  three silent minutes. The board also keeps a bounded number of rows about agents and presses in a
+  long session. (handily-pqbc6r)
+
+## handily-reply-view 0.40.2 - 2026-12-24
+
+The reply view does less work while a reply streams and when you press a button.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **handily-reply-view does less work while a reply streams and when you press a button.** In the
+  fullscreen layout, the finished parts of the reply no longer draw again each time only the line
+  count of the spinner changes. A press on a fold draws only its own answer again, not every answer
+  on the screen. An answer reads its kept folds only after a press on that answer, and a table draws
+  with fewer elements. The screen looks the same. If you load this version into an open session, the
+  answers and code blocks that you opened before fold once. Press the button to open them again.
+  (handily-pqbc6r)
+
+## handily-board 0.79.1 - 2026-12-24
+
+The keyboard focus stays on two more fold buttons of the board.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The keyboard focus stays on `+N more for you` and `+N ended` after you press them.** After
+  Enter on `+N more for you`, the focus went to a question of the longer list, so a second Enter
+  opened that question. The same happened with `+N ended` where the agents show as cards. Now a
+  second Enter folds the list again. (handily-5xhcj7)
+
+## handily-workitems 0.10.0 - 2026-12-24
+
+The writes of your own CLI adapter count as tracker writes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Added
+
+- **handily-quiet-items draws a short row for a write of your CLI adapter.**
+  `$.workitems.classify` reads the `adapterWrites` of the snapshot. So a command that runs the
+  adapter command with one of its write verbs is a write with the tracker `adapter`. The parser
+  refusals hold for it, and handily-item-toasts uses the same rule. (handily-vdzt)
+
+## handily-quiet-items 0.5.1 - 2026-12-24
+
+The code of the mod needs less memory. With handily-workitems 0.10.0 the mod also draws a short row
+for a write of your CLI adapter, and the README now describes it.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily 0.12.1 - 2026-12-24
+
+The code of the mod needs less memory, and the text of the palette setting names the theme `auto`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+- **The text of the palette setting in `/config` names the theme `auto`.** The fixed colours from
+  Catppuccin are for dark themes and for the theme `auto`. (handily-90dcn)
+
+## handily-filetree 0.16.2 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-item-toasts 0.8.1 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-reply-view 0.40.1 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-simple-view 0.18.3 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-tests 0.2.3 - 2026-12-24
+
+The code of the mod needs less memory. Nothing on the screen changes.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The code of this mod needs less memory.** Special signs in its code files made Claude Code keep
+  those files with two bytes for each character. The files now hold the codes of the signs, and the
+  screen shows the same signs as before. The change to all mods together saves about 2 MB for each
+  session. (handily-aybvii)
+
+## handily-board 0.79.0 - 2026-12-24
+
+The board is calmer: it shows five open tasks, has less to press and draws less often at rest. To
+get the row buttons and the add field back, set `taskButtons` to `row`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **The board is calmer and has less to press.** A task row no longer ends with `[ rm ]`, and the
+  `Add a task` field is gone. To add or remove a task, ask Claude in the chat, type `/board add` or
+  `/board rm`, or open the row: `[ rm ]` is there. To bring both back, set `taskButtons` to `row`
+  in `/config`. With more than six open tasks, the board shows five and a button such as
+  `+4 more`. Tasks in progress and questions for you do not go behind it. (handily-evtoev)
+- **A session at rest draws its board about once a minute, not every 10 seconds.** While Claude or
+  an agent works, the board draws as often as before. (handily-evtoev)
+
+### Fixed
+
+- **The keyboard focus stays on `all N open` and `+N more agents` after you press them.** After
+  Enter on one of these buttons, the focus went to a row of the longer list. A second Enter then
+  pressed the button of that row, such as `add` on a tracker item. Now a second Enter folds the
+  list again. (handily-evtoev)
+- **The code of the board needs less memory.** Special signs in its code files made Claude Code
+  keep those files with two bytes for each character. The files now hold the codes of the signs,
+  and the screen shows the same signs as before. (handily-aybvii)
+
+## handily-reply-view 0.40.0 - 2026-12-23
+
+A reply shows part by part while Claude writes it, and the buttons of old replies no longer keep
+their text in memory. To get the old way back, set `streaming` to `held`.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **The reply view shows each finished part of a reply while Claude still writes it.** A heading,
+  a paragraph, a list, a table, a code block or a diagram shows once, at its end, in its final
+  layout. With all handily mods the first text of an answer of 62 lines now shows after about 80
+  ms, before after about 660 ms (medians of 12 answers on one machine). Each such answer needs
+  about 245 ms of processor time, before about 225 ms. The new value `parts` of the `streaming`
+  setting is the default. (handily-pqbc6r)
+- **To get the old way back, set `streaming` to `held`.** The reply then shows once, at its end.
+  The value `live` streams the reply as Claude Code draws it. (handily-pqbc6r)
+- **A line on the screen does not change later.** Only the fold row after 30 lines counts on. The
+  buttons work while the reply grows, and a reply that you open stays open at its end.
+  `/replies less` folds it. A reply over 60,000 characters shows its parts, and at its end Claude
+  Code draws it. (handily-pqbc6r)
+- **One form keeps its brackets.** No raw text shows, with one exception: a link by reference, such
+  as `[docs][d]`, stays as written when its definition is not above it. With `held` and `live` it
+  draws as a link, also with its definition below it, except for three rare forms of a definition:
+  an address on the next line, and an escaped quote or bracket in the title or the label.
+  (handily-pqbc6r)
+- **The line of a definition shows.** On the terminal a definition such as
+  `[d]: https://example.com` shows as its own line, so a list of sources keeps its addresses. Two
+  rare forms still lose their address: a definition right after a task box, and a label over two
+  lines. (handily-pqbc6r)
+
+### Fixed
+
+- **The buttons of old replies no longer keep the text of those replies in memory.** Each reply
+  button held its whole text for the life of the session. Now all buttons share one function that
+  holds no text. A press asks the row to draw again and takes the text from it, so an old reply
+  still copies its own text. When the row is gone, a toast says so and nothing is copied.
+  This does not solve all of the memory. In a test on one machine, with all handily mods and a
+  small memory limit, a session went from 104 MB at 10 answers to 203 MB at 960 answers before.
+  Now it goes from 105 MB to 144 MB. Claude Code with no mod goes from 39 MB to 62 MB. So all
+  handily mods together still need about 80 MB more than Claude Code alone after 960 answers, and
+  about 66 MB of that are there after 10 answers. (handily-pqbc6r)
+
+## handily-simple-view 0.18.2 - 2026-12-23
+
+The buttons of old tool calls no longer keep their text in memory.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **The buttons of old tool calls no longer keep the text of those calls in memory.** Each
+  `[ more ]` and `[ copy ]` of a tool call held its whole text for the life of the session. Now all
+  buttons share one function that holds no text. A press takes the text from the row. When the row
+  is gone, a toast says so and nothing is copied. The notes of handily-reply-view 0.40.0 give the
+  measured memory of all handily mods together. (handily-pqbc6r)
+
+## handily-board 0.78.3 - 2026-12-23
+
+An idle session with the board uses much less processor time.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **An idle session with the board uses much less processor time.** Every redraw of the board also
+  drew each tool row on the screen again, through every mod. Now a redraw draws only the board and
+  the line above the prompt. With 40 tool rows on the screen, an idle session went from 9.4 to 2.2
+  percent of a processor core, measured over 57 seconds. A long session still becomes slower with
+  each answer. That is a different cause, and this version does not change it. (handily-4aybeg)
+
+## handily-reply-view 0.39.2 - 2026-12-23
+
+A streamed reply uses much less processor time.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Fixed
+
+- **A streamed reply uses much less processor time.** The reply view drew each reply on the screen
+  again at each new line of a streamed reply. It now draws only the spinner line again. In a scripted
+  session of 210 seconds with all handily mods, the mods used 63 percent of one processor core before
+  and 12 percent after. Longer sessions were not measured. In the prompts tab, the time of the running
+  prompt, such as `runs 3s`, now changes at the next tool call or at the end of the turn, not at each
+  new line. (handily-pqbc6r)
+
 ## handily-board 0.78.2 - 2026-12-22
 
 An answer that you press on the board leaves after the board shows `received`.

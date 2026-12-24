@@ -24,7 +24,7 @@ export const NO_REQUEST: RequestFacts = {
 }
 
 const MODEL_PREFIX = 'claude-'
-const NO_REQUEST_YET = 'req —'
+const NO_REQUEST_YET = 'req \u2014'
 const TTFT_RANK = 2
 const SECOND_MS = 1000
 const DECIMAL_BELOW_MS = 10_000

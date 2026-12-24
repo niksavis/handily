@@ -5125,3 +5125,49 @@ describe('the Markdown of a task', () => {
     )
   })
 })
+
+describe('a redraw of the board keeps its number of state reads', () => {
+  const READS_PER_DRAW: Record<'band' | 'machine' | 'history', Record<Surface, number>> = {
+    band: { terminal: 8, desktop: 7 },
+    machine: { terminal: 5, desktop: 3 },
+    history: { terminal: 2, desktop: 2 },
+  }
+  const PANES = { machine: MACHINE, history: 'history' } as const
+
+  for (const surface of SURFACES) {
+    for (const place of ['band', 'machine', 'history'] as const) {
+      test(
+        `one draw of ${place} on ${surface} reads the state a pinned number of times`,
+        withWorkitems,
+        async ($, on) => {
+          world(on)
+          engineRows(on)
+          ownSession(on)
+          const reads: string[] = []
+          on('state.get', (_$, e, next) => {
+            reads.push(`${e.plugin}:${e.key}`)
+            return next(e)
+          })
+          await start($)
+          await $.tool.call({ tool: TOOL_ADD, title: 'Read the design' })
+          const mounted = () =>
+            place === 'band'
+              ? mountBand($, surface)
+              : $.ui.mount({
+                  plugin: PLUGIN,
+                  surface,
+                  component: 'Pane',
+                  requestId: PANES[place],
+                  props: paneProps('dock', 41),
+                })
+          const first = await mounted()
+          await first.unmount()
+          reads.length = 0
+          const ui = await mounted()
+          expect(reads, reads.join(', ')).toHaveLength(READS_PER_DRAW[place][surface])
+          await ui.unmount()
+        },
+      )
+    }
+  }
+})

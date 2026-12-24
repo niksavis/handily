@@ -1,6 +1,6 @@
 {
   "name": "handily-reply-view",
-  "version": "0.39.1",
+  "version": "0.40.2",
   "description": "Long replies fold to their first lines, tables draw in a full box or with rules between their columns with Table style rules, numbers, paths and inline code in replies draw in their own colours, each table and code block gets a copy button, and each prompt you type opens under a coloured rule labelled you.",
   "author": {
     "name": "niksavis"
@@ -66,9 +66,9 @@
     "streaming": {
       "type": "string",
       "title": "Streaming",
-      "description": "Whether the text of a reply waits until the reply view draws it in its final layout, with its progress on the spinner line (held), or streams as Claude Code draws it (live). Text that streams longer than 8 seconds shows at once and streams on.",
-      "options": ["held", "live"],
-      "default": "held"
+      "description": "How the text of a reply shows while Claude writes it. parts: each finished part shows at once in its final layout. held: the text waits for the end of the reply, or for 8 seconds, with its progress on the spinner line. live: the text streams as Claude Code draws it.",
+      "options": ["parts", "held", "live"],
+      "default": "parts"
     },
     "highlight": {
       "type": "string",

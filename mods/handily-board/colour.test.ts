@@ -57,7 +57,7 @@ const fakeWorkitems: Plugin = {
   },
 }
 
-const withWorkitems = { plugins: [fakeWorkitems] }
+const withWorkitems = { plugins: [fakeWorkitems], options: { taskButtons: 'row' } }
 
 type Flight = { release: () => void; arrived: Promise<void> }
 
@@ -128,8 +128,8 @@ function world(on: On, heldCommands: readonly string[] = []): World {
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.log', () => ({ value: undefined }))
-  on('ui.invalidate', (_$, e, next) => {
-    if (e.event === 'ui.render') state.redraws += 1
+  on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
+    state.redraws += 1
     return next(e)
   })
   on('tool.check', (_$, e) => ({

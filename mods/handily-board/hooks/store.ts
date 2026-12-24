@@ -172,7 +172,7 @@ function optional<T>(value: Record<string, unknown>, field: Field<T>, dropped: D
 function shownValue(value: unknown): string {
   const text = Array.from(JSON.stringify(value))
   return text.length > SHOWN_VALUE_AT_MOST
-    ? `${text.slice(0, SHOWN_VALUE_AT_MOST).join('')}…`
+    ? `${text.slice(0, SHOWN_VALUE_AT_MOST).join('')}\u2026`
     : text.join('')
 }
 

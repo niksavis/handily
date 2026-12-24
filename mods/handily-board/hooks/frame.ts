@@ -9,7 +9,7 @@ export const FRAME_COLUMNS = 4
 
 const TOP_LEAD = '  '
 const TOP_END = ' '
-const RULE = '─'
+const RULE = '\u2500'
 const FILL = ' '
 const SIDE_COLUMNS = 2
 const TITLE_GAP = 1

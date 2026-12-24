@@ -26,8 +26,8 @@ export type StateDiagram = {
   transitions: Transition[]
 }
 
-const START_MARK = '●'
-const END_MARK = '◉'
+const START_MARK = '\u25cf'
+const END_MARK = '\u25c9'
 const END_PREFIX = '[*]<'
 const TRAILING_COMMENT = /\s+%%.*$/
 const STATE_ID = String.raw`[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*`

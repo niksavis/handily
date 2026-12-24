@@ -108,12 +108,12 @@ export function redirectTarget(command: string): string | null {
 export function cutLabel(text: string, length = LABEL_LENGTH): string {
   const graphemes = Array.from(new Intl.Segmenter().segment(text), (part) => part.segment)
   if (graphemes.length <= length) return text
-  return `${graphemes.slice(0, length).join('').trimEnd()}…`
+  return `${graphemes.slice(0, length).join('').trimEnd()}\u2026`
 }
 
 export function commandLabel(command: string): string {
   const [first = '', ...rest] = segments(command)
   const label = cutLabel(shownText(first))
-  if (rest.length === 0 || label.endsWith('…')) return label
-  return `${label} …`
+  if (rest.length === 0 || label.endsWith('\u2026')) return label
+  return `${label} \u2026`
 }

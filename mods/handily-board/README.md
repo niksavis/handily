@@ -202,18 +202,23 @@ You can press every button on both panes with the keyboard alone. A live check o
   the next drawing has. This is tested through the requested key only. No live check has
   confirmed it: the test kit has no focus ring, and a tmux check on 2.1.311 could not reach the
   task buttons, because Tab cycled only the tab row and the close mark.
-- The `+N more agents` and `all N open` folds add their rows before the button. After a press
-  the mod asks Claude Code to put the focus on the same button again, as for `up` and `down`.
-  This is tested through the requested key only, like `up` and `down`.
+- The `+N more`, `+N more for you`, `+N more agents` and `all N open` folds add their rows
+  before the button. `+N ended` does so where the agents show as cards. So the opened button has a
+  key of its own, and after a press the mod asks Claude Code to put the focus on that key, which
+  only the next drawing has. With the same key, Claude Code answered at once and the focus stayed
+  at the old place, on a task row. A live check on 2.1.358 measured both
+  for `+N more` and `all N open` (handily-evtoev).
 - The focus shows as inverted text. Reading order is top to bottom, and left to right on a line.
-  After the last button, Tab goes to the `Add a task` input, then to the tab row and the close
-  mark of Claude Code, and then to the first button again.
+  After the last button, Tab goes to the tab row and the close mark of Claude Code, and then to
+  the first button again. With `taskButtons` set to `row`, the `Add a task` input comes after
+  the last button.
 - To unfold the plan of an agent, move to the agent name and press Enter. When the plan has more
   than 5 tasks, the opened row ends with a button such as `[ all 7 ]`. Move to it and press
   Enter to show every task. The button becomes `[ fold ]` in the same place, so the next Enter
   folds the plan.
-- The `+N done` and `+N ended` folds add their rows after the button. The plan button adds only
-  rows of text, which take no focus. So for these buttons the focus stays on the button.
+- The `+N done` fold adds its rows after the button, and so does `+N ended` in a list of agents.
+  The plan button adds only rows of text, which take no focus. So for these buttons the focus
+  stays on the button.
 - The tasks in `For you in other sessions` take the same keys as your own tasks. Tab moves to an
   option button, to the answer field or to `done`, and Enter presses it. In the answer field, type
   the answer and press Enter to send it. When the tasks do not fit, the pane scrolls with the focus.
@@ -259,9 +264,9 @@ and the this machine tab, for each button that shows brackets, such as `[ yes ]`
 - When Claude Code cannot run the cover, the board draws the plain buttons again. Then hold the
   mouse still while you click, or use the keyboard. See [Keyboard](#keyboard).
 - These places have no cover, so a click that moves can still miss there: a title that opens a
-  task, a name that opens an agent, the `history` pane, the task band above the prompt, and the
-  `Add a task` input. A missed click on an input leaves the keyboard at the prompt. What you type
-  then goes into the prompt, not into the board.
+  task, a name that opens an agent, the `history` pane, the task band above the prompt, and each
+  input, such as `Add a task`. A missed click on an input leaves the keyboard at the prompt. What
+  you type then goes into the prompt, not into the board.
 
 ### Select text
 
@@ -372,14 +377,12 @@ Captures from the tests, docked at 41 columns on the terminal:
   gate ▮▮▮▮▮▮▮▮▮▮ f10
 ─────────────────────────────────────────
   Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
-  ▶ 2 Write the tab mocks     4m [ rm ]
+  ▶ 2 Write the tab mocks            4m
       ▸ Edit docs/mocks.md      9 tools
-  ○ 3 Review the mocks with Cod… [ rm ]
-  ○ 4 You: Ask the person about… [ rm ]
+  ○ 3 Review the mocks with Codex
+  ○ 4 You: Ask the person about tabs
   [ +1 done ]
 ─────────────────────────────────────────
-
-[ Add a task ][Add]
 ```
 
 The same list on the desktop app, docked at 41 columns:
@@ -388,13 +391,11 @@ The same list on the desktop app, docked at 41 columns:
 Session  ctx — until the first reply
 gate ▮▮▮▮▮▮▮▮▮▮ f10
 Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
-▶ 2 Write the tab mocks         4m [ rm ]
+▶ 2 Write the tab mocks                4m
     ▸ Edit docs/mocks.md          9 tools
-○ 3 Review the mocks with Codex    [ rm ]
-○ 4 You: Ask the person about tabs [ rm ]
+○ 3 Review the mocks with Codex
+○ 4 You: Ask the person about tabs
 [ +1 done ]
-
-[ Add a task ][Add]
 ```
 
 The same list inline above the prompt, at 80 columns:
@@ -403,12 +404,10 @@ The same list inline above the prompt, at 80 columns:
 Session  ctx — until the first reply
     gate ▮▮▮▮▮▮▮▮▮▮ f10
 Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
-▶ 2 Write the tab mocks                 ▸ Edit docs/mocks.md · 9 tools 4m [ rm ]
-○ 3 Review the mocks with Codex                                           [ rm ]
-○ 4 You: Ask the person about tabs                                        [ rm ]
+▶ 2 Write the tab mocks                        ▸ Edit docs/mocks.md · 9 tools 4m
+○ 3 Review the mocks with Codex
+○ 4 You: Ask the person about tabs
 [ +1 done ]
-
-[ Add a task ][Add]
 ```
 
 - The first rows are the Session section. A later section describes it.
@@ -430,7 +429,14 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   pending in `subtle`), the number, the author and the title. A task by `claude` shows no
   author. A task by you shows `You:` and a tracker task shows `tracker`, in the theme colour
   `suggestion`.
-- Each task row ends with an `[ rm ]` button, so one press removes a task of any status.
+- A task row has no button of its own. Press the title to open the row: `[ rm ]` is there, and
+  one press removes a task of any status. You can also ask Claude in the chat, or type
+  `/board rm 3`. The setting `taskButtons` with the value `row` puts `[ rm ]` at the end of
+  each row again, and the `Add a task` field at the end of the tab (handily-evtoev).
+- With more than six open tasks, the tab shows the first five and a button such as `+4 more`.
+  Press it to see all. The list then stays open, and `show first 5` folds it. A row that you
+  opened stays in view after the fold. A task in progress never goes behind this button. A task
+  for you has its own section, `For you`, and is not counted here.
 - The task in progress comes first, in bold, with its time. Docked, the line under it shows the
   last tool and the count of tool calls since the task started. Inline, the same text is on the
   task line.
@@ -444,7 +450,8 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   one, and `all N open` holds the rest. Then `For you` shows fewer of your open tasks, down to
   one, and `+N more for you` holds the rest, so that `For you in other sessions` below it stays
   in view. A fold that you opened stays open. These rows never fold: a task for you from another
-  session, a waiting agent and a permission ask. The tasks of the list do not fold either.
+  session, a waiting agent, a permission ask and a task in progress. A short pane does not change
+  the number of open tasks in the list: that is five, or all after a press on `+4 more`.
 - The head of `For you` also counts the open tasks for you of other sessions, such as
   `For you  ◆ 7 open · 1 in other sessions`. So a short pane always shows that they exist. When the
   head is wider than the pane, it says `1 elsewhere` or `1 other`. The narrowest pane shows only
@@ -459,22 +466,25 @@ Tasks  ▰▰▱▱ 1/4 · ▶1 ○2 · 14m
   have, in the order `done`, `start` and `open`. They act as `/board done`, `/board start` and
   `/board open`, and the toast is the reply of the command. A task that you start or finish
   keeps its clock, as when Claude does it.
-- An opened task ends with a `[ copy ]` button. It puts the task on the clipboard as
+- The last line of an opened task has a `[ copy ]` button and, after it, `[ rm ]`. `[ copy ]`
+  works like this. It puts the task on the clipboard as
   Markdown: a heading with the number and the title, the status and the clock line. The
   commands of a do task follow in one `sh` code block, and its script in a second one, so a
   Markdown renderer keeps them exact. The options of a decide task follow as a numbered list.
   The toast says `Copied` or names why the copy failed.
-- When the slash command `/tree` of handily-filetree is listed, `[ files ]` follows
-  `[ copy ]`. It runs `/tree task 2`, so the files tab shows only the files that were read or
-  edited while the task ran. When `/tree` is not listed, the button is not drawn. When
-  the run fails, the board logs why and says so in a toast.
+- When the slash command `/tree` of handily-filetree is listed, `[ files ]` follows `[ copy ]`,
+  before `[ rm ]`. It runs `/tree task 2`, so the files tab shows only the files that were read or
+  edited while the task ran. When `/tree` is not listed, the button is not drawn. When the run
+  fails, the board logs why and says so in a toast.
 - A task that is not in progress also gets `[ up ] [ down ]` on the next line. `up` and `down`
   move the task past its neighbour with the same status, as `task_move` does, and Claude is
   told. The mod then asks Claude Code for the focus on the same button of the moved task. The
   Keyboard section says what is tested.
 - The columns before the title have a fixed width. The title fills the room that is left and is
   cut with `…`, so a row never wraps. The tests check this at 30, 41 and 80 columns.
-- The mobile app has no input, so the tab says `Add tasks with /board add <text>.`
+- With no task, the tab says `New task: ask in the chat`. With `taskButtons` set to `row` the tab
+  has the `Add a task` field. The mobile app has no input, so it then says
+  `Add tasks with /board add <text>.`
 
 ### An approved plan
 
@@ -1070,6 +1080,9 @@ Claude Code sessions only. Another tool can read the files, and another writer c
 format.
 
 - The board writes the file when its open tasks change, and every 60 seconds as a heartbeat.
+- The first write of a session, and the first write after three silent minutes, goes to
+  `<session id>.tmp` in the same folder and then replaces the file. So the change time of the folder
+  moves when a session starts or comes back. Every other write changes the file in place.
 - After two idle hours with no open task, the heartbeat stops, and the file turns stale.
 - At session end, the last write sets `ended_at`.
 - A reader refuses a file with another `format`, `v` or `writer` and names the field.
@@ -1118,6 +1131,11 @@ A reader derives the liveness from the file alone:
 | `ended`  | `ended_at` is set                                                  |
 | `live`   | `updated_at` is at most 180 seconds old or at most 5 minutes ahead |
 | `stale`  | every other file                                                   |
+
+The board reads the files of the live sessions every 5 seconds while a view shows them. It lists the
+whole folder only when the change time of the folder moved, and at least once a minute. So old files
+in the folder cost almost nothing. It lists the folder at each look when it cannot read that time,
+when more than 50 sessions are live, or when a live file is over 64 KiB.
 
 The model reads the files with the tool `board_read`. With no input, it returns the own session
 from memory. With `session` set to `all`, it also returns every other board file, at most 200
@@ -1498,8 +1516,8 @@ The board reads the turn state from engine facts only:
 - A Stop without the lists, such as on an older Claude Code, shows `○ no turn` and, on the
   terminal from 41 columns, `background: not reported`. The board never guesses idle.
 - `[ tasks ]` and `open` run `/tasks`. A wakeup has no button.
-- While the session waits, the board draws again every 10 seconds, so the age moves also with
-  no tab open.
+- While the session waits, the board draws again about once a minute, also with no tab open. So
+  the age can stand still for up to a minute.
 - The mark is `◷` in the plain set and the Nerd Font icon nf-cod-watch in the nerd set. The
   word `waiting` always stands beside it, so the state reads without colour.
 
@@ -1972,7 +1990,7 @@ P2 app-10 Open item 10            [ add ]
 [ all 12 open ]  [ Add 10 as tasks ]
 No agents yet.
 
-[ Add a task ][Add]
+New task: ask in the chat
 ```
 
 - The tab lists the first 10 open items. `all N open` shows every open item, and `first 10`
@@ -2036,7 +2054,7 @@ Agents  6 · no open task                                          [ board ]
 
 - The current task is the first task in progress, or else the first pending task with the dim
   word `next`. After 15 minutes the time reads `stalled 16m` in the `warning` colour.
-- While the band shows a task in progress or an agent row, it draws again every 10 seconds, so
+- While the band shows a task in progress or an agent row, it checks the times every 10 seconds, so
   the times move.
 - A switch to the `this machine` tab shows the band at once. Claude Code tells a plugin nothing
   about a switch to the tab of another mod, so the band shows within 10 seconds then.
@@ -2436,6 +2454,13 @@ the tab says once: `No process check on this system; a session that ended shows 
 
 - When the mod loads, it refuses any other `band` value by name.
 
+| `userConfig` `taskButtons` | Effect                                                              |
+| -------------------------- | ------------------------------------------------------------------- |
+| `opened` (default)         | `[ rm ]` shows only in an opened task, and the tab has no add field |
+| `row`                      | Each task row ends with `[ rm ]`, and the tab has the add field     |
+
+- When the mod loads, it refuses any other `taskButtons` value by name.
+
 | `userConfig` `store` | Effect                                                         |
 | -------------------- | -------------------------------------------------------------- |
 | not set (default)    | The this machine tab names the option to set and reads nothing |
@@ -2494,8 +2519,12 @@ starts and after a change of it or of the theme in `/config`.
 - `/clear` ends the session with the reason `clear`. The list of the main loop, the lists of all
   subagents, the findings and the tool calls reset.
 - Each end of the session, `/clear` and a resume included, clears the agent rows.
-- The board draws again at each tool call, and every 10 seconds while a tab is shown, so the
-  times move.
+- The board draws again at each change and at each tool call. While a turn or an agent runs, and
+  for 70 seconds after the last change, it also draws every 10 seconds. After that, it draws when
+  the shown time of a task in progress changes, every 10 seconds while a question of another
+  session is younger than one minute, and at least about once a minute. So a session at rest draws
+  about once a minute and not 6 times. The `this machine` tab draws every 10 seconds as before.
+  The board still reads the other sessions every 10 seconds (handily-evtoev).
 
 ## Develop
 

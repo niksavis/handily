@@ -15,12 +15,12 @@ type AddedManyRow = Extract<BoardCallRow, { kind: 'addedMany' }>
 
 type PersonRow = Extract<BoardCallRow, { kind: 'assigned' | 'closed' | 'keptOpen' }>
 
-const MARKER = '●'
+const MARKER = '\u25cf'
 const MARKER_WIDTH = displayWidth(`${MARKER} `)
 const TITLE_GAP = 2
 const TITLE_JOIN = ' · '
 const RANGE_FROM = 3
-const CUT_MARK = '…'
+const CUT_MARK = '\u2026'
 const TITLE_OWN_LINE_BELOW = 60
 
 export function addedRow(task: BoardTask): BoardCallRow {

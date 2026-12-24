@@ -467,6 +467,14 @@ function snapshotWorld(on: On, state: World, snapshot: SnapshotWorld): void {
     state.files.set(e.path, e.text)
     return { value: undefined }
   })
+  on('fs.*', (_$, e, next) => {
+    if (next.event !== 'fs.rename' || !('from' in e) || !isBoardsPath(e.from)) return next(e)
+    const text = state.files.get(e.from)
+    if (text === undefined) return { deny: `ENOENT: no such file or directory, rename '${e.from}'` }
+    state.files.delete(e.from)
+    state.files.set(e.to, text)
+    return { value: undefined }
+  })
   on('fs.list', { path: TEST_BOARDS_DIR }, (_$, e) => {
     const entries = [...state.files].filter(([path]) => isBoardsPath(path))
     if (entries.length === 0) {
@@ -579,7 +587,9 @@ export async function toldAtNextPrompt($: Engine): Promise<string[]> {
   return (entered.context ?? []).filter((text) => text.startsWith(CHANGED))
 }
 
-export const withWorkitems = { plugins: [fakeWorkitems] }
+export const ROW_BUTTONS = { taskButtons: 'row' } as const
+export const withDefaults = { plugins: [fakeWorkitems] }
+export const withWorkitems = { ...withDefaults, options: ROW_BUTTONS }
 
 export function composeFor(tools: readonly string[]): PromptComposeInput {
   return {
@@ -819,7 +829,7 @@ const seeToolIds: Plugin = {
   },
 }
 
-export const withToolIds = { plugins: [fakeWorkitems, seeToolIds] }
+export const withToolIds = { plugins: [fakeWorkitems, seeToolIds], options: ROW_BUTTONS }
 
 export function engineRows(on: On): void {
   on('ui.render', () => ENGINE_ROW)

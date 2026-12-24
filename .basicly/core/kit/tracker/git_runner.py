@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TIMEOUT = 30.0
+SOFT_STOP_WAIT = 1.0
 STOP_WAIT = 5.0
 END_OF_OPTIONS = "--end-of-options"
 
@@ -26,7 +27,9 @@ _SCP_URL = re.compile(rf"{_USER}@{_HOST}:(?!-){_PATH}")
 _FILE_URL = re.compile(r"file:///[^\x00-\x1f\x7f]+")
 _UNSAFE = re.compile(r"[\x00-\x20\x7f]")
 
+ONTO_VARIABLE = "BASICLY_VAULT_PUSH_ONTO"
 _REPOSITORY_VARIABLES = (
+    ONTO_VARIABLE,
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",
@@ -138,12 +141,23 @@ def _stop(process: subprocess.Popen[str]) -> None:
     if sys.platform == "win32":
         process.kill()
     else:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.communicate(timeout=SOFT_STOP_WAIT)
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
     try:
         process.communicate(timeout=STOP_WAIT)
     except subprocess.TimeoutExpired:
         process.kill()
+
+
+def _verb(args: Sequence[str]) -> str:
+    at = 0
+    while args[at] == "-c" and at + 2 < len(args):
+        at += 2
+    return args[at]
 
 
 def run(
@@ -156,7 +170,7 @@ def run(
 ) -> str:
     if not args or not all(isinstance(arg, str) for arg in args):
         raise GitValueError("refused git arguments: pass a non-empty list of strings")
-    verb = args[0]
+    verb = _verb(args)
     argv = ["git", *_protocol_config(allow_file), *args]
     try:
         process = subprocess.Popen(  # nosec B603
@@ -178,7 +192,7 @@ def run(
     except subprocess.TimeoutExpired:
         _stop(process)
         raise GitTimeoutError(
-            f"git {verb} did not finish within {timeout:g} s and was stopped"
+            f"git {verb} did not finish within {round(timeout, 2):g} s and was stopped"
         ) from None
     if process.returncode != 0:
         raise GitCommandError(verb, process.returncode, stderr)

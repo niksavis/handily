@@ -48,9 +48,9 @@ const FAMILY_HOTKEYS: Readonly<Record<BoardCheckFamily, string>> = {
 type CellLook = { mark: string; color: ThemeKey }
 
 const CELL_LOOKS: Readonly<Record<BoardCheckDecision, CellLook>> = {
-  allow: { mark: '▮', color: 'success' },
-  ask: { mark: '▯', color: 'permission' },
-  deny: { mark: '╳', color: DENIED_COLOR },
+  allow: { mark: '\u25ae', color: 'success' },
+  ask: { mark: '\u25af', color: 'permission' },
+  deny: { mark: '\u2573', color: DENIED_COLOR },
 }
 
 const VERDICT_WORDS = {

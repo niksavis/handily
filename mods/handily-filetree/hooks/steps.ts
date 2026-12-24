@@ -54,7 +54,7 @@ export type StepView = {
 
 type Shown = { edit: TurnEdit; path: string; label: string; mark: string }
 
-const RULE = '─'
+const RULE = '\u2500'
 const PART_GAP = ' · '
 const TITLE_GAP = '  '
 const LAST_TURN = 'last turn'

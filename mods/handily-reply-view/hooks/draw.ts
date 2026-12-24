@@ -1,5 +1,6 @@
 import type { Color, Elements, RenderElement, RenderSurface } from 'claude-code'
 import type { ReplyViewCopyMark, ReplyViewFold } from '../types'
+import { offer, type RowPresses } from './press'
 import { drawBlock } from './block'
 import { isCutDrawing } from './drawing'
 import { ALERT_WORDS, runsWidth, wrappedRuns, type AlertKind, type HeadingStyle } from './blocks'
@@ -41,13 +42,14 @@ import { drawRequirements } from './requirement'
 import { paletteColor, type PaletteRole, type PaletteSetting } from './palette'
 import { drawQuadrant } from './quadrant'
 import {
-  holdsLinkDefinition,
   prosePartsOf,
   type DrawnLine,
   type ProsePart,
+  type ProsePlace,
   type QuoteLine,
 } from './prose'
 import { drawRadar } from './radar'
+import { definitionsOf, resolvedReferences } from './references'
 import { DIAGRAM_CYCLES, ROLE_LOOKS, type ReplyRole, type RoleLook } from './roles'
 import { drawSankey } from './sankey'
 import { drawSequence } from './sequence'
@@ -112,7 +114,7 @@ const HEAD_SEPARATOR = ' · '
 export const COPY_WORD = 'copy'
 const NOT_DRAWN_WORD = 'not drawn'
 export const REPLY_COPY_LABEL = `${COPY_WORD} reply`
-const RULE = '─'
+const RULE = '\u2500'
 const LANGUAGE_TAG = /^[\w+#.-]{1,32}$/
 const TAG_COLUMNS_AT_MOST = 24
 const RULE_COLUMNS_AT_LEAST = 2
@@ -132,9 +134,9 @@ const BOX_SURFACE: RenderSurface = 'terminal'
 const MARGIN_SURFACE: RenderSurface = 'terminal'
 const ROW_SURFACE: RenderSurface = 'terminal'
 const MOCHA = 'catppuccin-mocha'
-const BOX_SIDES = '│  │'.length
-const QUOTE_BAR = '▌ '
-const HEADING_RULE = '━'
+const BOX_SIDES = '\u2502  \u2502'.length
+const QUOTE_BAR = '\u258c '
+const HEADING_RULE = '\u2501'
 const RULED_LEVELS = 2
 const MINOR_LEVEL = 3
 const MARKER_ROLES: Readonly<Record<DrawnLine['mark'], ReplyRole | undefined>> = {
@@ -157,8 +159,6 @@ export type DiagramDrawing = InkedDrawing & { name: string; plain: string; shape
 export type DiagramOutcome = DiagramDrawing | Refusal
 
 export type BlockCopy = { text: string; what: string }
-
-export type MarkedCopy = BlockCopy & { mark: string }
 
 export type ReplyMarks = { done: string; blocked: string; folded: string; opened: string }
 
@@ -184,11 +184,7 @@ export type ReplyElements = Pick<
   'Box' | 'Text' | 'Button' | 'Markdown' | 'Code' | 'Link'
 >
 
-export type ReplyActions = {
-  copy: (copy: MarkedCopy, surface: RenderSurface) => void
-  fold: (next: ReplyViewFold, block?: string) => void
-  long?: (isLong: boolean) => void
-}
+export type ReplyActions = RowPresses<ButtonAction> & { long?: (isLong: boolean) => void }
 
 export type ReplyLayout = {
   columns: number
@@ -207,6 +203,17 @@ export type ReplyLayout = {
   marks?: ReplyMarks
   copyMark?: ReplyViewCopyMark | null
   isWhole?: boolean
+  linksAhead?: boolean
+  kept?: KeptReply | undefined
+}
+
+export type KeptReply = {
+  look: string
+  made: number
+  items: Map<string, ProseItem>
+  pieces: Map<string, { piece: Piece; nodesLeft: number }>
+  used: Set<string>
+  tree: { key: string; element: RenderElement | null; isLong: boolean } | null
 }
 
 type ReplyEdge = 'none' | 'bullet' | 'frame'
@@ -252,11 +259,60 @@ type Context = {
   highlight: boolean
   palette: PaletteSetting
   drawsProse: boolean
+  places: ReadonlyMap<Block, ProsePlace>
   codeFolds: ReadonlyMap<string, ReplyViewFold>
   codeBudget: { nodesLeft: number }
   actions: ReplyActions
   marks: ReplyMarks
   copyMark: ReplyViewCopyMark | null
+  kept: KeptReply | undefined
+}
+
+export function newKeptReply(): KeptReply {
+  return {
+    look: '',
+    made: 0,
+    items: new Map(),
+    pieces: new Map(),
+    used: new Set(),
+    tree: null,
+  }
+}
+
+function dropUnused({ items, pieces, used }: KeptReply): void {
+  for (const map of [items, pieces]) {
+    for (const key of map.keys()) if (!used.has(key)) map.delete(key)
+  }
+}
+
+function keepLook(kept: KeptReply, look: string): void {
+  if (kept.look === look) return
+  kept.look = look
+  kept.items.clear()
+  kept.pieces.clear()
+  kept.tree = null
+}
+
+function lookKey(layout: ReplyLayout): string {
+  const opened = [...(layout.codeFolds ?? [])].filter(([, fold]) => fold !== 'folded')
+  return JSON.stringify({ ...layout, codeFolds: opened, kept: null })
+}
+
+function once<Made>(make: () => Made): () => Made {
+  let made: { value: Made } | null = null
+  return () => {
+    made ??= { value: make() }
+    return made.value
+  }
+}
+
+function onceEach<Made>(make: (size: number) => Made): (size: number) => Made {
+  const made = new Map<number, { value: Made }>()
+  return (size) => {
+    const known = made.get(size) ?? { value: make(size) }
+    made.set(size, known)
+    return known.value
+  }
 }
 
 function rowsOf(line: string, width: number): number {
@@ -535,7 +591,7 @@ function headingItem(
   const textLines = lines.map((line, index) => {
     const spans = proseSpans(context, line, look)
     const children = isBoxed
-      ? [edge('│ '), ...spans, edge(`${' '.repeat(widest - runsWidth(line))} │`)]
+      ? [edge('\u2502 '), ...spans, edge(`${' '.repeat(widest - runsWidth(line))} \u2502`)]
       : spans
     return lineBox(context, children, `${key}-line-${String(index)}`)
   })
@@ -544,8 +600,8 @@ function headingItem(
     return framedItem(
       context,
       {
-        top: lineBox(context, [edge(`╭${rule}╮`)], `${key}-top`),
-        bottom: lineBox(context, [edge(`╰${rule}╯`)], `${key}-bottom`),
+        top: lineBox(context, [edge(`\u256d${rule}\u256e`)], `${key}-top`),
+        bottom: lineBox(context, [edge(`\u2570${rule}\u256f`)], `${key}-bottom`),
       },
       textLines,
       key,
@@ -636,20 +692,20 @@ function alertItem(
   const inner = context.width - BOX_SIDES
   const edge = (text: string) => Text({ color, children: text })
   const body = part.lines.flatMap((runs) => wrappedRuns(runs, inner))
-  const top = `╭${RULE} ${word} ${RULE.repeat(Math.max(inner - displayWidth(word) - 1, 0))}╮`
+  const top = `\u256d${RULE} ${word} ${RULE.repeat(Math.max(inner - displayWidth(word) - 1, 0))}\u256e`
   return framedItem(
     context,
     {
       top: lineBox(context, [edge(top)], `${key}-top`),
-      bottom: lineBox(context, [edge(`╰${RULE.repeat(inner + 2)}╯`)], `${key}-bottom`),
+      bottom: lineBox(context, [edge(`\u2570${RULE.repeat(inner + 2)}\u256f`)], `${key}-bottom`),
     },
     body.map((runs, index) =>
       lineBox(
         context,
         [
-          edge('│ '),
+          edge('\u2502 '),
           ...proseSpans(context, runs, {}),
-          edge(`${' '.repeat(Math.max(inner - runsWidth(runs), 0))} │`),
+          edge(`${' '.repeat(Math.max(inner - runsWidth(runs), 0))} \u2502`),
         ],
         `${key}-line-${String(index)}`,
       ),
@@ -700,8 +756,12 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
     if (line.trim() !== '') return rowsOf(line, context.width)
     return (lines[index - 1] ?? '').trim() === '' ? 0 : 1
   })
-  const draw = (shown: readonly string[]) =>
-    context.elements.Markdown({ ...(key === undefined ? {} : { key }), text: shown.join('\n') })
+  const draw = (shown: readonly string[], shownKey = key) =>
+    context.elements.Markdown({
+      ...(shownKey === undefined ? {} : { key: shownKey }),
+      text: shown.join('\n'),
+    })
+  const restKey = key === undefined ? undefined : `${key}-rest`
   return {
     rows: sum(rows),
     whole: () => draw(lines),
@@ -725,7 +785,7 @@ function markdownItem(context: Context, lines: readonly string[], key?: string):
         break
       }
       if (shown.length === 0) return null
-      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest)) }
+      return { element: draw(shown), rest: () => (rest.length === 0 ? null : draw(rest, restKey)) }
     },
   }
 }
@@ -764,16 +824,37 @@ function spacedItem(context: Context, item: ProseItem): ProseItem {
   }
 }
 
-function proseItems(context: Context, parts: readonly ProsePart[]): ProseItem[] {
+function keptItem(context: Context, key: string, make: () => ProseItem): ProseItem {
+  const { kept } = context
+  if (kept === undefined) return make()
+  kept.used.add(key)
+  const known = kept.items.get(key)
+  if (known !== undefined) return known
+  const item = make()
+  const reused = { rows: item.rows, whole: once(item.whole), cut: onceEach(item.cut) }
+  kept.made += 1
+  kept.items.set(key, reused)
+  return reused
+}
+
+const PARTS_OF_A_LINE_AT_MOST = 2
+
+function proseItems(context: Context, parts: readonly ProsePart[], start = 0): ProseItem[] {
   const items: ProseItem[] = []
+  const first = start * PARTS_OF_A_LINE_AT_MOST
   let isSpaced = false
   for (const [index, part] of parts.entries()) {
     if (part.kind === 'blank') {
       isSpaced = items.length > 0
       continue
     }
-    const item = proseItem(context, part, `prose-${String(index)}`)
-    items.push(isSpaced ? spacedItem(context, item) : item)
+    const space = isSpaced
+    items.push(
+      keptItem(context, `${String(first + index)} ${String(space)} ${JSON.stringify(part)}`, () => {
+        const item = proseItem(context, part, `prose-${String(first + index)}`)
+        return space ? spacedItem(context, item) : item
+      }),
+    )
     isSpaced = false
   }
   return items
@@ -833,7 +914,9 @@ function prosePiece(context: Context, prose: Prose): Piece {
       },
     }
   }
-  return itemsPiece(context, proseItems(context, prosePartsOf(prose.lines, context.doneGlyph)))
+  const place = context.places.get(prose)
+  const parts = prosePartsOf(prose.lines, context.doneGlyph, place)
+  return itemsPiece(context, proseItems(context, parts, place?.start))
 }
 
 type Buttons = { element: RenderElement; columns: number; shown: number }
@@ -842,7 +925,7 @@ type CopyAction = { key: string; label: string; text: string; what: string }
 
 type FoldAction = { key: string; label: string; next: ReplyViewFold; block?: string }
 
-type ButtonAction = CopyAction | FoldAction
+export type ButtonAction = CopyAction | FoldAction
 
 type CopyState = 'rest' | 'copied' | 'failed'
 
@@ -873,12 +956,7 @@ function copyButton(
   state: CopyState,
 ): RenderElement {
   const { Button, Text } = context.elements
-  const onPress = (press: { surface: RenderSurface }) => {
-    context.actions.copy(
-      { text: action.text, what: action.what, mark: copyMarkKey(action.label, action.text) },
-      press.surface,
-    )
-  }
+  const onPress = context.actions.press
   if (state === 'rest') return Button({ key: action.key, label, dimColor: true, onPress })
   return Button({
     key: action.key,
@@ -895,6 +973,7 @@ function buttonRoom(context: Context): number {
 type FittedButton = { element: RenderElement; rest: number; shown: number; widest: number }
 
 function fittedButton(context: Context, action: ButtonAction): FittedButton {
+  offer(context.actions, action.key, action)
   const room = buttonRoom(context)
   const columnsOf = (label: string) => displayWidth(fitted(label, room)) + BUTTON_CHROME_COLUMNS
   if ('next' in action) {
@@ -908,9 +987,7 @@ function fittedButton(context: Context, action: ButtonAction): FittedButton {
         key: action.key,
         label,
         dimColor: true,
-        onPress: () => {
-          context.actions.fold(action.next, action.block)
-        },
+        onPress: context.actions.press,
       }),
     }
   }
@@ -975,7 +1052,7 @@ export function replyCopy(text: string): BlockCopy {
   return { text, what: 'the reply as markdown' }
 }
 
-function drawsAsDiagram(drawsDiagrams: boolean, fence: Fence): boolean {
+export function drawsAsDiagram(drawsDiagrams: boolean, fence: Fence): boolean {
   return drawsDiagrams && fence.isClosed && fence.tag === MERMAID_TAG
 }
 
@@ -1067,21 +1144,28 @@ function cellLine(
   })
 }
 
-function tableLine(context: Context, spans: readonly Span[], key: string, isHeader: boolean) {
-  const { Box, Text } = context.elements
+function tableText(context: Context, spans: readonly Span[], role: CellRole) {
+  const { Text } = context.elements
   const children = spans.map((span) => {
     if (span.kind === 'rule') return Text({ color: paint(context, 'rules'), children: span.text })
     if (span.kind === 'space') return span.text
-    return cellSpan(context, span.text, span.mark, isHeader ? 'header' : 'value')
+    return cellSpan(context, span.text, span.mark, role)
   })
-  return Box({ key, flexShrink: 1, children: Text({ wrap: 'truncate-end', children }) })
+  return Text({ wrap: 'truncate-end', children })
 }
 
-function tableRule(context: Context, text: string, key: string) {
-  const { Box, Text } = context.elements
-  return Box({
+function tableRule(context: Context, text: string) {
+  const color = paint(context, 'rules')
+  return context.elements.Text({ color, wrap: 'truncate-end', children: text })
+}
+
+function tableRow(context: Context, lines: readonly Span[][], key: string) {
+  const [only, ...more] = lines
+  if (only !== undefined && more.length === 0) return tableText(context, only, 'value')
+  return context.elements.Box({
     key,
-    children: Text({ color: paint(context, 'rules'), wrap: 'truncate-end', children: text }),
+    flexDirection: 'column',
+    children: lines.map((spans) => tableText(context, spans, 'value')),
   })
 }
 
@@ -1117,30 +1201,24 @@ function columnsPiece(
   const columns = headEnd(context, head, actions, width)
   const heading = [
     title.element,
-    ...(top === null ? [] : [tableRule(context, top, 'top')]),
+    ...(top === null ? [] : [tableRule(context, top)]),
     ...headerSpans.map((spans, index) =>
-      tableLine(context, spans, index === 0 ? 'header' : `header-${String(index)}`, true),
+      Box({
+        key: index === 0 ? 'header' : `header-${String(index)}`,
+        flexShrink: 1,
+        children: tableText(context, spans, 'header'),
+      }),
     ),
     ...(frame.hasSides && rowSpans.length === 0
       ? []
-      : [tableRule(context, ruleLine(widths, frame.header), 'header-rule')]),
+      : [tableRule(context, ruleLine(widths, frame.header))]),
   ]
-  const closing = bottom === null ? [] : [tableRule(context, bottom, 'bottom')]
-  const drawnRows = rowSpans.map((lines, index) =>
-    Box({
-      key: `row-${String(index)}`,
-      flexDirection: 'column',
-      children: lines.map((spans, lineIndex) =>
-        tableLine(context, spans, `line-${String(lineIndex)}`, false),
-      ),
-    }),
-  )
+  const closing = bottom === null ? [] : [tableRule(context, bottom)]
+  const drawnRows = rowSpans.map((lines, index) => tableRow(context, lines, `row-${String(index)}`))
   const rowRule = ruleLine(widths, frame.row)
   const ruled = (shown: readonly RenderElement[]) =>
     shown.flatMap((row, index) =>
-      index > 0 && linesBetweenRows > 0
-        ? [tableRule(context, rowRule, `rule-${String(index)}`), row]
-        : [row],
+      index > 0 && linesBetweenRows > 0 ? [tableRule(context, rowRule), row] : [row],
     )
   const rowsBox = (shown: readonly RenderElement[]) =>
     Box({ key: 'rows', flexDirection: 'column', children: ruled(shown) })
@@ -1169,8 +1247,7 @@ function columnsPiece(
         rows: used,
         rest: () => {
           if (count >= drawnRows.length) return null
-          const rule =
-            linesBetweenRows > 0 ? [tableRule(context, rowRule, `rule-${String(count)}`)] : []
+          const rule = linesBetweenRows > 0 ? [tableRule(context, rowRule)] : []
           const rows = Box({
             key: 'rows-rest',
             flexDirection: 'column',
@@ -1306,8 +1383,16 @@ function columnsFor(context: Context, look: TableLook, frame: TableFrame): numbe
   return columnWidths(look, roomInside(context.width, frame))
 }
 
+function withLinks(context: Context, table: Table): Table {
+  const place = context.places.get(table)
+  if (place === undefined) return table
+  const linksOf = (cells: readonly string[]) =>
+    cells.flatMap((cell) => resolvedReferences([cell], place.start, place.definitions))
+  return { ...table, header: linksOf(table.header), rows: table.rows.map(linksOf) }
+}
+
 function tablePiece(context: Context, table: Table, key: string): Piece {
-  const look = tableLook(table)
+  const look = tableLook(withLinks(context, table))
   const frame = frameOf(context)
   const widths = columnsFor(context, look, frame)
   return widths === null
@@ -2004,12 +2089,45 @@ function blockPiece(context: Context, block: Block, key: string): Piece {
   }
 }
 
-function pieceOf(context: Context, block: Block, index: number): Piece {
+function reusedPiece(piece: Piece): Piece {
+  const { beside } = piece
+  return {
+    ...piece,
+    ...(beside === undefined
+      ? {}
+      : {
+          beside: {
+            columns: beside.columns,
+            at: onceEach((width) => reusedPiece(beside.at(width))),
+          },
+        }),
+    whole: once(piece.whole),
+    cut: onceEach(piece.cut),
+  }
+}
+
+function drawnPiece(context: Context, block: Table | Fence, index: number): Piece {
   const piece = blockPiece(context, block, `block-${String(index)}`)
-  if (block.kind === 'prose') return piece
   const kind: KindWord =
     block.kind === 'table' ? { word: 'table', role: 'tableKind' } : fenceKind(context, block)
   return { ...piece, kinds: [kind] }
+}
+
+function pieceOf(context: Context, block: Block, index: number): Piece {
+  const { kept, codeBudget } = context
+  if (block.kind === 'prose') return blockPiece(context, block, `block-${String(index)}`)
+  if (kept === undefined) return drawnPiece(context, block, index)
+  const key = `${String(index)} ${String(codeBudget.nodesLeft)} ${JSON.stringify(block)}`
+  kept.used.add(key)
+  const known = kept.pieces.get(key)
+  if (known !== undefined) {
+    codeBudget.nodesLeft = known.nodesLeft
+    return known.piece
+  }
+  const piece = reusedPiece(drawnPiece(context, block, index))
+  kept.made += 1
+  kept.pieces.set(key, { piece, nodesLeft: codeBudget.nodesLeft })
+  return piece
 }
 
 export function blockCopyOf(block: Block, layout: CopyLayout): KindCopy | null {
@@ -2032,8 +2150,18 @@ function isProse(block: Block): boolean {
   return block.kind === 'prose'
 }
 
-function isDefiningProse(block: Block): boolean {
-  return block.kind === 'prose' && holdsLinkDefinition(block.lines)
+function placesOf(blocks: readonly Block[], linksAhead: boolean): ReadonlyMap<Block, ProsePlace> {
+  const definitions = definitionsOf(
+    blocks.flatMap((block) => (block.kind === 'prose' ? block.lines : [])),
+    linksAhead,
+  )
+  const places = new Map<Block, ProsePlace>()
+  let start = 0
+  for (const block of blocks) {
+    places.set(block, { definitions, start })
+    if (block.kind === 'prose') start += block.lines.length
+  }
+  return places
 }
 
 const EDGE_COLUMNS: Readonly<Record<ReplyEdge, number>> = {
@@ -2310,7 +2438,7 @@ function withEdge(elements: ReplyElements, layout: ReplyLayout, body: RenderElem
       Box({
         width: BULLET_COLUMNS,
         flexShrink: 0,
-        children: layout.isFirstOfReply ? Text({ children: '●' }) : null,
+        children: layout.isFirstOfReply ? Text({ children: '\u25cf' }) : null,
       }),
       Box({ flexDirection: 'column', flexGrow: 1, flexShrink: 1, children: body }),
     ],
@@ -2343,6 +2471,38 @@ export function replyTree(
   fold: ReplyViewFold,
   actions: ReplyActions,
 ): RenderElement | null {
+  const { kept } = layout
+  if (kept === undefined) return drawnTree(elements, text, blocks, layout, fold, actions)
+  if (actions.wanted !== undefined) {
+    return drawnTree(elements, text, blocks, { ...layout, kept: undefined }, fold, actions)
+  }
+  keepLook(kept, lookKey(layout))
+  const key = `${fold} ${text}`
+  if (kept.tree?.key !== key) {
+    let isLong = false
+    const late: ReplyActions = {
+      press: actions.press,
+      long: (next) => {
+        isLong = next
+      },
+    }
+    kept.used.clear()
+    const element = drawnTree(elements, text, blocks, layout, fold, late)
+    dropUnused(kept)
+    kept.tree = { key, element, isLong }
+  }
+  actions.long?.(kept.tree.isLong)
+  return kept.tree.element
+}
+
+function drawnTree(
+  elements: ReplyElements,
+  text: string,
+  blocks: readonly Block[],
+  layout: ReplyLayout,
+  fold: ReplyViewFold,
+  actions: ReplyActions,
+): RenderElement | null {
   const width = replyWidth(layout.columns, layout.hasBullet, layout.replyStyle)
   const context: Context = {
     elements,
@@ -2357,12 +2517,16 @@ export function replyTree(
     palette: layout.palette,
     codeFolds: layout.codeFolds ?? new Map(),
     codeBudget: { nodesLeft: CODE_NODES_AT_MOST },
-    drawsProse: layout.surface === PROSE_SURFACE && !blocks.some(isDefiningProse),
+    drawsProse: layout.surface === PROSE_SURFACE,
+    places: placesOf(blocks, layout.linksAhead === true),
     actions,
     marks: layout.marks ?? PLAIN_MARKS,
     copyMark: layout.copyMark ?? null,
+    kept: layout.kept,
   }
-  const blockPieces = blocks.map((block, index) => pieceOf(context, block, index))
+  const blockPieces = blocks
+    .map((block, index) => pieceOf(context, block, index))
+    .filter((piece) => piece.rows > 0)
   const pieces = sharesRows(layout) ? rowsOfPieces(context, blockPieces) : blockPieces
   const total = sum(pieces.map((piece) => piece.rows)) + Math.max(pieces.length - 1, 0)
   const preview = total > FOLD_AFTER_ROWS && layout.isWhole !== true ? foldedPreview(pieces) : null
@@ -2370,7 +2534,7 @@ export function replyTree(
   const isLong = preview !== null && previewRows < total
   actions.long?.(isLong)
   const isEngineReply = layout.surface !== PROSE_SURFACE && blocks.every(isProse)
-  if (blocks.length === 0 || (!isLong && isEngineReply)) return null
+  if (pieces.length === 0 || (!isLong && isEngineReply)) return null
   const { Box } = elements
   const shown = isLong
     ? preview.shown

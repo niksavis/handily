@@ -30,7 +30,7 @@ const PLACEHOLDER_WIDE = 'Your answer'
 const PLACEHOLDER_NARROW = 'Answer'
 const NOT_SENT = 'not sent:'
 const SEE_BELOW = 'see below'
-const RECOMMENDED_MARK = '★'
+const RECOMMENDED_MARK = '\u2605'
 const RECOMMENDED_WORD = 'recommended'
 const APPROVES_LEAD = 'approves: '
 const RECOMMENDED_LEAD = 'recommended: '
@@ -46,8 +46,8 @@ const TAB_SHOWN = '  '
 const PROMPT_ROWS_AT_MOST = 12
 const PROMPT_INDENT = 2
 const SINCE_FROM = 41
-const CLOSED_MARK = '▸'
-const OPENED_MARK = '▾'
+const CLOSED_MARK = '\u25b8'
+const OPENED_MARK = '\u25be'
 const CLOSE_WITH_PROMPT = 'close with this prompt'
 const CLOSE_AS_DONE = 'close as done'
 const KEEP_OPEN = 'keep open'
@@ -1165,7 +1165,7 @@ function promptRows(elements: PaneElements, text: string): RenderElement[] {
   const isCut = rows.length > PROMPT_ROWS_AT_MOST
   const lastShown = shown.length - 1
   const cutRow = (row: string, index: number) =>
-    isCut && index === lastShown ? fitted(`${row}…`, room) : row
+    isCut && index === lastShown ? fitted(`${row}\u2026`, room) : row
   return shown.map((row, index) =>
     elements.Text({ children: `${' '.repeat(PROMPT_INDENT)}${cutRow(row, index)}` }),
   )
@@ -1540,6 +1540,7 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
       task.result?.isSent === true && task.isWithdrawn !== true && !isFresh(task) && !isHeld(task),
   )
   const isAllOpenShown = open.every((task) => shown.includes(task))
+  const isUnfolded = view.layout.expanded.has(FOR_YOU_GROUP)
   const isSentShown = view.layout.expanded.has(ANSWERED_GROUP)
   const hotkeys = recommendedHotkeys(shown, view)
   const isFoldDue = hasFoldDue(asked, shown, view.holds, atMost)
@@ -1551,12 +1552,12 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
     ...shown.map(draw),
     isFoldDue && frozen?.hasFold !== false
       ? Button({
-          key: 'for-more',
+          key: isUnfolded ? 'for-fewer' : 'for-more',
           label: isAllOpenShown
             ? `first ${String(atMost)} for you`
             : `+${String(open.filter((task) => !shown.includes(task)).length)} more for you`,
           onPress: () => {
-            view.layout.toggle(FOR_YOU_GROUP)
+            view.layout.toggle(FOR_YOU_GROUP, isUnfolded ? 'for-more' : 'for-fewer')
           },
         })
       : noFold,
@@ -1584,6 +1585,6 @@ export function drawForYou(elements: PaneElements, drawn: ForYouView): RenderEle
     isSentShown && sent.length > 0
       ? Button({ key: 'for-clear', label: 'clear done', onPress: view.press.clear })
       : null,
-    Text({ dimColor: true, children: '─'.repeat(elements.bodyColumns) }),
+    Text({ dimColor: true, children: '\u2500'.repeat(elements.bodyColumns) }),
   ].filter((element) => element !== null)
 }

@@ -15,6 +15,7 @@ import {
 } from 'claude-code/testing'
 import { UNFOCUSED_KEYS } from './hooks/keys'
 import { displayWidth } from './hooks/width'
+import type { BoardFindings } from './types'
 import { agentInfo } from './fixtures/agent-info'
 import { EMPTY_CHECKS } from './hooks/checks'
 import { detailsText } from './hooks/details'
@@ -1106,8 +1107,8 @@ describe(SESSION_LINE_CRITERION, () => {
     async ($, on) => {
       world(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await start($)
@@ -1120,6 +1121,50 @@ describe(SESSION_LINE_CRITERION, () => {
       expect(redraws).toBe(2)
       await measure($, { percent: 63 })
       expect(redraws).toBe(3)
+    },
+  )
+
+  test(
+    'a finding that Claude records while a redraw is written stays on the board, and the redraw counts too',
+    withWorkitems,
+    async ($, on) => {
+      const seen = world(on)
+      const kept: BoardFindings[] = []
+      const first = { isHeld: false }
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      on('state.set', { plugin: PLUGIN, key: 'findings' }, async (_$, e, next) => {
+        if (!first.isHeld) {
+          first.isHeld = true
+          await gate
+        }
+        const written = await next(e)
+        if (written.value?.isSet === true) kept.push(e.value)
+        return written
+      })
+      await start($)
+      const measured = measure($, { percent: 62, usd: 4.18 })
+      for (let round = 0; !first.isHeld && round < 100; round += 1) await seen.clock.settle()
+      expect(first.isHeld).toBe(true)
+      await $.tool.call({
+        tool: 'mcp__handily-board__finding_add',
+        text: 'The date parser drops the time zone',
+      })
+      release()
+      await measured
+      await seen.clock.settle()
+      expect(kept.at(-1)).toMatchObject({
+        findings: [{ id: 1, text: 'The date parser drops the time zone' }],
+        nextId: 2,
+        draws: 1,
+      })
+      await $.tool.call({
+        tool: 'mcp__handily-board__finding_add',
+        text: 'The list keeps a closed row',
+      })
+      expect(kept.at(-1)).toMatchObject({ nextId: 3, draws: 1 })
     },
   )
 })
@@ -1565,8 +1610,8 @@ describe(DETAILS_CRITERION, () => {
     async ($, on) => {
       const seen = world(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await start($)
@@ -3087,8 +3132,8 @@ describe('the tokens of an agent step redraw the board only when they change, an
       const seen = world(on)
       const steps = stepWorld(on)
       let redraws = 0
-      on('ui.invalidate', (_$, e, next) => {
-        if (e.event === 'ui.render') redraws += 1
+      on('state.set', { plugin: PLUGIN, key: 'findings' }, (_$, e, next) => {
+        redraws += 1
         return next(e)
       })
       await stepAgentWorks($, seen, 1)

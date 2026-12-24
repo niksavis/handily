@@ -39,6 +39,8 @@ declare module 'claude-code' {
       calls: StateFamily<SimpleViewCall>
       folds: StateFamily<SimpleViewFold>
       viewing: SimpleViewViewing
+      shown: StateFamily<boolean>
+      presses: StateFamily<number>
       ready: { root: string }
       glyphs: SimpleViewGlyphs
     }

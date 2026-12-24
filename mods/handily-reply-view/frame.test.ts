@@ -176,7 +176,7 @@ function treeOf(text: string, layout: Partial<ReplyLayout>): string {
         ...layout,
       },
       'folded',
-      { copy: () => undefined, fold: () => undefined },
+      { press: () => Promise.resolve() },
     ),
   )
 }

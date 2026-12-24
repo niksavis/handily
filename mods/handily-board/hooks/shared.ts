@@ -1,4 +1,4 @@
-import type { FsEntry } from 'claude-code'
+import type { FsEntry, FsStat } from 'claude-code'
 import type { BoardList, BoardResultVerb, BoardTask, BoardTaskKind } from '../types'
 import { stateEnvOf, stateFolder, type StateEnvHost, type StateRule } from './decisions'
 import { type FailureKind, FAILURES_KEPT } from './failures'
@@ -11,6 +11,8 @@ import { isForPerson, recommendedOption } from './tasks'
 export const SHARE_EVERY_MS = 60_000
 export const SHARED_FOR_MS = 3 * SHARE_EVERY_MS
 export const SHARED_READ_EVERY_MS = 5_000
+const LISTED_FOR_MS = SHARE_EVERY_MS - SHARED_READ_EVERY_MS
+const FOLDER_SETTLED_MS = 2_000
 export const SHARED_RULE: StateRule = {
   variable: 'HANDILY_BOARDS_DIR',
   folder: 'handily/boards',
@@ -123,17 +125,29 @@ export type ShareHost = StateEnvHost<SharedVariable> & {
   now: () => Promise<number>
   session: () => Promise<{ id: string; name: string }>
   write: (path: string, text: string) => Promise<void>
+  rename: (from: string, to: string) => Promise<void>
   isPrivate: (path: string) => Promise<boolean>
   debug: (line: string) => void
 }
 
 export type SharedReadHost = StateEnvHost<SharedVariable> & {
   list: (path: string) => Promise<readonly FsEntry[]>
+  stat: (path: string) => Promise<Pick<FsStat, 'kind' | 'mtimeMs'>>
   read: (path: string) => Promise<string>
   debug: (line: string) => void
 }
 
+export type SharedListing = {
+  folder: string
+  changedAt: number
+  at: number
+  fresh: readonly FsEntry[]
+}
+
+export type ListingKeep = { last: SharedListing | undefined }
+
 export type ShareKeep = {
+  id: string | undefined
   title: string | undefined
   usageOf: (nowMs: number) => Record<string, unknown> | null
   fills: readonly SharedFill[]
@@ -145,6 +159,7 @@ export type ShareKeep = {
 
 export function shareKeep(): ShareKeep {
   return {
+    id: undefined,
     title: undefined,
     usageOf: () => null,
     fills: [],
@@ -253,6 +268,17 @@ export function boardLiveness(
   return now - updatedAt <= LIVE_FOR_MS && updatedAt - now <= LIVE_AHEAD_MS ? 'live' : 'stale'
 }
 
+async function replaceFile(host: ShareHost, path: string, text: string): Promise<void> {
+  const next = path.replace(/\.json$/u, '.tmp')
+  try {
+    await host.write(next, text)
+    await host.rename(next, path)
+  } catch (error) {
+    host.debug(`handily-board: the board file was not replaced in one step: ${String(error)}`)
+    await host.write(path, text)
+  }
+}
+
 async function writeShared(
   host: ShareHost,
   keep: ShareKeep,
@@ -286,13 +312,16 @@ async function writeShared(
   const hasApproval = tasks.some(({ approval }) => approval !== null)
   const isPrivate = async () => hasApproval && (await host.isPrivate(path))
   const writeWhole = () => host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks })))
-  if (await isPrivate()) {
+  const isWoken = keep.id !== id || now - keep.at >= SHARED_FOR_MS
+  if (!isWoken && (await isPrivate())) {
     await writeWhole()
   } else {
     const bare = tasks.map((task) => ({ ...task, approval: null }))
-    await host.write(path, JSON.stringify(boardFileOf({ ...facts, tasks: bare })))
+    const bareText = JSON.stringify(boardFileOf({ ...facts, tasks: bare }))
+    await (isWoken ? replaceFile(host, path, bareText) : host.write(path, bareText))
     if (await isPrivate()) await writeWhole()
   }
+  keep.id = id
   keep.text = text
   keep.at = now
   keep.hasOpen = hasOpen
@@ -426,29 +455,61 @@ function named(boards: readonly SharedBoard[]): SharedBoard[] {
   )
 }
 
+async function folderChangedAt(host: SharedReadHost, folder: string): Promise<number | undefined> {
+  try {
+    const { kind, mtimeMs } = await host.stat(folder)
+    return kind === 'dir' ? mtimeMs : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function freshFiles(
+  host: SharedReadHost,
+  folder: string,
+  now: number,
+  keep: ListingKeep,
+): Promise<readonly FsEntry[]> {
+  const { last } = keep
+  const changedAt = await folderChangedAt(host, folder)
+  if (
+    last?.folder === folder &&
+    last.changedAt === changedAt &&
+    Math.abs(now - last.at) < LISTED_FOR_MS
+  ) {
+    return last.fresh
+  }
+  const live = (await host.list(folder))
+    .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
+    .filter((entry) => now - entry.mtimeMs <= SHARED_FOR_MS)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+  const fresh = live.filter((entry) => entry.size <= BYTES_AT_MOST)
+  const isSettled = changedAt !== undefined && now - changedAt >= FOLDER_SETTLED_MS
+  const isWhole = fresh.length === live.length && fresh.length <= FILES_AT_MOST
+  keep.last = isSettled && isWhole ? { folder, changedAt, at: now, fresh } : undefined
+  return fresh
+}
+
 export async function readShared(
   host: SharedReadHost,
   ownId: string,
   now: number,
+  keep: ListingKeep = { last: undefined },
 ): Promise<SharedRead> {
   const rule = stateFolder(await stateEnvOf(host, 'HANDILY_BOARDS_DIR'), SHARED_RULE)
   if ('refusal' in rule) return NO_SHARED
-  let entries: readonly FsEntry[]
+  let fresh: readonly FsEntry[]
   try {
-    entries = await host.list(rule.folder)
+    fresh = await freshFiles(host, rule.folder, now, keep)
   } catch (error) {
     if (!isGoneError(error)) {
       host.debug(`handily-board: the shared tasks were not listed: ${String(error)}`)
     }
     return NO_SHARED
   }
-  const fresh = entries
-    .filter((entry) => entry.kind === 'file' && FILE_NAME.test(entry.name))
-    .filter((entry) => entry.name !== `${ownId}.json` && entry.size <= BYTES_AT_MOST)
-    .filter((entry) => now - entry.mtimeMs <= SHARED_FOR_MS)
-    .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+  const others = fresh.filter((entry) => entry.name !== `${ownId}.json`)
   const boards: SharedBoard[] = []
-  for (const entry of fresh.slice(0, FILES_AT_MOST)) {
+  for (const entry of others.slice(0, FILES_AT_MOST)) {
     try {
       const id = entry.name.replace(/\.json$/u, '')
       const board = parseShared(id, await host.read(`${rule.folder}/${entry.name}`), now)
@@ -468,7 +529,7 @@ export async function readShared(
   }
   return {
     boards: named(boards).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    isCapped: fresh.length > FILES_AT_MOST,
+    isCapped: others.length > FILES_AT_MOST,
   }
 }
 

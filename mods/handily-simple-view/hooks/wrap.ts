@@ -7,7 +7,7 @@ export type StyledLine = readonly Span[]
 
 type Cell = { grapheme: string; cells: number; span: Span }
 
-export const WRAP_MARK = '↳ '
+export const WRAP_MARK = '\u21b3 '
 const WRAP_MARK_CELLS = 2
 const LEAST_WRAP_COLUMNS = 8
 const MARK_SPAN: Span = { text: WRAP_MARK, isDim: true }

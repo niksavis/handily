@@ -74,7 +74,7 @@ const PLAIN_MARKS: HistoryMarks = {
 
 function testsCell(row: HistoryRow, marks: HistoryMarks, isShort = false): string {
   const { tests } = row
-  if (tests === null) return 'tests —'
+  if (tests === null) return 'tests \u2014'
   if (tests.total === undefined) return 'no tests'
   const failed = tests.failed ?? 0
   if (failed > 0) return `${marks.blocked} ${String(failed)} failed`
@@ -134,8 +134,8 @@ function spentText(row: HistoryRow, isNarrow: boolean, marks: HistoryMarks): str
   const sum = tokenSum(row)
   return [
     row.took_ms === null ? 'not timed' : took(row.took_ms).replace(/^took /u, ''),
-    row.cost === null ? 'cost —' : dollars(row.cost.usd),
-    ...(isNarrow ? [] : [sum === undefined ? 'tok —' : `${tokenCount(sum)} tok`]),
+    row.cost === null ? 'cost \u2014' : dollars(row.cost.usd),
+    ...(isNarrow ? [] : [sum === undefined ? 'tok \u2014' : `${tokenCount(sum)} tok`]),
     testsCell(row, marks),
   ].join(' · ')
 }
@@ -180,7 +180,7 @@ function detailTexts(row: HistoryRow, width: number, marks: HistoryMarks): strin
   if (row.started_at === null) {
     facts.push(
       line(`${owner} · by ${byName(row.task.by)}`),
-      line('not timed · cost — · tok — · tests —'),
+      line('not timed · cost \u2014 · tok \u2014 · tests \u2014'),
     )
     if (row.took_ms === null && row.cost === null && tokens === null && row.tests === null) {
       facts.push(line('all four: never in progress'))
@@ -192,7 +192,7 @@ function detailTexts(row: HistoryRow, width: number, marks: HistoryMarks): strin
     line(owner),
     line(`by ${byName(row.task.by)} · started ${localTime(row.started_at)}${calls}`),
     line(
-      `${took(row.took_ms)} · ${row.cost === null ? 'cost —' : `est. ${dollars(row.cost.usd)}`}`,
+      `${took(row.took_ms)} · ${row.cost === null ? 'cost \u2014' : `est. ${dollars(row.cost.usd)}`}`,
     ),
   )
   if (row.cost?.split === true) facts.push(line('part of the cost split with others'))
@@ -207,14 +207,14 @@ function detailTexts(row: HistoryRow, width: number, marks: HistoryMarks): strin
     )
   }
   facts.push(...testsDetail(row, marks).map(line))
-  if (row.cost === null) facts.push(line('cost —: this host keeps no cost'))
-  if (tokens === null) facts.push(line('tok —: no token reading'))
-  if (row.tests === null) facts.push(line('tests —: handily-tests not read'))
+  if (row.cost === null) facts.push(line('cost \u2014: this host keeps no cost'))
+  if (tokens === null) facts.push(line('tok \u2014: no token reading'))
+  if (row.tests === null) facts.push(line('tests \u2014: handily-tests not read'))
   return facts
 }
 
 function titleFit(title: string, room: number): string {
-  return fitted(plain(title), room).replace(/ +…$/u, '…')
+  return fitted(plain(title), room).replace(/ +\u2026$/u, '\u2026')
 }
 
 function padStartTo(text: string, width: number): string {
@@ -225,11 +225,14 @@ function tableRight(row: HistoryRow, marks: HistoryMarks, isShort: boolean): str
   const sum = tokenSum(row)
   return [
     padStartTo(
-      row.took_ms === null ? '—' : took(row.took_ms).replace(/^took /u, ''),
+      row.took_ms === null ? '\u2014' : took(row.took_ms).replace(/^took /u, ''),
       TOOK_WIDTH - (isShort ? 1 : 0),
     ),
-    padStartTo(row.cost === null ? '—' : dollars(row.cost.usd), COST_WIDTH - (isShort ? 1 : 0)),
-    padStartTo(sum === undefined ? '—' : tokenCount(sum), TOKENS_WIDTH - (isShort ? 1 : 0)),
+    padStartTo(
+      row.cost === null ? '\u2014' : dollars(row.cost.usd),
+      COST_WIDTH - (isShort ? 1 : 0),
+    ),
+    padStartTo(sum === undefined ? '\u2014' : tokenCount(sum), TOKENS_WIDTH - (isShort ? 1 : 0)),
     ` ${padToWidth(testsCell(row, marks, isShort), isShort ? TESTS_SHORT_WIDTH : TESTS_WIDE_WIDTH)}`,
   ].join(' ')
 }
@@ -260,7 +263,7 @@ function tableRowLines(
 ): HistoryLine[] {
   const key = historyRowKey(row)
   const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
-  const left = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
+  const left = `${isOpen ? '\u25be' : '\u25b8'} ${localTime(row.at)} ${project} `
   const right = tableRight(row, marks, width < HISTORY_WIDE_FROM)
   const room = Math.max(width - displayWidth(left) - displayWidth(right) - 1, 1)
   const title = padToWidth(titleFit(row.task.title, room), room)
@@ -286,7 +289,7 @@ function rowLines(
   if (width >= HISTORY_TABLE_FROM) return tableRowLines(row, width, isOpen, marks)
   const key = historyRowKey(row)
   const project = padToWidth(fitted(plain(row.project), PROJECT_WIDTH), PROJECT_WIDTH)
-  const head = `${isOpen ? '▾' : '▸'} ${localTime(row.at)} ${project} `
+  const head = `${isOpen ? '\u25be' : '\u25b8'} ${localTime(row.at)} ${project} `
   const title = titleFit(row.task.title, Math.max(width - displayWidth(head), 1))
   const first: HistoryLine = { kind: 'row', key, label: fitted(`${head}${title}`, width) }
   if (isOpen) {
@@ -319,7 +322,7 @@ function filesWord(count: number): string {
 
 function shortName(name: string): string {
   const stem = name.replace(/\.jsonl$/u, '')
-  return stem.length > 4 ? `${stem.slice(0, 4)}….jsonl` : name
+  return stem.length > 4 ? `${stem.slice(0, 4)}\u2026.jsonl` : name
 }
 
 function fileProblems(read: HistoryRead | undefined, marks: HistoryMarks): Problem[] {
@@ -480,7 +483,12 @@ export function historyLines(
   const isTable = width >= HISTORY_TABLE_FROM
   const isWide = width >= HISTORY_WIDE_FROM
   const marks = shownState.marks ?? PLAIN_MARKS
-  const rule: HistoryLine = { kind: 'text', key: 'rule', text: '─'.repeat(width), dimColor: true }
+  const rule: HistoryLine = {
+    kind: 'text',
+    key: 'rule',
+    text: '\u2500'.repeat(width),
+    dimColor: true,
+  }
   const rows = shownRows(read, shownState.own ?? [])
   const problems = problemTexts(read, shownState, width, isTable)
   const closing = (label: string): HistoryLine[] => [
@@ -496,7 +504,7 @@ export function historyLines(
             kind: 'text',
             key: 'head',
             text: fitted(
-              'History  reading the history files… · this session first, from memory',
+              'History  reading the history files\u2026 · this session first, from memory',
               width,
             ),
             bold: true,
@@ -506,7 +514,7 @@ export function historyLines(
           {
             kind: 'text',
             key: 'head',
-            text: fitted('History  reading the history files…', width),
+            text: fitted('History  reading the history files\u2026', width),
             bold: true,
           },
           {

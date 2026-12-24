@@ -60,7 +60,7 @@ function skipped(writer: Writer, close: string): number {
 
 function foldMark(open: string, count: number): Span {
   const words = open === '{' ? plural(count, 'key') : plural(count, 'item')
-  return { text: `${open}…${open === '{' ? '}' : ']'} ${words}`, isDim: true }
+  return { text: `${open}\u2026${open === '{' ? '}' : ']'} ${words}`, isDim: true }
 }
 
 function writeValue(writer: Writer, lead: Span[], level: number): void {

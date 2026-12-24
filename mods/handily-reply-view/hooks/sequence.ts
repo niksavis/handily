@@ -58,29 +58,29 @@ const LOOP_LABEL_OFFSET = 5
 const LOOP_ROWS = 2
 const MOST_LABEL_LINES = 3
 const DEPTH_INDENT = 2
-const ROW_HEAD = '┄┄ '
-const ROW_FILL = '┄'
-const ROW_CROSSING = '┼'
+const ROW_HEAD = '\u2504\u2504 '
+const ROW_FILL = '\u2504'
+const ROW_CROSSING = '\u253c'
 const ROW_TAIL_AT_LEAST = 2
 const END_WORD = 'end'
-const LIFELINE = '│'
-const PORT_ABOVE = '┴'
-const PORT_BELOW = '┬'
-const NOTE_DOWN = '│'
-const NOTE_ACROSS = '─'
-const LOOP_TOP = '┐'
-const LOOP_BOTTOM = '┘'
+const LIFELINE = '\u2502'
+const PORT_ABOVE = '\u2534'
+const PORT_BELOW = '\u252c'
+const NOTE_DOWN = '\u2502'
+const NOTE_ACROSS = '\u2500'
+const LOOP_TOP = '\u2510'
+const LOOP_BOTTOM = '\u2518'
 const LONG_LIFELINE_ROWS = 10
 
 const STROKES: Readonly<Record<Stroke, { across: string; down: string }>> = {
-  solid: { across: '─', down: '│' },
-  dashed: { across: '╌', down: '╎' },
+  solid: { across: '\u2500', down: '\u2502' },
+  dashed: { across: '\u254c', down: '\u254e' },
 }
 
 const HEADS: Readonly<Record<Exclude<MessageHead, 'none'>, { right: string; left: string }>> = {
-  arrow: { right: '▶', left: '◀' },
+  arrow: { right: '\u25b6', left: '\u25c0' },
   cross: { right: '×', left: '×' },
-  open: { right: '▷', left: '◁' },
+  open: { right: '\u25b7', left: '\u25c1' },
 }
 
 type Box = { lines: Label[]; width: number; height: number }
@@ -428,8 +428,8 @@ function drawNote(grid: Grid, layout: Layout, top: number, reach: Reach, label: 
   const inner = right - left - 1
   const indent = Math.floor((inner - 2 - widestLabel(lines)) / 2)
   const bottom = top + lines.length + 1
-  grid.put(top, left, `┌${NOTE_ACROSS.repeat(inner)}┐`, 'line')
-  grid.put(bottom, left, `└${NOTE_ACROSS.repeat(inner)}┘`, 'line')
+  grid.put(top, left, `\u250c${NOTE_ACROSS.repeat(inner)}\u2510`, 'line')
+  grid.put(bottom, left, `\u2514${NOTE_ACROSS.repeat(inner)}\u2518`, 'line')
   lines.forEach((line, index) => {
     grid.put(top + 1 + index, left, NOTE_DOWN, 'line')
     grid.put(top + 1 + index, left + 1, ' '.repeat(inner), 'plain')

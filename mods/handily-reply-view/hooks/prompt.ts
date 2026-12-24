@@ -18,13 +18,13 @@ type PromptElements = Pick<ReplyElements, 'Box' | 'Text'>
 
 type PromptRows = { text: string[]; note: string[] }
 
-const RULE = '─'
+const RULE = '\u2500'
 const LABEL = 'you'
 const LABEL_JOIN = ' · '
 const PROMPT_COLOR: Color = 'suggestion'
-const BAR = '▌ '
-const FRAME_LEFT = '│ '
-const FRAME_RIGHT = ' │'
+const BAR = '\u258c '
+const FRAME_LEFT = '\u2502 '
+const FRAME_RIGHT = ' \u2502'
 const FRAME_SIDES = displayWidth(FRAME_LEFT + FRAME_RIGHT)
 const BUBBLE_COLUMNS_AT_LEAST = 40
 const BUBBLE_SHARE = { of: 4, taken: 3 } as const
@@ -105,7 +105,7 @@ function keptRowsOf(text: string, columns: number): PromptRows {
 }
 
 function foldNote(hidden: number, columns: number): string {
-  const count = `… ${String(hidden)} more lines`
+  const count = `\u2026 ${String(hidden)} more lines`
   const whole = `${count} (ctrl+o shows all)`
   return displayWidth(whole) <= columns ? whole : fitted(count, columns)
 }
@@ -157,10 +157,10 @@ function bubblePrompt(elements: PromptElements, text: string, look: PromptLook):
     marginTop: 1,
     children: [
       flushRight(elements, [edge(labelOf(look.mark))]),
-      flushRight(elements, [edge(`╭${rule}╮`)]),
+      flushRight(elements, [edge(`\u256d${rule}\u256e`)]),
       ...rows.text.map((row) => framed(row, displayWidth(row))),
       ...rows.note.map((row) => framed(Text({ dimColor: true, children: row }), displayWidth(row))),
-      flushRight(elements, [edge(`╰${rule}╯`)]),
+      flushRight(elements, [edge(`\u2570${rule}\u256f`)]),
     ],
   })
 }

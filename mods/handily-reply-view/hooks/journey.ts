@@ -96,8 +96,8 @@ export function journeyBuilder(header: Statement): JourneyBuilder | null {
   return new JourneyBuilder()
 }
 
-const FULL = '█'
-const EMPTY = '░'
+const FULL = '\u2588'
+const EMPTY = '\u2591'
 const BAR_GAP = ' '
 const COLUMN_GAP = '  '
 const ACTOR_GAP = ', '

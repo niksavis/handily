@@ -30,7 +30,9 @@ export const NO_AGENTS = 'No agents yet.'
 export const NAME_CUT_ABOVE = 9
 
 const MORE_AGENTS = 'group:more-agents'
+const FEWER_AGENTS = 'group:fewer-agents'
 const ENDED_AGENTS = 'group:ended-agents'
+const HIDE_ENDED_AGENTS = 'group:hide-ended-agents'
 const NAME_GAP = 1
 const NAME_AT_LEAST = 5
 const HOTKEY_COLUMNS = 3
@@ -55,7 +57,7 @@ const ANSWER_WAIT = 'an answer'
 const STOPPED_AT_LIMIT = 'max_tokens'
 const STALL_COLOR: ThemeKey = 'warning'
 const RETRY_COLOR: ThemeKey = 'warning'
-const RUNNING_LEAD = '▸ '
+const RUNNING_LEAD = '\u25b8 '
 const PART_LEAD = ' · '
 const LOOKS_BEFORE_RETRY: ReadonlySet<AgentLook> = new Set<AgentLook>(['needsYou', 'failed'])
 const OPENABLE_LOOKS: ReadonlySet<AgentLook> = new Set<AgentLook>(['running', 'asked', 'needsYou'])
@@ -67,14 +69,14 @@ const ANSWER_LEAD = 'answer: '
 const NO_ANSWER_YET = 'none yet'
 const NO_ANSWER = 'none'
 const FAILED_ANSWER = 'none, the run failed'
-const RUNNING_CALL_LOOK: TextStyle & { mark: string } = { mark: '▸', dimColor: true }
+const RUNNING_CALL_LOOK: TextStyle & { mark: string } = { mark: '\u25b8', dimColor: true }
 const CALL_SIGNALS: Record<Exclude<AgentCallLine['outcome'], 'running'>, Signal> = {
   ok: 'done',
   failed: 'blocked',
   denied: 'blocked',
 }
-const NO_CONTEXT = 'ctx —'
-const NO_TOKENS = 'ctx —  out —'
+const NO_CONTEXT = 'ctx \u2014'
+const NO_TOKENS = 'ctx \u2014  out \u2014'
 const THOUSAND = 1_000
 const CONTEXT_COLUMNS = 7
 const UNLISTED_LOOK = { mark: '?', color: 'inactive' } as const satisfies {
@@ -733,12 +735,22 @@ function drawFolds(elements: PaneElements, labels: readonly FoldButton[]): Rende
 
 type FoldButton = { key: string; label: string; onPress: () => void }
 
-function foldButton(key: string, label: string, layout: RowLayout): FoldButton {
+function moreAgentsButton(isMoreShown: boolean, hidden: number, layout: RowLayout): FoldButton {
   return {
-    key,
-    label,
+    key: isMoreShown ? FEWER_AGENTS : MORE_AGENTS,
+    label: foldLabel(isMoreShown, hidden, 'more agents'),
     onPress: () => {
-      layout.toggle(key, key)
+      layout.toggle(MORE_AGENTS, isMoreShown ? MORE_AGENTS : FEWER_AGENTS)
+    },
+  }
+}
+
+function endedButton(isEndedShown: boolean, count: number, layout: RowLayout): FoldButton {
+  return {
+    key: isEndedShown ? HIDE_ENDED_AGENTS : ENDED_AGENTS,
+    label: foldLabel(isEndedShown, count, 'ended'),
+    onPress: () => {
+      layout.toggle(ENDED_AGENTS, isEndedShown ? ENDED_AGENTS : HIDE_ENDED_AGENTS)
     },
   }
 }
@@ -943,12 +955,8 @@ export function drawAgents(
       digitOf(drawn.indexOf(row)),
     )
   const folds = [
-    hidden > 0
-      ? foldButton(MORE_AGENTS, foldLabel(isMoreShown, hidden, 'more agents'), layout)
-      : null,
-    ended.length > 0
-      ? foldButton(ENDED_AGENTS, foldLabel(isEndedShown, ended.length, 'ended'), layout)
-      : null,
+    hidden > 0 ? moreAgentsButton(isMoreShown, hidden, layout) : null,
+    ended.length > 0 ? endedButton(isEndedShown, ended.length, layout) : null,
   ].filter((fold) => fold !== null)
   const body = isCards
     ? [
@@ -968,7 +976,7 @@ export function drawAgents(
           children: [
             Text({
               color: paletteColor('rules', elements.palette),
-              children: '─'.repeat(elements.bodyColumns),
+              children: '\u2500'.repeat(elements.bodyColumns),
             }),
           ],
         }),
