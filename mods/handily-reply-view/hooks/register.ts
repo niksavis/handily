@@ -44,6 +44,7 @@ import {
   draftIdOf,
   draftOf,
   hasLeftPlace,
+  keptReplyOf,
   leavePlace,
   newDrafts,
   showDraft,
@@ -1323,7 +1324,7 @@ export const register: Register = (on, options) => {
             draftId: draft?.id,
             text: e.props.text,
             isFirstOfReply: e.props.isFirstOfReply,
-            kept: draft?.kept,
+            kept: keptReplyOf(drafts, e.requestId, draft),
           },
           {
             ...actions,

@@ -1,4 +1,7 @@
+import { keepNewest } from './bounded'
 import { newKeptReply, type KeptReply } from './draw'
+
+export const KEPT_REPLIES = 4
 
 export type Draft = {
   id: string
@@ -17,10 +20,18 @@ export type Drafts = {
   open: Draft | null
   last: Draft | null
   adopted: Map<string, Draft>
+  kept: Map<string, KeptReply>
 }
 
 export function newDrafts(): Drafts {
-  return { count: 0, isFullscreen: false, open: null, last: null, adopted: new Map() }
+  return {
+    count: 0,
+    isFullscreen: false,
+    open: null,
+    last: null,
+    adopted: new Map(),
+    kept: new Map(),
+  }
 }
 
 export function showDraft(drafts: Drafts, text: string, now: number): Draft {
@@ -73,6 +84,16 @@ export function draftOf(drafts: Drafts, requestId: string, text: string): Draft 
   return drafts.adopted.get(requestId) ?? null
 }
 
+export function keptReplyOf(
+  { kept }: Drafts,
+  requestId: string,
+  draft: Pick<Draft, 'kept'> | null,
+): KeptReply {
+  const known = draft?.kept ?? kept.get(requestId) ?? newKeptReply()
+  keepNewest(kept, requestId, known, KEPT_REPLIES)
+  return known
+}
+
 export function draftIdOf({ last, adopted }: Drafts, requestId: string): string | undefined {
   return last?.requestId === requestId ? last.id : adopted.get(requestId)?.id
 }
@@ -81,4 +102,5 @@ export function clearDrafts(drafts: Drafts): void {
   drafts.open = null
   drafts.last = null
   drafts.adopted.clear()
+  drafts.kept.clear()
 }

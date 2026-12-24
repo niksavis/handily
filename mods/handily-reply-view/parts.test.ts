@@ -3,7 +3,17 @@ import { describe, expect, mock, test, type Engine } from 'claude-code/testing'
 import { treeOf } from './fixtures/layout'
 import { nodesOf, sketchOf } from './fixtures/sketch'
 import { drawsAsDiagram, FOLD_AFTER_ROWS, newKeptReply, type KeptReply } from './hooks/draw'
-import { closeDraft, hasLeftPlace, leavePlace, newDrafts, showDraft } from './hooks/draft'
+import {
+  clearDrafts,
+  closeDraft,
+  draftOf,
+  hasLeftPlace,
+  KEPT_REPLIES,
+  keptReplyOf,
+  leavePlace,
+  newDrafts,
+  showDraft,
+} from './hooks/draft'
 import { newPartReader } from './hooks/parts'
 
 const COLUMNS = 80
@@ -323,6 +333,79 @@ describe('a finished part is formatted once', () => {
     treeOf(text, { columns: 80, kept })
     const narrow = treeOf(text, { columns: 50, kept })
     expect(narrow).toBe(treeOf(text, { columns: 50 }))
+  })
+})
+
+describe('an answer that is no longer the newest one', () => {
+  const answerOf = (at: number) => `Answer ${String(at)}.\n\n${join('code', 'table', 'heading')}`
+
+  function newAnswers() {
+    const drafts = newDrafts()
+    const drawRow = (at: number) => {
+      const kept = keptReplyOf(
+        drafts,
+        `reply-${String(at)}`,
+        draftOf(drafts, `reply-${String(at)}`, answerOf(at)),
+      )
+      const before = kept.made
+      const tree = treeOf(answerOf(at), { kept })
+      return { tree, made: kept.made - before }
+    }
+    const arrive = (at: number) => {
+      const { kept } = showDraft(drafts, answerOf(at), at)
+      treeOf(answerOf(at), { kept })
+      closeDraft(drafts, answerOf(at))
+      return drawRow(at)
+    }
+    return { drafts, drawRow, arrive }
+  }
+
+  test('a new answer calculates no part of the answer before it again', () => {
+    const { arrive, drawRow } = newAnswers()
+    const parts = [1, 2, 3, 4, 5, 6].map((at) => {
+      arrive(at)
+      return at === 1 ? 0 : drawRow(at - 1).made
+    })
+    expect(parts).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  test('the answer before the newest one draws the same tree as a calculation from zero', () => {
+    const { arrive, drawRow } = newAnswers()
+    arrive(1)
+    arrive(2)
+    expect(drawRow(1).tree).toBe(treeOf(answerOf(1), {}))
+  })
+
+  test('the drawings of the last 4 answers stay and an older answer is calculated again', () => {
+    const { drafts, arrive, drawRow } = newAnswers()
+    for (let at = 1; at <= 20; at += 1) arrive(at)
+    expect(drafts.kept.size).toBe(KEPT_REPLIES)
+    expect([17, 18, 19, 20].map((at) => drawRow(at).made)).toEqual([0, 0, 0, 0])
+    expect(drawRow(1).made).toBeGreaterThan(0)
+    expect(drafts.kept.size).toBe(KEPT_REPLIES)
+  })
+
+  test('a table in the same row shows a link when a later text brings its definition', () => {
+    const drafts = newDrafts()
+    const table = '| Page |\n| --- |\n| [docs] |'
+    const freshOf = (value: string) => treeOf(value, { linksAhead: true })
+    const drawText = (value: string) =>
+      treeOf(value, {
+        linksAhead: true,
+        kept: keptReplyOf(drafts, 'reply-1', draftOf(drafts, 'reply-1', value)),
+      })
+    const linked = `${table}\n\n${PARTS.definition}`
+    expect(freshOf(linked)).toContain('https://x.example')
+    expect(drawText(table)).toBe(freshOf(table))
+    expect(drawText(linked)).toBe(freshOf(linked))
+    expect(drawText(table)).toBe(freshOf(table))
+  })
+
+  test('the end of a session drops the kept drawings', () => {
+    const { drafts, arrive } = newAnswers()
+    arrive(1)
+    clearDrafts(drafts)
+    expect(drafts.kept.size).toBe(0)
   })
 })
 
