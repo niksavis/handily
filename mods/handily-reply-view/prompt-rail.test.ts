@@ -1061,6 +1061,43 @@ describe('prompt rail: a long session', () => {
     )
   })
 
+  test('a jump whose prompt leaves the list during the scroll selects no prompt', async () => {
+    const handle = railAfter(KEPT_ENTRIES)
+    const { scroll } = handle.port
+    handle.port.scroll = (requestId) => {
+      addPrompt(handle.rail, 'prompt-1001', 'Prompt 1001', RAIL_START)
+      return scroll(requestId)
+    }
+    await railReply(handle, 'prompt 1')
+    expect(handle.port.scrolled).toEqual(['prompt-1'])
+    expect(railLines(drawnRail(handle))[0]).toBe('Prompts  1001 · at 1001 · since 10:02')
+  })
+
+  test('1000 compactions after 3 prompts leave the last prompt in the list', async () => {
+    const handle = railAfter(3)
+    for (let count = 0; count < KEPT_ENTRIES; count += 1) noteCompaction(handle.rail, RAIL_START)
+    expect(handle.rail.entries).toHaveLength(KEPT_ENTRIES)
+    expect(await railReply(handle, 'next')).toBe('Already at the last prompt: prompt 3 of 3.')
+    expect(await railReply(handle, 'prompt 2')).toBe('No prompt 2. The list keeps prompt 3.')
+  })
+
+  test('a compaction that drops the selected prompt selects the newest prompt', async () => {
+    const handle = railAfter(KEPT_ENTRIES)
+    await railReply(handle, 'prompt 1')
+    expect(railLines(drawnRail(handle))[0]).toBe('Prompts  1000 · at 1 · since 10:02')
+    noteCompaction(handle.rail, RAIL_START)
+    expect(railLines(drawnRail(handle))[0]).toBe('Prompts  1000 · at 1000 · since 10:02')
+  })
+
+  test('/clear after a drop starts the numbers at 1 again', async () => {
+    const handle = railAfter(3000)
+    clearRail(handle.rail)
+    addPrompt(handle.rail, 'prompt-new', 'Start again', RAIL_START)
+    expect(await railReply(handle, 'prompt 1')).toContain('Prompt 1 of 1')
+    expect(handle.port.scrolled).toEqual(['prompt-new'])
+    expect(railLines(drawnRail(handle)).join('\n')).not.toContain('not listed')
+  })
+
   test('a tool call and a prompt row read no more entries after 3000 prompts than the list keeps', () => {
     const callReads = (count: number) => readsOf(railAfter(count), (rail) => noteTool(rail, 'Read'))
     expect(callReads(100)).toBeGreaterThan(0)

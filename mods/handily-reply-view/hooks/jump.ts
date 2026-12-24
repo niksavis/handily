@@ -96,7 +96,8 @@ export async function jumpTo(
   }
   const deny = await denyOf(port, prompt)
   if (deny === undefined) {
-    rail.at = number
+    const isStillListed = promptAt(rail, number)?.requestId === prompt.requestId
+    rail.at = isStillListed ? number : undefined
     rail.failure = undefined
     await port.redraw()
     return { isMoved: true }
