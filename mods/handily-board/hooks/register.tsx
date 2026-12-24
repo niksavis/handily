@@ -154,6 +154,7 @@ import {
   partsOf,
 } from './breakdown'
 import { EMPTY_CHECKS, withCheck } from './checks'
+import { COVER_LEAD, coverButtons, newCovers, pressCovered } from './cover'
 import {
   type BoardLog,
   EMPTY_LOG,
@@ -1434,6 +1435,7 @@ async function drawnIn($: EngineInterface, paneId: string): Promise<void> {
 }
 
 const NOT_PRESSED = refusedParts('Press not sent', 'the task just moved; press again')
+const BUTTON_CHANGED = refusedParts('Press not sent', 'the button just changed; press again')
 
 function guardOf($: EngineInterface, places: RowPlaces): RowGuard {
   const refuse = (key: string) => {
@@ -3728,6 +3730,7 @@ export const register: Register = (on, options) => {
   const cue: PersonCue = { calls: 0, noteAt: undefined }
   const holds = new Map<number, RowHold>()
   const panePlaces = new Map<string, RowPlaces>()
+  const covers = newCovers()
   const placesOf = (pane: string, surface: RenderSurface, columns: number) => {
     const key = `${pane}:${surface}:${String(columns)}`
     const places = panePlaces.get(key) ?? newPlaces()
@@ -4557,10 +4560,29 @@ export const register: Register = (on, options) => {
     return Box({ flexDirection: 'column', children: [drawn, line] })
   })
 
+  on('ui.message', async ($, e, next) => {
+    if (!e.element.startsWith(COVER_LEAD)) return next(e)
+    if (!(await pressCovered(covers, e))) showGlyphToast($, BUTTON_CHANGED)
+    return next(e)
+  })
+
+  on('ui.fault', async ($, e, next) => {
+    if (e.element.startsWith(COVER_LEAD)) {
+      covers.isOff = true
+      $.ui.log(`handily-board: the button covers are off: ${e.reason}`, { to: 'debug' })
+      $.ui.invalidate('ui.render')
+    }
+    return next(e)
+  })
+
   on('ui.render', { component: 'Pane', requestId: TASKS_PANE.id }, async ($, e) => {
     const shown = await drawnWithBoard($)
     await noteTabSeen($, redraw)
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const { Button, keep } =
+      e.surface === 'terminal'
+        ? coverButtons($.ui.resolve(e), covers, TASKS_PANE.id)
+        : { Button: $.ui.resolve(e).Button, keep: () => undefined }
     const Input = e.surface === 'mobile' ? undefined : $.ui.resolve(e).Input
     const { bodyColumns, placement } = e.props
     const elements = {
@@ -4621,6 +4643,7 @@ export const register: Register = (on, options) => {
       sharedPaneOf($, places, TASKS_PANE.id),
     )
     notePlaces($, places, taskSpans(drawn, e.props.bodyColumns))
+    keep(drawn)
     noteDrawn(waiting)
     return drawn
   })
@@ -4667,7 +4690,11 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: SESSIONS_PANE.id }, async ($, e) => {
     await drawnWithBoard($)
     await noteTabSeen($, redraw)
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const { Button, keep } =
+      e.surface === 'terminal'
+        ? coverButtons($.ui.resolve(e), covers, SESSIONS_PANE.id)
+        : { Button: $.ui.resolve(e).Button, keep: () => undefined }
     const host = hostOf($)
     const expanded = new Set(await host.expanded())
     const { read: waitingRead, wholeReads } = sharedView.waits
@@ -4768,6 +4795,7 @@ export const register: Register = (on, options) => {
     const usage = usageText(usageView.read, now)
     const drawn = drawMachine(elements, view, now, needs, own, waits, others, forYou, usage)
     notePlaces($, places, taskSpans(drawn, bodyColumns))
+    keep(drawn)
     noteDrawn(waitingDraws)
     return drawn
   })

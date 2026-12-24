@@ -319,7 +319,8 @@ function rowLine(children: readonly Drawn[], width: number): string {
     .map((child) => {
       const room = child.props.flexGrow === 1 ? width - fixed : drawnWidth(child)
       const margin = numberProp(child, 'marginLeft')
-      return padded(' '.repeat(margin) + screenOf(child, room - margin).join(''), room)
+      const text = screenOf(child, room - margin).join('')
+      return padded(margin < 0 ? text.slice(-margin) : ' '.repeat(margin) + text, room)
     })
     .join('')
 }
@@ -336,7 +337,7 @@ function screenOf(element: Drawn, width: number): string[] {
     element.props.flexDirection === 'column'
       ? element.children.flatMap((child) => screenOf(child, inner))
       : [rowLine(element.children, inner)]
-  return lines.map((line) => `${' '.repeat(indent)}${line}`)
+  return lines.map((line) => (indent < 0 ? line.slice(-indent) : `${' '.repeat(indent)}${line}`))
 }
 
 async function screen(ui: { find: Mounted['find'] }, columns: number): Promise<string[]> {

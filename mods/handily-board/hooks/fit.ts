@@ -29,7 +29,7 @@ function propsOf(element: RenderElement): Record<string, unknown> {
   return 'props' in element ? (element.props ?? {}) : {}
 }
 
-function childrenOf(element: RenderElement): readonly unknown[] {
+export function childrenOf(element: RenderElement): readonly unknown[] {
   return 'children' in element ? (element.children ?? []) : []
 }
 

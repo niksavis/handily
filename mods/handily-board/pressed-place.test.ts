@@ -240,8 +240,8 @@ async function attacked($: Engine, on: On, surface: Surface, pane: string, seed:
       await steady()
     },
     async () => {
-      const folds = (await rootOf(ui)).children.filter(({ type, props }) =>
-        type === 'Button' ? /^for-(?:more|answered)$/u.test(String(props.key)) : false,
+      const folds = buttonsIn(await rootOf(ui)).filter(({ props }) =>
+        /^for-(?:more|answered)$/u.test(String(props.key)),
       )
       const key = one(folds)?.props.key
       if (typeof key !== 'string') return

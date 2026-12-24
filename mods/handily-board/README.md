@@ -247,20 +247,28 @@ You can press every button on both panes with the keyboard alone. A live check o
 
 ## Mouse
 
-A click on a board button or on an input can miss. Claude Code drops a mouse
-press when the pointer moves to another cell of the terminal before the button comes up. This
-holds even when the pointer stays on the same board button. The mod gets no press, so it cannot
-fix this. The cause is in Claude Code, not in the board or in herdr.
+A click on a board button works when the pointer moves to another cell before the button comes up,
+as long as the pointer stays on that button. This holds in the terminal, on the this session tab
+and the this machine tab, for each button that shows brackets, such as `[ yes ]`.
 
-- A live check on Claude Code 2.1.332 measured this with mouse events sent through tmux, with
-  and without herdr 0.9.5 (handily-kkzm06). A click that moved one cell missed 21 of 21 times.
-  A clean click hit 69 of 69 times, also while the board redrew each second during a turn. A
-  click that moved only inside one cell hit 6 of 6 times.
-- A missed click on an input leaves the keyboard at the prompt. What you type then
-  goes into the prompt, not into the board.
-- Hold the mouse still while you click.
-- Or use the keyboard: give the keyboard to the board, then press Tab to reach the button and
-  Enter to press it. See [Keyboard](#keyboard).
+- Claude Code drops a press on a plain button when the pointer moves to another cell. A live check
+  on Claude Code 2.1.358 measured 0 of 5 such clicks on a plain button, and 5 of 5 clicks with no
+  move (handily-vvqaou). An older check on 2.1.332 measured the same (handily-kkzm06).
+- So the board lays an invisible cover over each of these buttons. The cover hears the mouse and
+  presses the button. In the same live check the covered button took 5 of 5 clicks that moved, and
+  the mouse wheel still scrolled the pane over a covered button.
+- A click ends with no press when the button comes up outside the board button, or when it went down
+  outside it.
+- A press through the cover passes the same checks as any other press. When the row moved just before
+  the click, the board sends nothing and says so. When the button has another label by then, the
+  toast says `Press not sent` and asks you to press again.
+- When Claude Code cannot run the cover, the chat shows a line that names `cover-face.tsx`, and the
+  board draws the plain buttons again. Then hold the mouse still while you click, or use the
+  keyboard. See [Keyboard](#keyboard).
+- These places have no cover, so a click that moves can still miss there: a title that opens a
+  task, a name that opens an agent, the `history` pane, the task band above the prompt, and each
+  input, such as `Add a task`. A missed click on an input leaves the keyboard at the prompt. What
+  you type then goes into the prompt, not into the board.
 
 ### Select text
 

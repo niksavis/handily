@@ -11,6 +11,7 @@
   "handily-board/cache.test.ts": 2095,
   "handily-board/calm-board.test.ts": 2710,
   "handily-board/colour.test.ts": 7894,
+  "handily-board/cover.test.ts": 2599,
   "handily-board/decisions.test.ts": 12,
   "handily-board/failures.test.ts": 4,
   "handily-board/findings.test.ts": 5588,
