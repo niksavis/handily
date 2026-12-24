@@ -1077,7 +1077,7 @@ describe(FOLD_CRITERION, () => {
         await ui.press({ key: 'group:more-agents' })
         expect(
           seen.logs.filter((text) =>
-            text.startsWith('handily-board: the focus did not move to group:more-agents:'),
+            text.startsWith('handily-board: the focus did not move to group:fewer-agents:'),
           ),
         ).toHaveLength(1)
         const lines = unframed(await screen(ui, 41))
@@ -1093,7 +1093,7 @@ describe(FOLD_CRITERION, () => {
           '[ Add a task ][Add]',
           ...bySurface(surface, [UNFOCUSED_KEYS], []),
         ])
-        await ui.press({ key: 'group:more-agents' })
+        await ui.press({ key: 'group:fewer-agents' })
         await ui.unmount()
         const narrow = await mountTab($, surface, 'dock', 30)
         expect((await screen(narrow, 30)).slice(bySurface(surface, -6, -5))).toEqual([

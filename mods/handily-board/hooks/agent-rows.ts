@@ -30,6 +30,7 @@ export const NO_AGENTS = 'No agents yet.'
 export const NAME_CUT_ABOVE = 9
 
 const MORE_AGENTS = 'group:more-agents'
+const FEWER_AGENTS = 'group:fewer-agents'
 const ENDED_AGENTS = 'group:ended-agents'
 const NAME_GAP = 1
 const NAME_AT_LEAST = 5
@@ -733,12 +734,22 @@ function drawFolds(elements: PaneElements, labels: readonly FoldButton[]): Rende
 
 type FoldButton = { key: string; label: string; onPress: () => void }
 
-function foldButton(key: string, label: string, layout: RowLayout): FoldButton {
+function moreAgentsButton(isMoreShown: boolean, hidden: number, layout: RowLayout): FoldButton {
   return {
-    key,
+    key: isMoreShown ? FEWER_AGENTS : MORE_AGENTS,
+    label: foldLabel(isMoreShown, hidden, 'more agents'),
+    onPress: () => {
+      layout.toggle(MORE_AGENTS, isMoreShown ? MORE_AGENTS : FEWER_AGENTS)
+    },
+  }
+}
+
+function endedButton(label: string, layout: RowLayout): FoldButton {
+  return {
+    key: ENDED_AGENTS,
     label,
     onPress: () => {
-      layout.toggle(key, key)
+      layout.toggle(ENDED_AGENTS, ENDED_AGENTS)
     },
   }
 }
@@ -943,12 +954,8 @@ export function drawAgents(
       digitOf(drawn.indexOf(row)),
     )
   const folds = [
-    hidden > 0
-      ? foldButton(MORE_AGENTS, foldLabel(isMoreShown, hidden, 'more agents'), layout)
-      : null,
-    ended.length > 0
-      ? foldButton(ENDED_AGENTS, foldLabel(isEndedShown, ended.length, 'ended'), layout)
-      : null,
+    hidden > 0 ? moreAgentsButton(isMoreShown, hidden, layout) : null,
+    ended.length > 0 ? endedButton(foldLabel(isEndedShown, ended.length, 'ended'), layout) : null,
   ].filter((fold) => fold !== null)
   const body = isCards
     ? [

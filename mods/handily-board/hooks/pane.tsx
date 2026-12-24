@@ -708,12 +708,12 @@ function drawTasks(
     ...open.shown.map(draw),
     open.rest > 0
       ? Button({
-          key: 'more-open',
+          key: isAllOpen ? 'fewer-open' : 'more-open',
           label: isAllOpen
             ? `show first ${String(OPEN_TASKS_SHOWN)}`
             : `+${String(open.rest)} more`,
           onPress: () => {
-            layout.toggle(OPEN_GROUP, 'more-open')
+            layout.toggle(OPEN_GROUP, isAllOpen ? 'more-open' : 'fewer-open')
           },
         })
       : null,
@@ -839,10 +839,10 @@ function drawTracker(
   const buttons = [
     isFolding
       ? Button({
-          key: 'all-items',
+          key: isAllShown ? 'first-items' : 'all-items',
           label: foldLabel,
           onPress: () => {
-            layout.toggle(ITEMS_GROUP, 'all-items')
+            layout.toggle(ITEMS_GROUP, isAllShown ? 'all-items' : 'first-items')
           },
         })
       : null,

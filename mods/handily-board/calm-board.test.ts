@@ -3,25 +3,30 @@ import {
   assignFour,
   board,
   engineRows,
+  item,
   mainTurnEnds,
   mainTurnStarts,
   mountTasks,
+  okSnapshot,
   OWN_SESSION_ID,
   PLUGIN,
+  publish,
   ROW_BUTTONS,
   screen,
   startOn,
   SURFACES,
   TEST_BOARDS_DIR,
   TOOL_ADD,
+  TOOL_ASSIGN,
   TOOL_UPDATE,
   withDefaults,
+  withWorkitems,
   world,
   type World,
 } from './fixtures/board-kit'
 
 const OTHER_ID = 'b0000000-0000-4000-8000-000000000002'
-const FOCUS_ASKED = 'handily-board: the focus did not move to more-open'
+const FOCUS_ASKED = /^handily-board: the focus did not move to ([^:]+):/u
 const TICK = 10_000
 const WIDTHS = [30, 44, 80]
 const PRESS_POINTS_AT_MOST = 10
@@ -56,6 +61,24 @@ async function rowsShown(ui: Shown): Promise<string[]> {
     .map((box) => box.key ?? '')
     .filter((key) => key.startsWith('row:task:'))
     .map((key) => key.slice('row:task:'.length))
+}
+
+function focusAsked(seen: World): string[] {
+  return seen.logs.flatMap((line) => FOCUS_ASKED.exec(line)?.[1] ?? [])
+}
+
+async function pressForNextButton(ui: Shown, seen: World, key: string): Promise<string> {
+  const before = await buttonKeys(ui)
+  const asked = focusAsked(seen).length
+  await ui.press({ key })
+  await seen.clock.settle()
+  const [next = '', ...more] = focusAsked(seen).slice(asked)
+  expect(more).toEqual([])
+  expect(before, 'the engine answers at once for a key that is on the screen').not.toContain(next)
+  const after = await buttonKeys(ui)
+  expect(after).toContain(next)
+  expect(after).not.toContain(key)
+  return next
 }
 
 async function buttonKeys(ui: Shown): Promise<string[]> {
@@ -153,18 +176,34 @@ for (const surface of SURFACES) {
         const ui = await mountTasks($, surface)
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5'])
         expect((await ui.find({ key: 'more-open' }))?.text).toBe('+4 more')
-        await ui.press({ key: 'more-open' })
-        await seen.clock.settle()
-        expect(seen.logs.filter((line) => line.startsWith(FOCUS_ASKED))).toHaveLength(1)
+        const fold = await pressForNextButton(ui, seen, 'more-open')
         await seen.clock.advance(6 * TICK)
         await $.tool.call({ tool: TOOL_ADD, title: 'Step 10' })
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
         await ui.press({ key: 'open:task:7' })
         await ui.press({ key: 'rm:7' })
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5', '6', '8', '9', '10'])
-        expect((await ui.find({ key: 'more-open' }))?.text).toBe('show first 5')
-        await ui.press({ key: 'more-open' })
+        expect((await ui.find({ key: fold }))?.text).toBe('show first 5')
+        expect(await pressForNextButton(ui, seen, fold)).toBe('more-open')
         expect(await rowsShown(ui)).toEqual(['1', '2', '3', '4', '5'])
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the button for all tracker items asks for the button of the next drawing too, on ${surface}`,
+      { ...withWorkitems, options: {} },
+      async ($, on) => {
+        const seen = world(on)
+        await startOn($, surface)
+        const items = Array.from({ length: 12 }, (_, index) =>
+          item(`app-${String(index + 10)}`, `Open item ${String(index + 10)}`, 2, 'open'),
+        )
+        await publish($, okSnapshot(items))
+        const ui = await mountTasks($, surface)
+        const fold = await pressForNextButton(ui, seen, 'all-items')
+        expect((await ui.find({ key: fold }))?.text).toBe('first 10')
+        expect(await pressForNextButton(ui, seen, fold)).toBe('all-items')
         await ui.unmount()
       },
     )
@@ -235,6 +274,27 @@ for (const surface of SURFACES) {
         for (let tick = 0; tick < 5; tick += 1) await seen.clock.advance(TICK)
         expect(drawings.count - working >= 5).toBe(true)
         await mainTurnEnds($, 'turn-1')
+        await ui.unmount()
+      },
+    )
+
+    test(
+      `the age of a question of this session reads one minute at the next tick, on ${surface}`,
+      withDefaults,
+      async ($, on) => {
+        const seen = world(on)
+        engineRows(on)
+        await startOn($, surface)
+        expect(await board($, '')).toBe('Board opened: this session.')
+        const ui = await mountTasks($, surface, 'dock', 60)
+        await seen.clock.advance(3_000)
+        await $.tool.call({ tool: TOOL_ASSIGN, kind: 'do', title: 'Rotate the staging API key' })
+        await ui.press({ key: 'open:for:1' })
+        const age = async () => /asked (\w+) ago/u.exec((await screen(ui, 60)).join('\n'))?.[1]
+        await seen.clock.advance(6 * TICK)
+        expect(await age()).toBe('57s')
+        await seen.clock.advance(TICK)
+        expect(await age()).toBe('1m')
         await ui.unmount()
       },
     )

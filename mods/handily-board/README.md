@@ -202,9 +202,11 @@ You can press every button on both panes with the keyboard alone. A live check o
   the next drawing has. This is tested through the requested key only. No live check has
   confirmed it: the test kit has no focus ring, and a tmux check on 2.1.311 could not reach the
   task buttons, because Tab cycled only the tab row and the close mark.
-- The `+N more agents` and `all N open` folds add their rows before the button. After a press
-  the mod asks Claude Code to put the focus on the same button again, as for `up` and `down`.
-  This is tested through the requested key only, like `up` and `down`.
+- The `+N more`, `+N more agents` and `all N open` folds add their rows before the button. So
+  the opened button has a key of its own, and after a press the mod asks Claude Code to put the
+  focus on that key, which only the next drawing has. With the same key, Claude Code answered at
+  once and the focus stayed at the old place, on a task row. A live check on 2.1.358 measured both
+  for `+N more` (handily-evtoev).
 - The focus shows as inverted text. Reading order is top to bottom, and left to right on a line.
   After the last button, Tab goes to the tab row and the close mark of Claude Code, and then to
   the first button again. With `taskButtons` set to `row`, the `Add a task` input comes after
@@ -2502,7 +2504,7 @@ starts and after a change of it or of the theme in `/config`.
   subagents, the findings and the tool calls reset.
 - Each end of the session, `/clear` and a resume included, clears the agent rows.
 - The board draws again at each change and at each tool call. While a turn or an agent runs, and
-  for one minute after the last change, it also draws every 10 seconds. After that, it draws when
+  for 70 seconds after the last change, it also draws every 10 seconds. After that, it draws when
   the shown time of a task in progress changes, every 10 seconds while a question of another
   session is younger than one minute, and at least about once a minute. So a session at rest draws
   about once a minute and not 6 times. The `this machine` tab draws every 10 seconds as before.

@@ -52,6 +52,7 @@ async function countDraws($: EngineInterface): Promise<void> {
 }
 
 const TIME_STEP_MS = 60_000
+const FRESH_FOR_MS = 70_000
 const TICK_DRAWN_WITHIN_MS = 250
 const TICK_EARLY_MS = 1_000
 
@@ -69,7 +70,7 @@ export function noteBoardDrawn(now: number): void {
 }
 
 export function isTimeDue(now: number): boolean {
-  const isFresh = now - shown.changedAt < TIME_STEP_MS
+  const isFresh = now - shown.changedAt < FRESH_FOR_MS
   return isFresh || now - shown.drawnAt >= TIME_STEP_MS - TICK_EARLY_MS
 }
 
