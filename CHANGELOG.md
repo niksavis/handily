@@ -6,6 +6,23 @@ its `plugin.json` and follows [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+## handily-board 0.79.2 - 2026-12-24
+
+The board does less work in an open session when many old board files exist.
+
+To update, type `/plugin marketplace update niksavis` in one Claude Code session. Then type
+`/reload-plugins` in every open session, or restart it.
+
+### Changed
+
+- **Old board files no longer slow down each open session.** The board listed the whole folder of the
+  board files every 5 seconds, and that took longer with each session that you ever started. Now it
+  lists the folder when a session starts or comes back, and at least once a minute. A new status of
+  another session shows as fast as before. A session that still runs an older version of the board,
+  or an older Claude Code such as 2.1.332, can show up to a minute later when it comes back after
+  three silent minutes. The board also keeps a bounded number of rows about agents and presses in a
+  long session. (handily-pqbc6r)
+
 ## handily-reply-view 0.40.2 - 2026-12-24
 
 The reply view does less work while a reply streams and when you press a button.
